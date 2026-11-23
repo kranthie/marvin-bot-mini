@@ -1,0 +1,163 @@
+"""Render the build order (docs/assembly.md) from the code-CAD: one picture per step, on one sheet.
+
+Each picture shows the robot as built up to that step at its zero pose: the step's own parts in
+orange, the earlier steps' in light grey, the servos dark and the screws, inserts, shims and
+bearings it fits in steel blue (cad/hardware.py draws them where the parts' holes are). The camera
+frames the step's parts. Writes docs/media/assembly_steps.png.
+
+Usage:
+  MUJOCO_GL=egl python tools/render_assembly.py
+
+Needs: pip install -e ".[cad,sim]" pillow; MUJOCO_GL=egl without a display.
+"""
+
+import sys
+from pathlib import Path
+
+import mujoco
+import numpy as np
+import trimesh
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from cad import servo as sv  # noqa: E402
+from cad.build import all_parts  # noqa: E402
+from cad.layout import ORIGIN, SERVOS  # noqa: E402
+
+OUT = ROOT / "docs" / "media" / "assembly_steps.png"
+W = H = 300
+COLS = 6
+NEW = [0.93, 0.55, 0.16, 1]
+OLD = [0.86, 0.86, 0.84, 1]
+SERVO = [0.18, 0.18, 0.2, 1]
+STEEL = [0.35, 0.5, 0.75, 1]
+TITLES = {
+    1: "pelvis, waist and hip roll servos",
+    2: "hip roll brackets",
+    3: "hip pitch brackets",
+    4: "thighs",
+    5: "shins",
+    6: "ankle brackets",
+    7: "feet and soles",
+    8: "torso frame",
+    9: "shoulder brackets",
+    10: "shoulder yokes",
+    11: "upper arms",
+    12: "forearms",
+    13: "palms and jaws",
+    14: "neck yoke",
+    15: "head frame",
+    16: "limb shells, hip girdle",
+    17: "torso shells",
+    18: "head shells",
+}
+
+
+def world_mesh(solid, link: str) -> trimesh.Trimesh:
+    """A solid in its link's frame (mm), in the world at the zero pose (m)."""
+    if link.startswith("right_"):  # the left link's origin, mirrored
+        o = ORIGIN[link.replace("right_", "left_", 1)] * np.array([1, -1, 1])
+    else:
+        o = ORIGIN[link]
+    g = solid.translate(list(o)).to_mesh()
+    v = np.asarray(g.vert_properties)[:, :3] / 1000.0
+    return trimesh.Trimesh(v, np.asarray(g.tri_verts), process=False)
+
+
+def servos(parts) -> list[tuple[int, trimesh.Trimesh]]:
+    """(step, mesh) for every servo case: it goes in with the part whose cradle holds it."""
+    step = {p.link: p.step for p in parts if p.process != "cover" and p.material != "tpu"}
+    out = []
+    for s in SERVOS.values():
+        g = sv.place(s, sv.case()).to_mesh()
+        v = np.asarray(g.vert_properties)[:, :3] / 1000.0
+        m = trimesh.Trimesh(v, np.asarray(g.tri_verts), process=False)
+        out.append((step[s.link], m))
+        if s.link.startswith("left_"):
+            r = m.copy()
+            r.vertices[:, 1] *= -1
+            r.invert()
+            out.append((step[s.link], r))
+    return out
+
+
+def scene() -> tuple[list, list, list]:
+    parts = all_parts()
+    pieces = [(p.step, world_mesh(p.solid, p.link)) for p in parts]
+    hw = [
+        (p.step, world_mesh(it.solid, it.link)) for p in parts for it in p.extra.get("hardware", [])
+    ]
+    return pieces, servos(parts), hw
+
+
+def render(pieces, cases, hw, k: int, rd_cache: dict) -> np.ndarray:
+    spec = mujoco.MjSpec()
+    spec.visual.headlight.ambient = [0.45, 0.45, 0.45]
+    spec.visual.headlight.diffuse = [0.6, 0.6, 0.6]
+    spec.add_texture(  # a white background
+        name="sky",
+        type=mujoco.mjtTexture.mjTEXTURE_SKYBOX,
+        builtin=mujoco.mjtBuiltin.mjBUILTIN_FLAT,
+        rgb1=[1, 1, 1],
+        rgb2=[1, 1, 1],
+        width=8,
+        height=8,
+    )
+    groups = {"new": [], "old": [], "servo": [], "hw": []}
+    for s, m in pieces:
+        if s <= k:
+            groups["new" if s == k else "old"].append(m)
+    groups["servo"] = [m for s, m in cases if s <= k]
+    groups["hw"] = [m for s, m in hw if s <= k]
+    colour = {"new": NEW, "old": OLD, "servo": SERVO, "hw": STEEL}
+    for name, ms in groups.items():
+        if not ms:
+            continue
+        m = trimesh.util.concatenate(ms)
+        spec.add_mesh(name=name, uservert=m.vertices.ravel(), userface=m.faces.ravel())
+        spec.worldbody.add_geom(
+            type=mujoco.mjtGeom.mjGEOM_MESH,
+            meshname=name,
+            rgba=colour[name],
+            contype=0,
+            conaffinity=0,
+        )
+    model = spec.compile()
+    data = mujoco.MjData(model)
+    mujoco.mj_forward(model, data)
+    lo, hi = trimesh.util.concatenate(groups["new"]).bounds
+    cam = mujoco.MjvCamera()
+    cam.type = mujoco.mjtCamera.mjCAMERA_FREE
+    cam.azimuth, cam.elevation = 145, -20
+    cam.lookat[:] = (lo + hi) / 2
+    cam.distance = max(0.2, 1.5 * float(np.linalg.norm(hi - lo)))
+    with mujoco.Renderer(model, H, W) as rd:
+        rd.update_scene(data, cam)
+        img = Image.fromarray(rd.render())
+    d = ImageDraw.Draw(img)
+    font = ImageFont.load_default(15)
+    label = f"{k}. {TITLES[k]}"
+    d.rectangle(d.textbbox((10, 8), label, font=font), fill=(255, 255, 255))
+    d.text((10, 8), label, fill=(30, 30, 30), font=font)
+    return np.asarray(img)
+
+
+def main() -> int:
+    pieces, cases, hw = scene()
+    steps = sorted({s for s, _ in pieces})
+    tiles = [render(pieces, cases, hw, k, {}) for k in steps]
+    rows = [tiles[i : i + COLS] for i in range(0, len(tiles), COLS)]
+    blank = np.full_like(tiles[0], 255)
+    sheet = np.concatenate(
+        [np.concatenate(r + [blank] * (COLS - len(r)), axis=1) for r in rows], axis=0
+    )
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(sheet).save(OUT, optimize=True)
+    print(f"wrote {OUT.relative_to(ROOT)}: {len(steps)} steps")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

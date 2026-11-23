@@ -28,8 +28,9 @@ from dataclasses import dataclass
 import manifold3d as mf
 import numpy as np
 
-from . import frame
+from . import frame, hardware
 from . import servo as sv
+from .hardware import Hw, Item
 from .layout import SERVOS, to_link
 from .lib import BIG, Part, box, cyl, half, hull, span, union
 
@@ -177,11 +178,29 @@ def _bar(n, along, p, lo, hi, wa, wt, off=0.0):
     return box(size, c)
 
 
+def _reach(p, n, inner) -> float:
+    """How far the shell's inner face is from p along n (a 1 mm probe)."""
+    probe = _cyl_along(1.0, p - n, p + n * 80) ^ inner
+    if probe.is_empty():
+        return np.inf
+    v = np.asarray(probe.to_mesh().vert_properties)[:, :3]
+    return float(np.max((v - p) @ n))
+
+
+def _across(n) -> list:
+    """Four unit vectors square to n, at right angles to each other."""
+    a = np.eye(3)[int(np.argmin(np.abs(n)))]
+    u = np.cross(n, a)
+    u /= np.linalg.norm(u)
+    v = np.cross(n, u)
+    return [u, -u, v, -v]
+
+
 def attach(mounts: list[Mount], shell: mf.Manifold, inner: mf.Manifold, frames: dict) -> tuple:
     """Grow each mount's boss or cut its slot in its frame part, and cut its hole in or add its
     hook to the shell. frames: {part name: world solid}, changed in place. Returns the shell
     and the hardware it takes."""
-    hw: dict = {}
+    hw = Hw()
     for mt in mounts:
         n = np.asarray(mt.n, float)
         p = np.asarray(mt.at, float)
@@ -197,12 +216,28 @@ def attach(mounts: list[Mount], shell: mf.Manifold, inner: mf.Manifold, frames: 
         if seat.volume() < 1.0:
             raise ValueError(f"mount on {mt.part} at {mt.at} is not on solid frame")
         if mt.kind == "screw":
-            boss = _cyl_along(6.5, p - n * 0.5, p + n * (L - 0.2))
-            boss = boss - _cyl_along(3.2, p + n * (L - 4.2), p + n * (L + 1))
+            # the boss stops short of the shell's inner face all round its rim (a faceted
+            # shell's face slants), the insert flush with its face; the screw's head sits on a
+            # spot face cut flat in the shell's outside, and its hole runs on into the frame
+            # past the screw's tip
+            ls = min([L] + [_reach(p + 3.25 * u, n, inner) for u in _across(n)])
+            boss = _cyl_along(6.5, p - n * 0.5, p + n * (ls - 0.2))
             frames[mt.part] = union(frames[mt.part], boss)
-            shell = shell - _cyl_along(2.4, p + n * (L - 1), p + n * (L + SKIN + 2))
+            bottom = min(L + SKIN - 6.6, ls - 3.7)
+            frames[mt.part] = frames[mt.part] - _cyl_along(3.2, p + n * bottom, p + n * (ls + 1))
+            head = p + n * (L + SKIN)
+            shell = shell - _cyl_along(2.4, p + n * (ls - 1), head + n * 2)
+            shell = shell - _cyl_along(4.4, head, head + n * 15)
             for k, c in (("M2 x 3 heat-set insert", 1), ("M2 x 6 screw (shell)", 1)):
                 hw[k] = hw.get(k, 0) + c
+            hw.drawn += [
+                Item("M2 x 3 heat-set insert", hardware.insert(2.0, 3.0, p + n * (ls - 0.2), -n)),
+                Item(
+                    "M2 x 6 screw (shell)",
+                    hardware.screw(2.0, 6.0, head, -n),
+                    hardware.screw(2.0, 6.0, head, -n, 0.1),
+                ),
+            ]
         else:
             frames[mt.part] = frames[mt.part] - _bar(n, mt.along, p, -mt.t - 2, 1.0, 6.4, 2.6)
             beam = _bar(n, mt.along, p, -mt.t - 1.6, L + 1.0, 5.6, 1.4) ^ inner
@@ -302,7 +337,7 @@ def torso_contents(frames):
     return [
         tor,
         span((-6.5, 28.5), (-50.0, 50.0), (65.5, 144.5)),  # computer
-        span((-29.0, -9.0), (-30.0, 30.0), (70.0, 140.0)),  # battery
+        span((-31.5, -11.6), (-30.0, 30.0), (70.0, 140.0)),  # battery
         span((-32.5, -15.5), (-26.0, 26.0), (137.0, 182.0)),  # power board
         servo_case("neck_yaw"),
     ]
@@ -716,6 +751,9 @@ def build(frame_parts: list[Part]) -> tuple[list[Part], list[Part]]:
         + arm_shells(frames)
         + head_shells(frames)
     )
+    for p in shells:  # their drawn hardware, into their links' frames
+        if isinstance(p.hardware, Hw):
+            p.extra["hardware"] = [frame._to_link(it, p.link) for it in p.hardware.drawn]
     out = []
     for p in frame_parts:
         out.append(

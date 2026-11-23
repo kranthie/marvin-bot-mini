@@ -2,7 +2,9 @@
 
 Writes:
   outputs/stl/<part>.stl            each printed part in millimetres, as built by cad/frame.py
-                                    and cad/shells.py (the right side mirrored), for a slicer
+                                    and cad/shells.py (the right side mirrored), for a slicer:
+                                    laid on the face it stands on best (the most of it on the
+                                    bed) that fits the printer, centred on the bed
   bom/bom.xlsx "Made parts (CAD)"   one row per part: quantity, process, material, mass and size,
                                     from description/cad_model.yaml (python -m cad.build); the
                                     Status and Build notes columns are the builder's and are kept
@@ -20,6 +22,8 @@ import argparse
 import sys
 from pathlib import Path
 
+import numpy as np
+import trimesh
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,7 +36,7 @@ from bom.book import (  # noqa: E402
     save,
 )
 
-from .build import MODEL, mesh_of, parts  # noqa: E402
+from .build import MODEL, PRINT_MM, mesh_of, parts  # noqa: E402
 
 STL_DIR = ROOT / "outputs" / "stl"
 MATERIALS = {
@@ -41,6 +45,31 @@ MATERIALS = {
     "petg_black": ("PETG, black", "the hip girdle and the visor"),
     "tpu": ("TPU 95A", "printed flexible"),
 }
+
+
+def lay_flat(mesh: trimesh.Trimesh, tries: int = 24) -> trimesh.Trimesh:
+    """The mesh (mm) turned to stand on the face of its convex hull that puts the most of its
+    own surface on the bed and fits the printer, on the bed (z = 0) and centred on it. A plate
+    lies flat and a cradle stands on its floor, open side up."""
+    hull = mesh.convex_hull
+    best, best_area = None, -1.0
+    for i in np.argsort(hull.facets_area)[::-1][:tries]:
+        T = np.eye(4)
+        T[:3, :3] = trimesh.geometry.align_vectors(hull.facets_normal[i], [0, 0, -1])[:3, :3]
+        v = trimesh.transform_points(mesh.vertices, T)
+        if np.any(np.ptp(v, axis=0) > np.array(PRINT_MM)):
+            continue
+        z0 = v[:, 2].min()
+        on_bed = np.all(np.abs(v[mesh.faces][:, :, 2] - z0) < 0.05, axis=1)
+        area = float(mesh.area_faces[on_bed].sum())
+        if area > best_area:
+            best, best_area = T, area
+    if best is None:  # nothing fits standing on a hull face: as drawn (cad.build checks the fit)
+        best = np.eye(4)
+    out = mesh.copy().apply_transform(best)
+    lo, hi = out.bounds
+    out.apply_translation([-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]])
+    return out
 
 
 def part_rows() -> list[dict]:
@@ -82,7 +111,7 @@ def main() -> int:
     for name, solid, *_ in parts():
         mesh = mesh_of(solid)
         mesh.apply_scale(1000.0)  # back to millimetres for a slicer
-        mesh.export(STL_DIR / f"{name}.stl")
+        lay_flat(mesh).export(STL_DIR / f"{name}.stl")
     changed = save(merge_generated(data, rows))
     print(f"wrote {len(rows)} STLs to {STL_DIR.relative_to(ROOT)}")
     print(f"bom/bom.xlsx {'updated' if changed else 'unchanged'}")

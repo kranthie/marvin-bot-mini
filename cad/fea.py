@@ -13,9 +13,10 @@ body weight is the robot's with its shells. Linear elastic, quadratic tetrahedra
 meshes, scikit-fem assembles, PARDISO or SciPy solves).
 
 Reported per part: the peak von Mises stress smoothed along the surface over about a fillet's
-size (the raw peak is listed as "corner"), ignoring elements on a held patch. The printed parts'
-yield is their strength between layers (25 MPa for nylon-carbon and PETG, conservative); the
-target safety factor is 2.2 (2, plus the mesh's 5-9% under-read in bending).
+size (the raw peak is listed as "corner"), leaving out the elements touching a patch, held or
+loaded (both are rigid in the model), and keeping them out of their neighbours' averages. The
+printed parts' yield is their strength between layers (25 MPa for nylon-carbon and PETG,
+conservative); the target safety factor is 2.2 (2, plus the mesh's 5-9% under-read in bending).
 
 Usage:
   python -m cad.fea                  # every part, its worst stress and case
@@ -153,8 +154,6 @@ class Model:
         nrm /= np.linalg.norm(nrm, axis=1)[:, None]
         self.fn = nrm
         self.facets = f
-        # elements touching each boundary facet (for the stress report's exclusion)
-        self.f2t = self.mesh.f2t[0, f]
         # connected pieces of the mesh (parts that touch nothing aren't joined yet)
         from scipy.sparse import coo_matrix  # noqa: PLC0415
         from scipy.sparse.csgraph import connected_components  # noqa: PLC0415
@@ -180,11 +179,11 @@ class Model:
         the loaded patches and out through the held ones. The loaded patches are tied together
         as one rigid body (the next link, bolted to them), so the structure's stiffness decides
         how the load shares between them; the held ones are fixed. Returns (von Mises per element
-        MPa, mask of elements touching a held patch)."""
+        MPa, mask of the elements touching a held or loaded patch)."""
         from scipy.sparse import coo_matrix, identity  # noqa: PLC0415
 
         hd, hmask = self._patch_dofs(held)
-        ld, _ = self._patch_dofs(loaded)
+        ld, lmask = self._patch_dofs(loaded)
         if not len(hd) or not len(ld):
             raise ValueError("a held or loaded patch selects no surface")
         held_nodes = self.mesh.facets[:, self.facets[hmask]].ravel()
@@ -198,7 +197,7 @@ class Model:
         if not len(ld):
             raise ValueError("the loaded patch is on a piece that isn't attached")
         if not all(p.rigid for p in loaded):
-            return self._solve_spread(fixed, ld, hmask, force, moment, about)
+            return self._solve_spread(fixed, ld, hmask | lmask, force, moment, about)
         n = self.K.shape[0]
         free = np.setdiff1d(np.arange(n), np.concatenate([fixed, ld.ravel()]))
         # u = P q: the free DOFs themselves, then six rigid-body DOFs (U, theta) of the loaded set
@@ -230,12 +229,9 @@ class Model:
         rhs[m : m + 3] = force
         rhs[m + 3 :] = m_c
         u = P @ self._direct(a, rhs)
-        vm = self.smooth(self._von_mises(u))
-        near = np.zeros(self.mesh.t.shape[1], bool)
-        near[self.f2t[hmask]] = True  # the clamp makes stress there that a bolted face doesn't
-        return vm, near
+        return self._report(u, hmask | lmask)
 
-    def _solve_spread(self, fixed, ld, hmask, force, moment, about):
+    def _solve_spread(self, fixed, ld, pmask, force, moment, about):
         """A pressure-like load (the ground under the foot): F/n on each loaded node, plus the
         moment as forces growing linearly with the distance from the patch's centre."""
         x = self.basis.doflocs[:, ld[:, 0]].T
@@ -251,10 +247,16 @@ class Model:
         free = np.setdiff1d(np.arange(self.K.shape[0]), fixed)
         u = np.zeros(self.K.shape[0])
         u[free] = self._direct(self.K[free][:, free].tocsr(), rhs[free])
-        vm = self.smooth(self._von_mises(u))
-        near = np.zeros(self.mesh.t.shape[1], bool)
-        near[self.f2t[hmask]] = True
-        return vm, near
+        return self._report(u, pmask)
+
+    def _report(self, u, pmask):
+        """(smoothed von Mises per element, mask of the elements left out). The elements touching
+        a patch, held or loaded (any corner on it): both are perfectly rigid here, so the stress
+        at their edges is the model's and grows with every refinement. They are left out of the
+        report and of their neighbours' smoothing (Marvin Bot Zero's cad/fea.py)."""
+        on = np.unique(self.mesh.facets[:, self.facets[pmask]])
+        near = np.isin(self.mesh.t[:4], on).any(axis=0)
+        return self.smooth(self._von_mises(u), skip=near), near
 
     @staticmethod
     def _direct(a, rhs):
@@ -267,12 +269,15 @@ class Model:
 
             return spsolve(a.tocsc(), rhs)
 
-    def smooth(self, vm: np.ndarray, radius: float = 2.5, depth_tol: float = 0.5) -> np.ndarray:
+    def smooth(
+        self, vm: np.ndarray, radius: float = 2.5, depth_tol: float = 0.5, skip=None
+    ) -> np.ndarray:
         """Each element's stress averaged with the elements within `radius` mm at the same depth
         below the surface (within `depth_tol`): smoothing along the surface, about a fillet's
         size, so a sharp re-entrant corner (an unbounded peak in a linear model, which a fillet
-        removes) doesn't read as the part's stress, while a bent plate keeps its surface stress.
-        The raw element stresses stay in `self.raw`."""
+        removes) doesn't read as the part's stress, while a bent plate keeps its surface stress;
+        the `skip` elements are left out of the averages. The raw element stresses stay in
+        `self.raw`."""
         from scipy.spatial import cKDTree  # noqa: PLC0415
 
         c = self.centroids()
@@ -285,7 +290,8 @@ class Model:
             ]
             self._vol = vol
         self.raw = vm
-        return np.array([np.average(vm[n], weights=self._vol[n]) for n in self._nbr])
+        w = self._vol if skip is None else np.where(skip, 0.0, self._vol)
+        return np.array([np.average(vm[n], weights=w[n]) if w[n].any() else 0.0 for n in self._nbr])
 
     def volumes(self) -> np.ndarray:
         p = self.mesh.p[:, self.mesh.t]  # 3 x 4 x n

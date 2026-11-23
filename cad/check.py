@@ -8,6 +8,12 @@ cad/covers.py check). A pair fails when their overlap is more than MIN_CM3: mati
 horn plate on its horn, a bearing on its pin's boss) touch without overlapping. Every part must
 also be one piece, and no shell may cut into the frame it covers.
 
+The drawn hardware (cad/hardware.py) is checked with them, at HW_CM3: through the poses against
+the parts and servos of other links; at the zero pose against its own link, where it may meet
+only the servo it screws into (a hole not cut, a screw too long or a buried head shows), and
+grown 0.1 mm against other links (a head or race that a turning part rubs). Each part's drawn
+items must match its hardware count.
+
 Usage:
   python -m cad.check            # frame and shells
   python -m cad.check --frame    # the frame only
@@ -25,6 +31,7 @@ from .layout import JOINTS, RANGES, ROBOT, SERVOS, to_link
 from .lib import Part
 
 MIN_CM3 = 0.05
+HW_CM3 = 0.0003  # 0.3 mm³: a drawn screw, insert or race overlaps only what it screws into
 
 
 def _rot(axis, q: float) -> np.ndarray:
@@ -135,6 +142,83 @@ def solids(parts: list[Part]) -> list[tuple[str, str, object]]:
     return out
 
 
+def hardware_items(parts: list[Part]) -> list[tuple[str, object]]:
+    """(label, Item) for every drawn screw, insert and bearing race."""
+    return [(f"{p.name}: {it.name}", it) for p in parts for it in p.extra.get("hardware", [])]
+
+
+def _boxes_apart(a, b) -> bool:
+    a, b = np.array(a.bounding_box()), np.array(b.bounding_box())
+    return bool(np.any(a[3:] < b[:3]) or np.any(b[3:] < a[:3]))
+
+
+def _exempt(it, name: str) -> bool:
+    """What an item may meet: the servo it screws into, and the other race of its bearing."""
+    return name == f"{it.into} servo" or ("683ZZ" in it.name and "683ZZ" in name)
+
+
+def fasteners(parts: list[Part]) -> list[str]:
+    """The drawn hardware at the zero pose: on its own link, it may overlap nothing but the
+    servo it screws into (a hole not cut, a screw too long or a head buried in the part shows
+    here); grown 0.1 mm, it may touch nothing on another link (a head or a race that a turning
+    part rubs on)."""
+    from .layout import ORIGIN  # noqa: PLC0415
+
+    def world(m, link):
+        return m.translate(list(ORIGIN[link]))
+
+    things = [(name, link, world(m, link)) for name, link, m in solids(parts)]
+    hw = [(lb, it.moved(lambda m, k=it.link: world(m, k))) for lb, it in hardware_items(parts)]
+    errors = []
+    for label, it in hw:
+        for name, link, m in things:
+            if _exempt(it, name):
+                continue
+            if link == it.link:
+                if _boxes_apart(it.solid, m):
+                    continue
+                v = (it.solid ^ m).volume() / 1000.0
+                if v > HW_CM3:
+                    errors.append(f"{'hardware':32} {label} x {name}: {v * 1000:.1f} mm³")
+            elif it.grown is not None and checked(it.link, link):
+                if _boxes_apart(it.grown, m):
+                    continue
+                v = (it.grown ^ m).volume() / 1000.0
+                if v > HW_CM3:
+                    errors.append(f"{'hardware touches':32} {label} x {name}: {v * 1000:.1f} mm³")
+        for label2, it2 in hw:
+            if it2.link == it.link or it.grown is None or label2 <= label or _exempt(it, it2.name):
+                continue
+            if not checked(it.link, it2.link) or _boxes_apart(it.grown, it2.solid):
+                continue
+            v = (it.grown ^ it2.solid).volume() / 1000.0
+            if v > HW_CM3:
+                errors.append(f"{'hardware touches':32} {label} x {label2}: {v * 1000:.1f} mm³")
+    return errors
+
+
+def counts(parts: list[Part]) -> list[str]:
+    """Every screw, insert and bearing a part counts is drawn, and nothing more."""
+    errors = []
+    for p in parts:
+        drawn: dict = {}
+        for it in p.extra.get("hardware", []):
+            if not it.name.endswith(", inner race"):
+                drawn[it.name] = drawn.get(it.name, 0) + 1
+        counted = {k for k in p.hardware if k.split()[0] in DRAWN and not k.endswith(UNDRAWN)}
+        for k in set(drawn) | counted:
+            if drawn.get(k, 0) != p.hardware.get(k, 0):
+                n, c = drawn.get(k, 0), p.hardware.get(k, 0)
+                errors.append(f"{'hardware count':32} {p.name}: {k} drawn {n}, counted {c}")
+    return errors
+
+
+# the hardware drawn (by its name's first word); the rest (the computer's and camera's screws,
+# straps, pads) is counted only
+DRAWN = ("683ZZ", "M3", "M2")
+UNDRAWN = ("(computer)", "(camera)")
+
+
 def own_link(parts: list[Part]) -> list[str]:
     """A shell must not cut into anything on its own link (the frame it covers, or a servo):
     only its mounts' hooks and bosses meet the frame, and those are part of the shell's or the
@@ -161,12 +245,22 @@ def own_link(parts: list[Part]) -> list[str]:
 
 def check(parts: list[Part], verbose: bool = False) -> list[str]:
     items = solids(parts)
+    n_solid = len(items)
+    hw = {}  # index in items -> the drawn hardware there
+    for label, it in hardware_items(parts):
+        hw[len(items)] = it
+        items.append((label, it.link, it.solid))
     pairs = [
         (i, k)
         for i in range(len(items))
         for k in range(i + 1, len(items))
-        if items[i][1] != items[k][1] and checked(items[i][1], items[k][1])
+        if items[i][1] != items[k][1]
+        and checked(items[i][1], items[k][1])
+        and not (i in hw and k in hw)  # hardware against hardware: at the zero pose (fasteners)
+        and not (i in hw and _exempt(hw[i], items[k][0]))
+        and not (k in hw and _exempt(hw[k], items[i][0]))
     ]
+    limit = {(i, k): MIN_CM3 if k < n_solid else HW_CM3 for i, k in pairs}
     errors = []
     seen = set()
     for label, q in poses():
@@ -178,7 +272,7 @@ def check(parts: list[Part], verbose: bool = False) -> list[str]:
             if np.any(a[3:] < b[:3]) or np.any(b[3:] < a[:3]):
                 continue
             v = (placed[i] ^ placed[k]).volume() / 1000.0
-            if v > MIN_CM3:
+            if v > limit[i, k]:
                 key = (items[i][0], items[k][0])
                 msg = f"{label:32} {items[i][0]} x {items[k][0]}: {v:.2f} cm³"
                 if verbose or key not in seen:
@@ -207,6 +301,7 @@ def main() -> int:
         if (n := len(p.solid.decompose())) > 1
     ]
     errors += (own_link(parts) if not args.frame else []) + check(parts, args.verbose)
+    errors += counts(parts) + fasteners(parts)
     for e in errors:
         print(e)
     print(f"{len(poses())} poses, {len(errors)} collisions")

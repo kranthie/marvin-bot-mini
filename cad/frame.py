@@ -15,9 +15,12 @@ the service loop (cad/harness.py lists the chain, the slots and the cable length
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 
 from . import servo as sv
+from .hardware import Hw, Item
 from .layout import JOINTS, ORIGIN, RANGES, SERVOS, to_link
 from .lib import (
     Part,
@@ -77,20 +80,30 @@ def tie_slots(at, normal: str, along: str, gap: float = 7.0):
 
 
 def add_hw(*ds) -> dict:
-    out: dict = {}
-    for d in ds:
-        for k, v in d.items():
-            out[k] = out.get(k, 0) + v
-    return out
+    return Hw.merged(*ds)
 
 
 # The contact patches of the part being built (world, zero pose): where it meets each servo, for
 # the stress check (cad/fea.py). Each part function starts with begin() and ends with ifaces().
 _IF: list = []
+# and the hardware it takes, drawn: {(feature, joint): [Item, world]}, a later plate on the same
+# horn (a thicker piece) replacing the earlier one's screws, as its counterbores seat them
+_HW: dict = {}
 
 
 def begin():
     _IF.clear()
+    _HW.clear()
+
+
+def _items(key, j, entries, into: str = ""):
+    s = S(j)
+    out = []
+    for name, m, g, stays, *a in entries:
+        grown = None if g is None else sv.place(s, g)
+        room = sv.place(s, a[0]) if a else None
+        out.append(Item(name, sv.place(s, m), grown, into, s.link if stays else "", room))
+    _HW[key] = out
 
 
 def _patch(j, kind, role, s, centre_s, axis, r0=0.0, r1=0.0, span=(-1.0, 1.0)):
@@ -108,22 +121,44 @@ def _patch(j, kind, role, s, centre_s, axis, r0=0.0, r1=0.0, span=(-1.0, 1.0)):
     )
 
 
+def mirror_items(feature: str, j: str):
+    """The right side's copy of a left feature's hardware on a centre part."""
+    r = j.replace("left_", "right_", 1)
+    _HW[(feature, r)] = [
+        replace(it.moved(lambda m: m.mirror([0, 1, 0])), into=r) for it in _HW[(feature, j)]
+    ]
+
+
 def ifaces(link: str) -> dict:
     """The patches recorded since begin(), in the link's frame."""
     from .layout import ORIGIN
 
     o = ORIGIN[link]
+    items = [it for v in _HW.values() for it in v]
     return {
         "ifaces": [
             dict(i, centre=[c - oo for c, oo in zip(i["centre"], o, strict=True)]) for i in _IF
-        ]
+        ],
+        "hardware": [_to_link(it, it.link or link) for it in items],
     }
 
 
-def cradle(j, floor=True, idler=False):
+def _to_link(it: Item, link: str) -> Item:
+    """A drawn item (world, zero pose) in its link's frame."""
+    out = it.moved(lambda m: to_link(m, link))
+    out.link = link
+    return out
+
+
+def cradle(j, floor=True, idler=False, record=True):
+    """Servo j's cradle and its hardware; `record=False` for a copy used only to cut by (its
+    patches and hardware not recorded on the part being built)."""
     s = S(j)
     end = sv.END if s.model == "STS3250" else sv.END_LIGHT
     c, hw = sv.cradle(floor=floor, idler=idler, end=end)
+    if not record:
+        return sv.place(s, c), hw
+    _items(("cradle", j), j, sv.cradle_items(idler, end), into=j)
     # the case is held by the screws through the end walls (and the idler pin's insert)
     x_axis = s.M[:3, 0]
     w2 = end / 2
@@ -162,12 +197,16 @@ def cradle(j, floor=True, idler=False):
     return sv.place(s, c), hw
 
 
-def horn(j, r, reach, t=T, patch=True):
-    """A horn plate on servo j; `patch=False` for a second, thicker piece of the same plate."""
+def horn(j, r, reach, t=T, patch=True, seat=None):
+    """A horn plate on servo j; `patch=False` for a second, thicker piece of the same plate. The
+    screws seat in its counterbores if `seat` (by default the first piece's: a thicker piece
+    trimmed back round them leaves them seated in the first, the access cut clearing above)."""
     s = S(j)
     p, hw = sv.horn_plate(outline(s, r, reach), t)
     if patch:
         _patch(j, "face", "horn", s, (0, 0, sv.HORN_Z), s.axis_w, r0=3.0, r1=sv.HORN_D / 2)
+    if patch if seat is None else seat:
+        _items(("horn", j), j, sv.horn_items(t), into=j)
     return sv.place(s, p), hw
 
 
@@ -183,15 +222,16 @@ def skirt(j, r, reach, gap=1.5):
 def idler(j, r, reach, t=T):
     s = S(j)
     p, hw = sv.idler_plate(outline(s, r, reach), t)
+    _items(("idler", j), j, sv.idler_items(t))
     _patch(
         j,
         "cyl",
         "bearing",
         s,
-        (0, 0, sv.IDLER_Z - t / 2),
+        (0, 0, sv.IDLER_Z - sv.SHIM - sv.BEARING["w"] / 2),
         s.axis_w,
         r1=sv.BEARING["od"] / 2 + 0.025,
-        span=(-t / 2, t / 2),
+        span=(-sv.BEARING["w"] / 2, sv.BEARING["w"] / 2),
     )
     return sv.place(s, p), hw
 
@@ -236,6 +276,7 @@ def pelvis() -> Part:
     c_w, hw_w = cradle("waist_yaw")
     c_l, hw_l = cradle("left_hip_roll", idler=True)
     c_r = c_l.mirror([0, 1, 0])
+    mirror_items("cradle", "left_hip_roll")
     # the deck joins the three cradles at their tops; open round the waist horn
     deck_cs = rounded(rect2(-56.0, 14.0, -60.0, 60.0), 6.0)
     # 6 mm, so it overlaps the hip roll cradles' top end walls all through
@@ -295,6 +336,14 @@ def hip_roll_bracket() -> Part:
     bridge = bridge - span((-50, -20), (37.0, 53.0), (-30, -20))  # lightening slot
     m = union(hp_c, hn, idl, bridge)
     m = finish(m, [sv.keepout(h), sv.keepout(p)], keep=[hp_c])
+    # its far end wall's corners, outside its screws, rounded off 37.5 mm from the hip pitch
+    # axis: the hip pitch bracket's floor swings past them (it met them from 60 to 120 degrees
+    # of hip flexion)
+    x0 = sv.X1 + sv.FIT
+    corners = union(
+        *[sv.place(p, span((x0, x0 + 10), ys, (-50, 10))) for ys in ((10, 50), (-50, -10))]
+    )
+    m = m - (corners - sv.place(p, cyl(75.0, 200.0, "z")))
     m = m - tie_slots(below, "z", "y", 8.0)
     return Part(
         "left_hip_roll_bracket",
@@ -319,7 +368,8 @@ def hip_pitch_bracket() -> Part:
     pts = [((x, y, -42.5), 3.0) for x in (-12.0, 12.0) for y in (26.0, 67.0)]
     floor, hw3 = horn("left_hip_yaw", 14.0, pts, T_LEG)
     thick, _ = horn("left_hip_yaw", 14.0, pts, 6.0, patch=False)
-    floor = union(floor, thick - swept(cradle("left_hip_pitch", idler=True)[0], "left_hip_pitch"))
+    pitch_cradle = cradle("left_hip_pitch", idler=True, record=False)[0]
+    floor = union(floor, thick - swept(pitch_cradle, "left_hip_pitch"))
     # and a skirt below it round the horn: the depth a landing's fore-aft moment bends the
     # floor across
     m = union(hn, idl, floor, skirt("left_hip_yaw", 14.0, pts))
@@ -427,16 +477,17 @@ def foot() -> Part:
     reach = [((0, 45, z0 + 6.0), 1.0), ((0, 30.0, z0 + 6.0), 5.0), ((0, 64.0, z0 + 6.0), 5.0)]
     hn, hw1 = horn("left_ankle_roll", 12.0, reach, T_LEG)
     idl, hw2 = idler("left_ankle_roll", 10.0, reach, T_LEG)
-    # gussets from the ribs up the idler lug's back, where a landing bent it off the plate
+    # gussets from the ribs up the idler lug's back, where a landing bent it off the plate; the
+    # deep middle one in two, either side of the idler pin's way in
     gussets = union(
         *[
             plate(poly([(-2.0, z0 + 8.0), (15.0, z0 + 8.0), (15.0, z0 + 22.0)]), "y", y - 1.5, 3.0)
-            if y != 45.0
-            else plate(
-                poly([(-30.0, z0 + 12.0), (15.0, z0 + 12.0), (15.0, z0 + 27.0)]), "y", y - 1.5, 3.0
-            )
-            for y in (31.0, 45.0, 59.0)
-        ]
+            for y in (31.0, 59.0)
+        ],
+        *[
+            plate(poly([(-30.0, z0 + 6.0), (15.0, z0 + 6.0), (15.0, z0 + 27.0)]), "y", y - 1.5, 3.0)
+            for y in (40.0, 50.0)
+        ],
     )
     m = union(base, ribs, gussets, hn, idl)
     # bevel the plate's outer top edge under the roll servo, so it clears the case as the foot
@@ -476,6 +527,7 @@ def foot_sole() -> Part:
 # -------------------------------------------------------------------------------- torso
 
 TORSO_SIDE_Y = 51.0  # inner face of the torso's side frames (the computer is 100 mm wide)
+MID_X = -11.6  # the middle plate's back face (2 mm thick): the battery's 20 mm bay behind it
 
 
 def torso() -> Part:
@@ -485,7 +537,7 @@ def torso() -> Part:
     # torque reaches the waist horn through the floor (at 3 mm it bent round the horn)
     reach = [((x, y, 43), 4.0) for x in (24.0, -30.0) for y in (40.0, -40.0)]
     floor, hw1 = horn("waist_yaw", 14.0, reach)
-    hub, _ = horn("waist_yaw", HUB_R, [], 8.0, patch=False)
+    hub, _ = horn("waist_yaw", HUB_R, [], 8.0, patch=False, seat=True)
     floor = union(
         floor,
         hub,
@@ -510,12 +562,13 @@ def torso() -> Part:
     back_cs = windowed(rounded(rect2(-TORSO_SIDE_Y - 3, TORSO_SIDE_Y + 3, 42.0, 212.0), 6.0), 9.0)
     back = plate(back_cs, "x", -34.0, 2.5)
     # the middle plate: the computer stands on four standoffs in front of it, the battery is
-    # strapped behind it
+    # strapped behind it; set back clear of the shoulder pitch cradles' lower screws' heads
     mid_cs = rounded(rect2(-TORSO_SIDE_Y, TORSO_SIDE_Y, 45.0, 150.0), 4.0)
-    mid = plate(mid_cs - rounded(rect2(-34.0, 34.0, 62.0, 133.0), 6.0), "x", -9.5, 2.0)
+    mid = plate(mid_cs - rounded(rect2(-34.0, 34.0, 62.0, 133.0), 6.0), "x", MID_X, 2.0)
+    so = (MID_X + 2.0 - 2.5) / 2, -2.5 - MID_X - 2.0  # the standoffs' centre and length
     standoffs = union(
         *[
-            cyl(6.0, 4.5, "x", (-4.75, yy, zz)) - cyl(2.2, 6.0, "x", (-4.75, yy, zz))
+            cyl(6.0, so[1], "x", (so[0], yy, zz)) - cyl(2.2, so[1] + 1.5, "x", (so[0], yy, zz))
             for yy in (-43.0, 43.0)
             for zz in (72.0, 140.0)
         ]
@@ -523,6 +576,7 @@ def torso() -> Part:
     c_n, hw2 = cradle("neck_yaw")
     c_sl, hw3 = cradle("left_shoulder_pitch")
     c_sr = c_sl.mirror([0, 1, 0])
+    mirror_items("cradle", "left_shoulder_pitch")
     # a front rib across the floor, side to side: with the back plate and the middle plate, it
     # carries an arm's stall torque from the side frames to the waist hub (python -m cad.fea);
     # on the sides' solid front edges, in front of their windows
@@ -548,8 +602,8 @@ def torso() -> Part:
     )
     # strap slots for the battery, inserts for the shell's screws
     for zz in (80.0, 128.0):
-        m = m - span((-11.0, -8.0), (-36.0, -30.0), (zz - 1.5, zz + 1.5))
-        m = m - span((-11.0, -8.0), (30.0, 36.0), (zz - 1.5, zz + 1.5))
+        m = m - span((MID_X - 1.5, MID_X + 3.5), (-36.0, -30.0), (zz - 1.5, zz + 1.5))
+        m = m - span((MID_X - 1.5, MID_X + 3.5), (30.0, 36.0), (zz - 1.5, zz + 1.5))
     m = m - tie_slots((-20, 0, 210.5), "z", "y") - tie_slots((-20, 0, 43.5), "z", "y")
     hw = add_hw(
         hw1, hw2, hw3, hw3, {"M2.5 x 6 screw (computer)": 4, "hook-and-loop strap (battery)": 2}
@@ -788,6 +842,11 @@ def parts() -> list[Part]:
         p = f()
         if f is not foot_sole:
             p.extra.update(ifaces(p.link))  # the patches this part's builder recorded
+            # room to drive each of its screws: a head no other feature of the part covers
+            rooms = [it.access for it in p.extra["hardware"] if it.access is not None]
+            if rooms:  # (dropping the zero-volume slivers a cut along a face can leave)
+                cut = (p.solid - union(*rooms)).decompose()
+                p.solid = union(*[q for q in cut if q.volume() > 1.0])
         if f is foot:  # the ground under the sole, for the landing case
             p.extra["ifaces"].append(
                 dict(

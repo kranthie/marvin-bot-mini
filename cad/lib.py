@@ -7,7 +7,7 @@ straight from the mesh.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import manifold3d as mf
 import numpy as np
@@ -171,6 +171,14 @@ class Part:
                         for i in v
                     ]
                     if k == "ifaces"
+                    else [
+                        replace(
+                            it.moved(lambda m: m.mirror([0, 1, 0])),
+                            link=it.link.replace("left_", "right_", 1),
+                        )
+                        for it in v
+                    ]
+                    if k == "hardware"
                     else v
                 )
                 for k, v in self.extra.items()

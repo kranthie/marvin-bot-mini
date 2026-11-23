@@ -2,6 +2,80 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-11-22: the hardware drawn and checked, the idlers reworked, print-ready files
+
+Lessons from Marvin Bot Zero's frame, applied to the mini:
+
+- **Every screw, insert, shim and bearing is drawn** (`cad/hardware.py`), placed by the same
+  features that cut its holes, and `python -m cad.check` checks them with the parts. It found:
+  - **The idler pins clamped the turning plate.** The M3 x 8's head bore on the idler plate's
+    lip, not the bearing's inner race; on the 3 mm plates (shoulder roll, elbow, neck pitch) the
+    cradle's boss also rubbed the outer race and the pin's tip reached 0.8 mm into the servo's
+    case. Each bearing now sits 0.5 mm below the plate's face, on its lip, and an M3 x 6 button
+    head clamps only the inner race between 3 x 5 x 0.5 mm shims, one in that recess against the
+    boss and two under the head, which turns clear in a counterbore below the lip. The plates
+    stay where they were. The pin takes 1.5 mm of its insert: an M3 x 8 would reach the case.
+  - **Heads with no way in.** The hip roll bracket's horn screws lay under the hip pitch servo's
+    cradle floor, the torso's under its floor plate, and some case screws behind other walls of
+    their part: each screw now has its clearance hole and 8 mm of room past its head for a
+    ball-end hex key cut through its own part, with the same cylinders as the holes it extends
+    (cuts of slightly different facets left slivers that the stress check's mesher could not
+    cope with). The horn plates under a cradle are screwed on before that servo goes in. The
+    torso's middle plate buried the shoulder pitch cradles' lower screw heads: it is 2.1 mm
+    further back, the battery's bay behind it 20 mm deep, the computer's standoffs longer.
+    Those screws sit 9 mm above the computer's upper standoffs, so the key goes in at an angle
+    there (a 25 mm way out through the plate below took the torso to 2.0).
+  - **The foot's idler pin had no way in**: the deep middle gusset behind the ankle roll idler
+    ran through its axis. It is two gussets, either side of the pin.
+  - **Case screws against the next servo.** The knee cradle's screw heads stood 0.2 mm into the
+    hip yaw servo, the hip pitch cradle's 0.25 mm into the hip roll servo's: the 4 mm end walls
+    are counterbored 1 mm, so 3 mm stays under each head as on the 3 mm walls, and the screws
+    reach 2.8 mm into the case (1.8 before). The holes' depth is now on the list to measure.
+  - **Shell screws** bottomed 0.4-2.3 mm short of their inserts' holes, and on the faceted torso
+    shells the heads and inserts sat in the skin: the holes run on past the screws' tips, the
+    bosses stop short of the skin all round their rims, and each head sits on a spot face.
+  - **A clash the check's allowance hid.** The hip pitch bracket's floor met the hip pitch
+    cradle's far corners from 60 to 120 degrees of flexion (up to 53 mm³, under the 50 mm³
+    allowed at the poses checked, and over it at 70 degrees, which isn't one): the corners are
+    rounded off 37.5 mm from the hip pitch axis, clear at every 5 degrees.
+- **The stress check leaves out the loaded patches too**, as Marvin Bot Zero's does: the elements
+  touching any patch, held or loaded (both rigid in the model), are left out of the report and
+  of their neighbours' smoothing. The hip pitch bracket's peak was at its idler's bearing seat, a
+  loaded patch. Every part reaches the target on the final geometry (1.5 mm mesh; the torso at
+  3 mm, where the 1.5 mm mesh needs more memory than the machine has):
+
+  | Part | Worst case | Safety factor (was) |
+  |---|---|---|
+  | torso frame | shoulder pitch stall torque | 2.4 at 3 mm, as before at 3 mm (2.2) |
+  | pelvis | landing | 2.3 (2.3) |
+  | hip roll bracket | landing | 4.1 (4.7) |
+  | hip pitch bracket | hip yaw stall torque | **3.0 (2.0)** |
+  | thigh | landing | 5.4 (4.2) |
+  | shin | ankle pitch stall torque | 2.6 (2.3) |
+  | ankle bracket | landing | 3.6 (3.1) |
+  | foot | landing | 2.6 (2.3) |
+  | shoulder bracket | shoulder roll stall torque | 6.9 (5.0) |
+  | shoulder yoke | shoulder yaw stall torque | 3.0 (2.4) |
+  | upper arm | hand catch | 8.6 (8.7) |
+  | forearm | wrist yaw stall torque | 3.0 (2.5) |
+  | palm | gripper stall torque | 8.6 (11.2) |
+  | neck yoke | neck pitch at its 30% limit | 5.0 (4.0) |
+- **STLs laid for printing**: `python -m cad.export` stands each part on the face of its hull
+  that puts the most of it on the bed (plates flat, cradles on their floors).
+- **Pictures of each build step** from the CAD (`tools/render_assembly.py`, in
+  [assembly](assembly.md)).
+- **The PETG figure stays at 25 MPa between layers.** Published data sheets give standard PETG
+  35-39 MPa across its layers (ISO 527, printed upright, averages); taking two standard
+  deviations and a fifth off for printed test bars, which read about 22% above bars cut from
+  parts, leaves about 23-25 MPa. A high-flow PETG lists 23 MPa across its layers and would need
+  its own figure. Nylon-carbon lists 47-64 MPa, so 25 is conservative there.
+
+The robot is 3.59 kg bare and 3.86 kg with the shells, as before.
+
+Not taken from Marvin Bot Zero: closed box sections and topology-optimised pockets (its loads are
+about six times the mini's; the mini's plates pass with their windows), end-stop lugs (the
+servos stop at their own limits) and fall bumpers (after the first falls in test).
+
 ## 2026-11-11: five skills for the wrists and pincers, the tracker retrained
 
 With a wrist yaw and a pincer on each arm, five clips were added for them (pouring, drinking,

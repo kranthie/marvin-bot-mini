@@ -121,14 +121,16 @@ python -m cad.build                 # part meshes, masses and sizes (cad_model.y
 python -m cad.export                # STL per part (outputs/), the workbook's made-parts sheet
 python sim/mujoco/check_torques.py  # held poses on the servo model, against the torque rule
 python sim/mujoco/check_symmetry.py # the training's left-right mirror rule against the model
-python -m cad.check                 # no part or shell meets another through the joints' ranges
+python -m cad.check                 # no part, shell or screw meets another through the joints' ranges
 python -m cad.harness               # the servo buses' lead lengths
 pytest -q tests
 MUJOCO_GL=egl python tools/render_robot.py   # the renders above; MUJOCO_GL=egl without a display
+MUJOCO_GL=egl python tools/render_assembly.py   # a picture of each build step (docs/assembly.md)
 ```
 
-The stress check is not in CI (it takes minutes per part and tens of GB of memory):
-`pip install -e ".[cad,fea]"`, then `python -m cad.fea`.
+The stress check is not in CI (it takes minutes per part and up to about 200 GB of memory, so
+run it a part at a time): `pip install -e ".[cad,fea]"`, then `python -m cad.fea --link <link>`,
+and the torso with `--size 3`.
 
 CI (`.github/workflows/ci.yml`) runs `tools/check_all.sh` on every push and pull request; the
 website is built and deployed by `.github/workflows/pages.yml`.
@@ -139,7 +141,7 @@ Nothing here is ready to build from yet. What exists, and what a builder would s
 
 | Area | Status |
 |---|---|
-| Frame | every part drawn in code-CAD with its fasteners, bearing seats, inserts, snap hooks and cable slots; STL per part; clear through every joint's range (`python -m cad.check`) and stress-checked (`python -m cad.fea`); the servo's horn screw circle, case holes and shaft offset are datasheet figures, to measure first |
+| Frame | every part drawn in code-CAD with its fasteners, bearing seats, inserts, snap hooks and cable slots, and every screw, insert, shim and bearing drawn in place; STL per part, laid for printing; clear through every joint's range, the hardware included (`python -m cad.check`), and stress-checked (`python -m cad.fea`); the servo's horn screw circle, case holes and shaft offset are datasheet figures, to measure first |
 | Printed parts | STL; materials and print orientation in [assembly](docs/assembly.md); no slicer profiles |
 | Electronics | power topology and bus layout in `description/robot.yaml`; servo bus chains and lead lengths (`python -m cad.harness`); no schematics or power board layout |
 | Battery | parts chosen (a 3S pack with a protection board); not built |

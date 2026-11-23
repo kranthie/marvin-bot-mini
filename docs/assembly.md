@@ -13,11 +13,19 @@ order, to be checked on the first robot. Read [safety.md](safety.md) first.
 Every joint is one servo and three printed features: a **cradle** round the servo's case on one
 link (two M2 screws into each end of the case, a notch for its two bus sockets), a **horn
 plate** on the other link (four M2 screws into the servo's horn) and, where the joint is carried
-on both sides, an **idler plate** with a 683 bearing turning on an M3 pin screwed into a
-heat-set insert in the cradle's floor. Hips, knees, ankle pitch, shoulder roll, elbows and neck
-pitch are carried on both sides; the yaw joints, ankle roll, shoulder pitch, wrist and gripper
-hang off the servo's own bearing. The clip-on shells hook into slots in the frame and take one
-or two M2 screws into heat-set inserts on bosses that reach out from the frame to them.
+on both sides, an **idler plate** with a 683 bearing turning on an M3 x 6 button head screw
+into a heat-set insert in the cradle's floor. The screw clamps only the bearing's inner race,
+between 3 x 5 x 0.5 mm shim washers (one against the boss, two under the head), so nothing fixed
+rubs on the plate or the outer race turning round it. Hips, knees, ankle pitch, shoulder roll,
+elbows and neck pitch are carried on both sides; the yaw joints, ankle roll, shoulder pitch,
+wrist and gripper hang off the servo's own bearing. The clip-on shells hook into slots in the
+frame and take one or two M2 screws into heat-set inserts on bosses that reach out from the
+frame to them.
+
+Every screw, insert, shim and bearing is drawn where it goes (`cad/hardware.py`), and
+`python -m cad.check` checks them with the parts: each screw clears its part's hole and reaches
+only into what it screws into, no head or race touches a part that turns past it, and each
+screw head has a clear way out for a hex key. The parts list counts are the drawn ones.
 
 ## Before printing
 
@@ -31,6 +39,7 @@ and one STS3215, measure and correct in `description/actuators.yaml` (`shape`) a
 | The case's depth below its top face; the spline and horn above it | 30.0 mm; 5.8 mm | `actuators.yaml` `axial` |
 | The round horn's screw circle and screws | 4 x M2 on a 14 mm circle | `cad/servo.py` `HORN_PCD` |
 | The case's mounting holes in its end faces | 2 per end, 14 mm apart, 15 mm below the top face | `cad/servo.py` `EAR_Y`, `EAR_Z` |
+| Those holes' depth: an M2 x 6 through the end wall (3 mm under its head) reaches 2.8 mm in | at least 3 mm | `cad/servo.py` `CASE_UNDER_HEAD` |
 | The bus sockets' notch in the far end | 16 x 9 mm | `cad/servo.py` `CONN_W`, `CONN_H` |
 
 Then `python -m cad.build && python -m cad.check && python tools/build_urdf.py` and print one
@@ -46,7 +55,8 @@ cradle and one horn plate (the hip pitch's) to test the fit before the rest.
 | TPU 95A | foot soles, finger pads | glued on |
 
 Print plates flat and cradles open side up; the torso shells and the head's back piece upright.
-Every part fits a 220 mm bed (`python -m cad.build` checks it). Masses are for solid walls, as
+`python -m cad.export` writes each STL already turned that way: standing on the face that puts
+the most of it on the bed. Every part fits a 220 mm bed (`python -m cad.build` checks it). Masses are for solid walls, as
 the parts are drawn at wall thickness: print the frame solid (100% infill, or enough perimeters to
 fill the walls), as the stress check assumes.
 
@@ -55,7 +65,9 @@ The stress check (`python -m cad.fea`, below) takes the material's strength betw
 
 ## Preparation
 
-1. Press the 683 bearings into the 15 idler plates (with their lip on the outside).
+1. Press the 683 bearings into the 15 idler plates from the plate's inner face (the side that
+   faces the cradle), down onto the lip; each sits 0.5 mm below that face, the room for its
+   boss-side shim.
 2. Set the heat-set inserts: an M3 x 3 into each idler cradle's floor boss (15), an M2 x 3 into
    each shell boss (20).
 3. On the bench, give each servo its ID and limits on its bus (the left leg, the right leg, the
@@ -66,32 +78,40 @@ The stress check (`python -m cad.fea`, below) takes the material's strength betw
 ## Build order
 
 Each step's parts and the hardware it takes (both sides where there are two). The servos go into
-their cradles before the next part's horn plate is screwed on.
+their cradles before the next part's horn plate is screwed on. Where a horn plate lies under
+another servo's cradle (the hip roll bracket's, the torso's floor), screw it to its horn before
+that servo goes in: the hex key reaches the screws through holes in the cradle's floor. A
+1.5 mm ball-end hex key reaches every M2 screw; the shoulder pitch cradles' lower screws sit
+9 mm above the computer's standoffs, so take them at an angle.
+
+![Each build step: its parts in orange, the earlier ones grey, the servos dark and the screws,
+inserts, shims and bearings in blue (tools/render_assembly.py)](media/assembly_steps.png)
 
 | Step | Parts | Hardware |
 |---|---|---|
 | 1 | pelvis, with the waist and both hip roll servos | 12 x M2 x 6 (cases) |
-| 2 | hip roll brackets, with the hip pitch servos | 8 + 8 x M2 x 6, 2 x M3 x 8 pins, 2 x 683 |
-| 3 | hip pitch brackets | 16 x M2 x 6 (horns), 2 x M3 x 8, 2 x 683 |
+| 2 | hip roll brackets, with the hip pitch servos | 8 + 8 x M2 x 6, 2 x M3 x 6 button head pins, 2 x 683, 6 shims |
+| 3 | hip pitch brackets | 16 x M2 x 6 (horns), 2 x M3 x 6 button head, 2 x 683, 6 shims |
 | 4 | thighs, with the hip yaw and knee servos | 16 x M2 x 6 |
-| 5 | shins, with the ankle pitch servos | 8 + 8 x M2 x 6, 2 x M3 x 8, 2 x 683 |
-| 6 | ankle brackets, with the ankle roll servos | 8 + 8 x M2 x 6, 2 x M3 x 8, 2 x 683 |
-| 7 | feet and soles | 8 x M2 x 6, 2 x M3 x 8, 2 x 683; soles glued |
+| 5 | shins, with the ankle pitch servos | 8 + 8 x M2 x 6, 2 x M3 x 6 button head, 2 x 683, 6 shims |
+| 6 | ankle brackets, with the ankle roll servos | 8 + 8 x M2 x 6, 2 x M3 x 6 button head, 2 x 683, 6 shims |
+| 7 | feet and soles | 8 x M2 x 6, 2 x M3 x 6 button head, 2 x 683, 6 shims; soles glued |
 | 8 | torso frame, with the shoulder pitch and neck yaw servos, the computer and battery; onto the waist horn | 4 + 12 x M2 x 6, 4 x M2.5 x 6 (computer), 2 straps (battery) |
 | 9 | shoulder brackets, with the shoulder roll servos | 8 + 8 x M2 x 6 |
-| 10 | shoulder yokes | 16 x M2 x 6, 2 x M3 x 8, 2 x 683 |
+| 10 | shoulder yokes | 16 x M2 x 6, 2 x M3 x 6 button head, 2 x 683, 6 shims |
 | 11 | upper arms, with the shoulder yaw and elbow servos | 16 x M2 x 6 |
-| 12 | forearms, with the wrist servos | 8 + 8 x M2 x 6, 2 x M3 x 8, 2 x 683 |
+| 12 | forearms, with the wrist servos | 8 + 8 x M2 x 6, 2 x M3 x 6 button head, 2 x 683, 6 shims |
 | 13 | palms and jaws, with the gripper servos | 16 + 8 x M2 x 6; finger pads glued |
-| 14 | neck yoke | 8 x M2 x 6, 1 x M3 x 8, 1 x 683 |
+| 14 | neck yoke | 8 x M2 x 6, 1 x M3 x 6 button head, 1 x 683, 3 shims |
 | 15 | head frame, with the neck pitch servo and the camera | 4 + 2 x M2 x 6 |
 | — | calibrate: hung from a stand, every joint zeroed and run through its range at low torque | |
 | 16 | the limb shells and the hip girdle | 13 x M2 x 6 |
 | 17 | the torso shells | 4 x M2 x 6 |
 | 18 | the head's face, visor and back | 3 x M2 x 6 |
 
-In all: 27 servos, 15 bearings, 15 M3 and 20 M2 heat-set inserts, 15 M3 x 8 and about 240 M2 x 6
-screws, 4 M2.5 x 6 screws (the BOM's hardware line).
+In all: 27 servos, 15 bearings, 45 3 x 5 x 0.5 mm shim washers, 15 M3 and 20 M2 heat-set
+inserts, 15 M3 x 6 button head and about 240 M2 x 6 screws, 4 M2.5 x 6 screws (the BOM's
+hardware line).
 
 ## Wiring
 
@@ -121,8 +141,8 @@ the power board to the pelvis.
 `python -m cad.fea` loads each printed part where its servos and the next link meet it (a landing
 on one foot at three body weights, a sideways fall, a hand catching half the body weight, the head
 dropped, and each servo's stall torque) and reports its peak stress against the printed material's
-strength between layers, for a safety factor of at least 2.2. Its results are in
-[decisions](decisions.md) (2026-11-11). The thicker plates the check asked for take longer screws
+strength between layers, for a safety factor of at least 2.2. Every part reaches it; the results
+are in [decisions](decisions.md) (2026-11-22). The thicker plates the check asked for take longer screws
 nowhere: the horn plates over 3.2 mm thick are counterbored so an M2 x 6 still reaches the horn.
 
 ## Shells

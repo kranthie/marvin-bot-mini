@@ -32,7 +32,8 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] Frame and shells redrawn assembly ready (`cad/frame.py`, `cad/shells.py`): servos placed by their real shaft offset, cradles, horn plates and far-side bearings, wrists and pincers, Marvin Bot-style shells hooked and screwed on, clear through every joint's range (`python -m cad.check`, 69 poses); 3.30 kg bare, 3.60 kg with the shells, torque checks pass ([assembly](assembly.md), decisions 2026-11-10)
 - [x] Flat walking retrained on the 27-joint model (flat v4, staged: without the torque penalties, with them, then a broader clearance reward); passes the MuJoCo cross-check with and without the shells (decisions 2026-11-11)
 - [ ] Flat v4 on an empty pack at 0.3 m/s with the shells (3.86 kg): an ankle pitch above the torque rule for 60 ms (allowed 50); fine-tune on the final mass
-- [ ] Measure a servo's horn screw circle, case mounting holes and shaft offset, and correct `cad/servo.py` before printing
+- [ ] Measure a servo's horn screw circle, case mounting holes (and their depth: 3 mm at least) and shaft offset, and correct `cad/servo.py` before printing
+- [x] Hardware drawn and checked with the parts (`cad/hardware.py`, `python -m cad.check`): idler pins reworked to clamp only the bearing's inner race, a hex key's way to every screw, STLs laid for printing, pictures of each build step; the stress check leaves out loaded patches too, and every part now reaches 2.2, the hip pitch bracket 3.0 (decisions 2026-11-22)
 - [x] Renders and animations of the torque check (`tools/render_robot.py`)
 - [x] Priced order list (`bom/bom.xlsx`, listings of 2026-11-10): $1,370 to buy, servos from WowRobo (decisions 2026-11-10)
 - [ ] Order placed
@@ -45,7 +46,6 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [ ] Squat and pick-up to the reference's depth (the tracker stops 12 cm high, knees at stall)
 - [ ] Rough-ground task (configured, not trained), get-up task
 - [x] Stress check of the printed parts (`python -m cad.fea`, Marvin Bot's): the frame strengthened until every part but one reaches a safety factor of 2.2 on the strength between layers, the neck servos at a 30% torque limit; 3.59 kg bare, 3.86 kg with the shells (decisions 2026-11-11)
-- [ ] Hip pitch bracket at a safety factor of 2.0 under the hip yaw's stall torque (at the idler's bearing seat): test it first in print
 - [x] Harness: bus chains, lead lengths and service loops (`python -m cad.harness`)
 - [ ] Power wiring and the power board's layout (`electrical/`)
 
