@@ -4,14 +4,14 @@
 # (weighed). add_on: true for the optional shells, which count towards the limit only.
 
 items:
-  leg_frame:         {mass: 0.5491, basis: cad, note: "cad/frame.py: pelvis, hip roll and pitch brackets, thighs, shins, ankle brackets, feet (nylon-carbon) and TPU soles, with their mounting features"}
-  torso_frame:       {mass: 0.1618, basis: cad, note: "cad/frame.py: the torso frame (PETG): floor on the waist horn, side frames, the shoulder and neck servos' cradles, the computer's and battery's middle plate, back and top plates"}
-  arm_frame:         {mass: 0.2774, basis: cad, note: "cad/frame.py: shoulder brackets and yokes, upper arms, forearms, palms and jaws (PETG), both arms"}
-  head_frame:        {mass: 0.0434, basis: cad, note: "cad/frame.py: the neck yoke and the head frame with the camera mount (PETG)"}
-  shells:            {mass: 0.2664, basis: cad, add_on: true, note: "cad/shells.py: torso front and back, hip girdle, thighs, shins, toe caps, shoulder caps, upper arms, forearms, head and visor"}
+  leg_frame:         {mass: 0.5627, basis: cad, note: "cad/frame.py: pelvis, hip roll and pitch brackets, thighs, shins, ankle brackets, feet (nylon-carbon) and TPU soles, with their mounting features"}
+  torso_frame:       {mass: 0.1564, basis: cad, note: "cad/frame.py: the torso frame (PETG): floor on the waist horn (deep under the computer), side frames, the shoulder and neck servos' sleeves, the computer's (on end) and battery's middle plate, back and top plates"}
+  arm_frame:         {mass: 0.2751, basis: cad, note: "cad/frame.py: shoulder brackets and yokes, upper arms, forearms, palms and jaws (PETG), both arms"}
+  head_frame:        {mass: 0.0444, basis: cad, note: "cad/frame.py: the neck yoke and the head frame with the camera mount (PETG)"}
+  shells:            {mass: 0.2914, basis: cad, add_on: true, note: "cad/shells.py: chest front and back, the abdomen's bands front and back, hip girdle, thighs, shins, toe caps, shoulder caps, upper arms, forearms, hand caps, head, visor and ear pods"}
   compute:           {mass: 0.25, basis: estimate, note: "Jetson Orin Nano Super developer kit with its heatsink and fan; to weigh"}
   battery:           {mass: 0.22, basis: estimate, note: "3S 3 Ah Li-ion pack with its protection board"}
   electronics:       {mass: 0.12, basis: estimate, note: "three USB servo bus adapters, IMU board, power board (fuse, e-stop relay, buck-boost for the computer), USB hub"}
   harness:           {mass: 0.08, basis: estimate, note: "servo daisy-chain cables, power leads, connectors"}
   camera:            {mass: 0.01, basis: estimate, note: "wide-angle CSI camera module and cable"}
-  hardware:          {mass: 0.12, basis: estimate, note: "far-side bearings and pins, heat-set inserts, screws (description/cad_model.yaml counts them per part)"}
+  hardware:          {mass: 0.15, basis: estimate, note: "screws and heat-set inserts (description/cad_model.yaml counts them per part): 192 M2 x 5 pan heads at about 0.28 g, 168 M3 button heads at 0.5-0.6 g, the rest"}

@@ -67,11 +67,11 @@ def world_mesh(solid, link: str) -> trimesh.Trimesh:
 
 
 def servos(parts) -> list[tuple[int, trimesh.Trimesh]]:
-    """(step, mesh) for every servo case: it goes in with the part whose cradle holds it."""
+    """(step, mesh) for every servo case: it goes in with the part whose sleeve holds it."""
     step = {p.link: p.step for p in parts if p.process != "cover" and p.material != "tpu"}
     out = []
     for s in SERVOS.values():
-        g = sv.place(s, sv.case()).to_mesh()
+        g = sv.body(s).to_mesh()
         v = np.asarray(g.vert_properties)[:, :3] / 1000.0
         m = trimesh.Trimesh(v, np.asarray(g.tri_verts), process=False)
         out.append((step[s.link], m))

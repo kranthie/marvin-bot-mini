@@ -2,6 +2,123 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-11-26: the shells restyled after a concept render; the computer on end; a longer neck
+
+The shells read as boxes, and the torso was as wide at the waist as at the chest: the computer
+lay across it (100 mm). They were restyled after a concept render of this robot, one area at a
+time, each from rendered options:
+
+- **The computer on end** (`cad/frame.py` `COMPUTER`, `WAIST_SIDE_Y`): 79 mm across, 100 mm tall,
+  so the side frames close in to 89 mm across below the chest and flare out to the shoulder
+  servos above it; their outer corners chamfered inside the abdomen's cut corners. Its four
+  standoffs moved to 68 x 86 mm; the hole pattern and how the ports are reached are to be checked
+  against the carrier board's drawing (roadmap, open items). The floor under it is deep (below).
+- **The torso** (`cad/shells.py` `torso_shells`): a wide white chest plate (125 mm across, out to
+  the shoulder servos, whose ends show through rounded openings), its front bulging 18 mm over
+  the upper chest, with a raised panel 4 mm proud above a flat-bottomed chevron, its edge a 10 mm
+  chamfer; a light slot across it and vents across its back. Under it a narrower dark abdomen in
+  three bands (black PETG), front and back halves, each snapped and screwed to the frame. The
+  raised panel is hollow behind, the same 1.4 mm skin as the rest (solid, it weighed 120 g). It
+  replaces the faceted chest; the faceting had been Marvin Bot's.
+- **The head**: a dark visor band standing 2 mm proud across the face and round onto the cheeks
+  (the idea from Asimov 1's head, no geometry), and a round ear pod each side.
+- **The arms in the legs' language**: smooth box sections with chamfered ends, as the thigh
+  bands and shin guards. A shoulder cap that wraps the roll servo's front and back outside the
+  roll yoke's plates (arcs carved where they swing, and a notch where the yoke passes at the top
+  of the roll range), its lower edge curved and rolled under; a band over the whole upper arm, a
+  guard over the forearm's front and outside, a cap over the back and outside of the hand.
+- **A longer neck**: the neck pitch axis 40 mm above the neck yaw, from 25, so the head clears
+  the bulging chest nodding and turning; the head frame and shells are drawn from the axis.
+- **The torso frame for the narrow waist** (`python -m cad.fea`): narrowed, its side frames
+  failed under an arm's stall torque (SF 1.1 at the waist). The side windows are smaller, the
+  side frames step out from the waist to the chest over 26 mm (from 16), and the floor under the
+  computer is as deep as the room under it, side to side (a rib across, then ribs front to back,
+  only reached 1.5 and 1.6: the floor bends front to back, and ribs left inside corners). It now
+  passes at SF 2.2 (an arm's load on the hand); 156 g, from 140.
+- **Wiring**: no cables hanging outside the frame, as in the concept; they will run in channels
+  and clips in the frame, laid out with the build order (next).
+
+`python -m cad.check` passes (69 poses). **Mass**: the shells went from 0.26 to 0.29 kg; 3.63 kg
+bare, 3.92 kg with them. The limit rises from 3.9 to 4.1 kg, room for the rest of the concept
+(head, arms, hips and legs): with the shells the torque checks pass on an empty pack, the sit-up's
+shoulder pitch at 1.45 of its rated 1.57 N·m rms (at 4.04 kg, before the panel was hollowed, it
+went over). Flat walking v4 was trained at 3.86 kg and wants a fine-tune on the final mass.
+
+## 2026-11-26: every joint redrawn round the servo as built
+
+The frame had been drawn round assumed servo figures: M2 screws into holes in the case's end
+faces, the bus sockets in its far end, the shaft 11.5 mm off the case's centre and four M2 horn
+screws. Feetech's product drawings (STS3250 A/0 2024-01-16, STS3215 A/0 2020-04-10) and the
+SO-ARM100 project's open STS3215 model (Apache-2.0) agree on something else, for both models:
+no holes in the end faces, four tapped holes in each of the top and bottom faces (M2 in the
+STS3250's aluminium case, PA2.0 self-tappers in the STS3215's), the two sockets side by side in
+the bottom face beside the shaft, the shaft 12.5 mm off centre, four M3 holes in each horn, and a
+second, follower horn on the bottom face, turning on a 6 mm boss of the case. The checks had
+passed only against the CAD's own assumptions, so every cradle, horn plate and idler would have
+missed the real servo.
+
+- **The servo as built** (`cad/sts.py`): the case's two depths (29 mm beside the shaft, 32 mm
+  beyond it), the label covers, both horns, the face holes and the plugs, drawn as boxes and
+  discs from the drawings; the heights they leave out measured off the open model (the real
+  model lies within 0.6 mm of the drawn one everywhere). Nothing of the model is copied.
+  `actuators.yaml`'s shape takes the drawing's figures (axial [-29, 4.86], shaft offset 12.5).
+- **Sleeves for cradles**: a band round the case's sides and ends, open at both faces for the
+  horns and the plugs, with tabs over the face holes, eight M2 x 5 pan heads. A yaw joint whose
+  plate has a skirt over the case (waist, neck yaw, hip yaw) and the shoulder roll (under the
+  shoulder's cap) take only the bottom four, their walls stopping under the case's top face.
+- **Both horns for horn plate and idler**: a drive plate on the drive horn and, on yokes, a
+  follower plate on the follower horn, four M3 button heads each. The servo is its own far-side
+  bearing: the 15 683 bearings, 45 shims, 15 M3 inserts and pins are gone. Each plate stands off
+  its horn on a 21 mm hub, so it clears the tabs' screw heads and the label covers as it turns
+  over the case; a follower plate that turns over the plugs (knee, elbow and the rest) stands
+  4.25 mm off, one that never does (ankle roll, neck pitch) 2.55 mm.
+- **The old plates never seated**: the servo's keepout, cut from each part with 0.6 mm
+  clearance, also cut 0.6 mm off every horn plate where it met its horn, leaving a gap the
+  screws would have closed by bending the plate. A plate's hub is now added back after the cut.
+- **Clearances**: the follower plates moved 3.4 mm further from the case, so the shin's,
+  forearm's and ankle bracket's webs reach further in; the hip pitch sleeve's far end is rounded
+  off 38 mm from the hip pitch axis (the case is 1 mm longer past the shaft); the ankle pitch
+  sleeve's end wall beside the shaft is 1.6 mm, so the foot's follower plate passes under it;
+  the neck yaw servo sits 0.8 mm lower; the hip girdle, toe caps, shoulder caps and the head's
+  neck opening are trimmed round the new sleeves and plates. `python -m cad.check`: 69 poses,
+  no collisions, shells and hardware included.
+- **Stress** (`python -m cad.fea`): the first pass left four parts short of 2.2, each fixed:
+  the ankle bracket (1.3 under the roll's stall torque, at a tab's root) takes each face's tabs
+  joined in a lip along both side walls, the ankle roll's bottom lip 3.2 mm thick with its
+  heads counterbored (2.2 mm on the other STS3250 sleeves; the STS3215s keep the tabs alone, for
+  mass); the hip pitch bracket (1.8) had its horn screws counterbored 4.8 mm into a 6 mm floor,
+  1.2 mm left under the heads: each drive screw now sits flush with its plate's face on longer
+  screws (M3 x 8 in the legs' 4 mm plates, x 12 in the torso's hub), and its skirt merges with
+  the plate's hub instead of leaving a groove round it; the torso (1.9) had lost 2.9 mm of its
+  skirt to the new case's label cover; the pelvis (2.2) takes a rib along each hip roll sleeve.
+  Results on the final geometry (1.5 mm mesh; the pelvis, shin and upper body at 2 mm, the torso
+  at 3 mm, where finer meshes need more memory than the machine has):
+
+  | Part | Worst case | Safety factor (was) |
+  |---|---|---|
+  | torso frame | hand catch | 2.3 (2.4) |
+  | pelvis | landing | 2.5 (2.3) |
+  | hip roll bracket | landing | 4.1 (4.1) |
+  | hip pitch bracket | hip yaw stall torque | 2.8 (3.0) |
+  | thigh | landing | 3.8 (5.4) |
+  | shin | ankle pitch stall torque | 2.6 (2.6) |
+  | ankle bracket | ankle roll stall torque | 2.3 (3.6) |
+  | foot | landing | 2.8 (2.6) |
+  | shoulder bracket | shoulder roll stall torque | 6.0 (6.9) |
+  | shoulder yoke | hand catch | 2.5 (3.0) |
+  | upper arm | hand catch | 7.7 (8.6) |
+  | forearm | wrist yaw stall torque | 4.7 (3.0) |
+  | palm | gripper stall torque | 9.1 |
+  | neck yoke | neck pitch stall torque | 4.7 |
+
+- **Mass**: the frame is 1.044 kg (1.032 before) and the hardware, now counted from the drawn
+  screws, about 0.15 kg (an estimate of 0.12 before): 3.63 kg bare, 3.89 kg with the shells,
+  under the 3.9 kg limit by 12 g (3.86 before). The torque checks pass.
+- **Not yet known**: how far the plugs and their bent leads stand out of the case (drawn 4.7 mm
+  and 6.8 mm, from the 5264 housing's catalogue size), and the figures taken off the open model;
+  both are on the list to check on a servo before printing. Whether WowRobo's STS3250-C002 has
+  the C001's case is to confirm when the servos are unpacked.
+
 ## 2026-11-22: the hardware drawn and checked, the idlers reworked, print-ready files
 
 Lessons from Marvin Bot Zero's frame, applied to the mini:

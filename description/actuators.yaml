@@ -4,7 +4,7 @@
 # scale roughly with the supply voltage.
 #
 # Sources:
-#   STS3250: Feetech datasheet ST-3250-C001 (the figures Marvin Bot uses for its neck servos)
+#   STS3250: Feetech product specification STS3250 (C001), A/0 2024-01-16
 #   STS3215-C018: reseller listings (30 kg·cm stall and 10 kg·cm rated at 12 V, 0.222 s/60°,
 #                 2.7 A stall); the manufacturer's datasheet for the C018 is still to find
 #
@@ -25,17 +25,19 @@ STS3250:
   no_load_speed_rpm: 75
   v_rated: 12.0
   voltage: [9, 12.6]
-  stall_current: null         # A; to read from the datasheet before the power budget
+  stall_current: 4.2          # A at 12 V
   gear_ratio: 345
   encoder_steps: 4096         # magnetic, 360°
   mass: 0.0745
   interface: serial
   protocols: [feetech_sts]
-  envelope_mm: [45.3, 35.8, 24.8]
-  # A box servo: the output shaft runs along its 35.8 mm height, the spline and horn 5.8 mm above
-  # the case's top face; the shaft sits 11.5 mm off the case centre along its 45.3 mm length
-  # (Marvin Bot's figures, approximate, from the datasheet outline). Mounting holes at both ends.
-  shape: {box: [45.3, 24.8], axial: [-30.0, 5.8], shaft_offset: 11.5}
+  envelope_mm: [45.22, 35.0, 24.72]
+  # A box servo: the output shaft runs along its 35 mm height; the case is 29 mm deep beside the
+  # shaft (axial: from its top face there), the drive horn's face 4.86 mm above that face, the
+  # shaft 12.5 mm off the case's centre along its 45.22 mm length (Feetech's drawing; the heights
+  # it leaves out measured off an open model, cad/sts.py, which draws the rest: the raised end,
+  # the follower horn, the face holes and the plugs).
+  shape: {box: [45.22, 24.72], axial: [-29.0, 4.86], shaft_offset: 12.5}
   verified: manual
   model:
     kt: 1.482                 # V·s/rad = N·m/A, effective (0.97 x 12 V / 7.85 rad/s)
@@ -59,8 +61,8 @@ STS3215-C018:
   mass: 0.055                 # to weigh
   interface: serial
   protocols: [feetech_sts]
-  envelope_mm: [45.2, 35.0, 24.7]  # same case as the STS3250 (approximate)
-  shape: {box: [45.3, 24.8], axial: [-30.0, 5.8], shaft_offset: 11.5}  # taken as the STS3250's; to measure
+  envelope_mm: [45.23, 35.0, 24.73]  # Feetech's STS3215 drawing: the STS3250's case
+  shape: {box: [45.22, 24.72], axial: [-29.0, 4.86], shaft_offset: 12.5}
   verified: reseller
   model:
     kt: 2.470                 # effective (0.97 x 12 V / 4.71 rad/s)

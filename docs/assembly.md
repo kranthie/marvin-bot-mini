@@ -10,40 +10,48 @@ order, to be checked on the first robot. Read [safety.md](safety.md) first.
 
 ## The design in one paragraph
 
-Every joint is one servo and three printed features: a **cradle** round the servo's case on one
-link (two M2 screws into each end of the case, a notch for its two bus sockets), a **horn
-plate** on the other link (four M2 screws into the servo's horn) and, where the joint is carried
-on both sides, an **idler plate** with a 683 bearing turning on an M3 x 6 button head screw
-into a heat-set insert in the cradle's floor. The screw clamps only the bearing's inner race,
-between 3 x 5 x 0.5 mm shim washers (one against the boss, two under the head), so nothing fixed
-rubs on the plate or the outer race turning round it. Hips, knees, ankle pitch, shoulder roll,
-elbows and neck pitch are carried on both sides; the yaw joints, ankle roll, shoulder pitch,
-wrist and gripper hang off the servo's own bearing. The clip-on shells hook into slots in the
+Every joint is one servo and up to three printed features, drawn round the servo as built
+(`cad/sts.py`, from Feetech's drawings): a **sleeve** round the servo's case on one link, open
+at both faces, with tabs over the case's tapped holes (M2 pan head screws into its top and bottom
+faces); a **drive plate** on the other link, four M3 button heads into the servo's horn; and,
+where the joint is carried on both sides, a **follower plate** on the servo's second horn, which
+turns on a boss of the case: the servo is its own far-side bearing. Both plates stand off their
+horns on a hub, so they clear the tabs' screw heads, the case's label covers and, on the
+follower side, the bus plugs and their leads as they turn over the case. Hips, knees, ankles,
+shoulder roll, elbows and neck pitch are carried on both sides; the yaw joints, shoulder pitch,
+wrist and gripper hang off the servo's own bearings. The clip-on shells hook into slots in the
 frame and take one or two M2 screws into heat-set inserts on bosses that reach out from the
 frame to them.
 
-Every screw, insert, shim and bearing is drawn where it goes (`cad/hardware.py`), and
-`python -m cad.check` checks them with the parts: each screw clears its part's hole and reaches
-only into what it screws into, no head or race touches a part that turns past it, and each
-screw head has a clear way out for a hex key. The parts list counts are the drawn ones.
+Every screw and insert is drawn where it goes (`cad/hardware.py`), and `python -m cad.check`
+checks them with the parts: each screw clears its part's hole and reaches only into what it
+screws into, no head touches a part that turns past it, and each screw head has a clear way out
+for a driver. The parts list counts are the drawn ones.
 
 ## Before printing
 
-The servo figures the CAD uses are from the datasheet outline, not yet measured. On one STS3250
-and one STS3215, measure and correct in `description/actuators.yaml` (`shape`) and
-`cad/servo.py` before printing anything:
+The servo is drawn from Feetech's product drawings (STS3250 and STS3215), with the heights they
+leave out measured off an open model of the STS3215; the plugs are the 5264 housing's catalogue
+size and how far they stand out of the case is estimated. On one STS3250 and one STS3215, check
+these and correct them in `description/actuators.yaml` (`shape`) and `cad/sts.py` before
+printing anything:
 
-| What | Assumed | Where it is set |
+| What | Drawn | Where it is set |
 |---|---|---|
-| The shaft's offset from the case's centre, along its length | 11.5 mm | `actuators.yaml` `shaft_offset` |
-| The case's depth below its top face; the spline and horn above it | 30.0 mm; 5.8 mm | `actuators.yaml` `axial` |
-| The round horn's screw circle and screws | 4 x M2 on a 14 mm circle | `cad/servo.py` `HORN_PCD` |
-| The case's mounting holes in its end faces | 2 per end, 14 mm apart, 15 mm below the top face | `cad/servo.py` `EAR_Y`, `EAR_Z` |
-| Those holes' depth: an M2 x 6 through the end wall (3 mm under its head) reaches 2.8 mm in | at least 3 mm | `cad/servo.py` `CASE_UNDER_HEAD` |
-| The bus sockets' notch in the far end | 16 x 9 mm | `cad/servo.py` `CONN_W`, `CONN_H` |
+| The shaft from the case's end beside it; the case's length and width | 10.1 mm; 45.22 x 24.72 mm | `actuators.yaml` `shaft_offset`, `box` |
+| The case's depth beside the shaft; the drive horn's face above it | 29.0 mm; 4.86 mm | `actuators.yaml` `axial` |
+| The raised end and the label covers (top and bottom) | 1.75 and 1.3 mm proud; covers to 2.9 and 3.1 mm | `cad/sts.py` `HIGH_Z`, `*_LABEL` |
+| The face holes: x from the shaft, 20.5 mm apart across | top 8.3 and 28.9 mm, bottom 8.4 and 32.9 mm | `cad/sts.py` `TOP_HOLES`, `BOTTOM_HOLES` |
+| The follower horn's face below the case, its screw head | 3.55 mm; 0.45 mm proud of it | `cad/sts.py` `REAR_Z`, `REAR_HEAD` |
+| The horns' screw holes | 4 x M3 on a 14 mm circle, square to the case | `cad/sts.py` `HORN_HOLES` |
+| The plugs in the bottom face: where, and how far out with their leads bent along the case | 11.5-16.5 mm from the shaft; 4.7 mm out, leads to 6.8 mm | `cad/sts.py` `PLUG`, `LEAD` |
+| The face holes' depth: an M2 x 5 through a 2.2 mm tab reaches 2.8 mm in | at least 3 mm | `cad/servo.py` `TAB_T` |
+
+A 25-tooth spline lets a horn go on within 7.2° of square; turn it to the tooth that brings its
+holes nearest the plate's and take up the rest with the servo's zero offset at calibration.
 
 Then `python -m cad.build && python -m cad.check && python tools/build_urdf.py` and print one
-cradle and one horn plate (the hip pitch's) to test the fit before the rest.
+sleeve and its two plates (the knee's) to test the fit before the rest.
 
 ## Printing
 
@@ -51,10 +59,10 @@ cradle and one horn plate (the hip pitch's) to test the fit before the rest.
 |---|---|---|
 | Nylon-carbon (PA6-CF), printed dry | pelvis, hip roll and pitch brackets, thighs, shins, ankle brackets, feet | the leg's loads; dry the filament first |
 | PETG, white | torso frame, shoulder brackets and yokes, upper arms, forearms, palms, jaws, neck yoke, head frame; all shells but two | |
-| PETG, black | hip girdle, visor | |
+| PETG, black | hip girdle, the abdomen's bands, visor, ear pods | |
 | TPU 95A | foot soles, finger pads | glued on |
 
-Print plates flat and cradles open side up; the torso shells and the head's back piece upright.
+Print plates flat and sleeves standing on a side wall; the torso shells and the head's back piece upright.
 `python -m cad.export` writes each STL already turned that way: standing on the face that puts
 the most of it on the bed. Every part fits a 220 mm bed (`python -m cad.build` checks it). Masses are for solid walls, as
 the parts are drawn at wall thickness: print the frame solid (100% infill, or enough perimeters to
@@ -65,59 +73,57 @@ The stress check (`python -m cad.fea`, below) takes the material's strength betw
 
 ## Preparation
 
-1. Press the 683 bearings into the 15 idler plates from the plate's inner face (the side that
-   faces the cradle), down onto the lip; each sits 0.5 mm below that face, the room for its
-   boss-side shim.
-2. Set the heat-set inserts: an M3 x 3 into each idler cradle's floor boss (15), an M2 x 3 into
-   each shell boss (20).
-3. On the bench, give each servo its ID and limits on its bus (the left leg, the right leg, the
+1. Set the shells' M2 x 3 heat-set inserts into their bosses (27).
+2. On the bench, give each servo its ID and limits on its bus (the left leg, the right leg, the
    upper body: robot.yaml `motors`), and centre it. Set the two neck servos' torque limit to 30%
    (robot.yaml `torque_limit`): the neck yoke is sized for that, not for their full stall torque.
+3. Fit both horns to each servo that has a follower plate, the drive horn square to the case at
+   its centre position, and check the follower horn turns freely under its screw.
 4. Cut and label the bus leads (below).
 
 ## Build order
 
 Each step's parts and the hardware it takes (both sides where there are two). The servos go into
-their cradles before the next part's horn plate is screwed on. Where a horn plate lies under
-another servo's cradle (the hip roll bracket's, the torso's floor), screw it to its horn before
-that servo goes in: the hex key reaches the screws through holes in the cradle's floor. A
-1.5 mm ball-end hex key reaches every M2 screw; the shoulder pitch cradles' lower screws sit
-9 mm above the computer's standoffs, so take them at an angle.
+their sleeves before the next part's plates are screwed on. Where a drive plate lies under
+another servo's sleeve (the hip roll bracket's, the torso's floor), screw it to its horn before
+that servo goes in: the driver reaches its screws through holes cut for it. A 2 mm hex key
+reaches every M3 button head; a #0 cross-head driver every M2 pan head.
 
-![Each build step: its parts in orange, the earlier ones grey, the servos dark and the screws,
-inserts, shims and bearings in blue (tools/render_assembly.py)](media/assembly_steps.png)
+![Each build step: its parts in orange, the earlier ones grey, the servos dark and the screws
+in blue (tools/render_assembly.py)](media/assembly_steps.png)
 
 | Step | Parts | Hardware |
 |---|---|---|
-| 1 | pelvis, with the waist and both hip roll servos | 12 x M2 x 6 (cases) |
-| 2 | hip roll brackets, with the hip pitch servos | 8 + 8 x M2 x 6, 2 x M3 x 6 button head pins, 2 x 683, 6 shims |
-| 3 | hip pitch brackets | 16 x M2 x 6 (horns), 2 x M3 x 6 button head, 2 x 683, 6 shims |
-| 4 | thighs, with the hip yaw and knee servos | 16 x M2 x 6 |
-| 5 | shins, with the ankle pitch servos | 8 + 8 x M2 x 6, 2 x M3 x 6 button head, 2 x 683, 6 shims |
-| 6 | ankle brackets, with the ankle roll servos | 8 + 8 x M2 x 6, 2 x M3 x 6 button head, 2 x 683, 6 shims |
-| 7 | feet and soles | 8 x M2 x 6, 2 x M3 x 6 button head, 2 x 683, 6 shims; soles glued |
-| 8 | torso frame, with the shoulder pitch and neck yaw servos, the computer and battery; onto the waist horn | 4 + 12 x M2 x 6, 4 x M2.5 x 6 (computer), 2 straps (battery) |
-| 9 | shoulder brackets, with the shoulder roll servos | 8 + 8 x M2 x 6 |
-| 10 | shoulder yokes | 16 x M2 x 6, 2 x M3 x 6 button head, 2 x 683, 6 shims |
-| 11 | upper arms, with the shoulder yaw and elbow servos | 16 x M2 x 6 |
-| 12 | forearms, with the wrist servos | 8 + 8 x M2 x 6, 2 x M3 x 6 button head, 2 x 683, 6 shims |
-| 13 | palms and jaws, with the gripper servos | 16 + 8 x M2 x 6; finger pads glued |
-| 14 | neck yoke | 8 x M2 x 6, 1 x M3 x 6 button head, 1 x 683, 3 shims |
-| 15 | head frame, with the neck pitch servo and the camera | 4 + 2 x M2 x 6 |
+| 1 | pelvis, with the waist and both hip roll servos | 20 x M2 x 5 pan head (cases) |
+| 2 | hip roll brackets, with the hip pitch servos | 16 x M2 x 5; 8 x M3 x 6 and 8 x M3 x 8 button head (horns) |
+| 3 | hip pitch brackets | 16 x M3 x 6, 8 x M3 x 8 |
+| 4 | thighs, with the hip yaw and knee servos | 24 x M2 x 5 |
+| 5 | shins, with the ankle pitch servos | 16 x M2 x 5; 8 x M3 x 6, 8 x M3 x 8 |
+| 6 | ankle brackets, with the ankle roll servos | 16 x M2 x 5; 8 x M3 x 6, 8 x M3 x 8 |
+| 7 | feet and soles | 16 x M3 x 6; soles glued |
+| 8 | torso frame, with the shoulder pitch and neck yaw servos, the computer (on end, its ports to one side) and battery; onto the waist horn | 20 x M2 x 5, 4 x M3 x 6, 4 x M2.5 x 6 (computer), 2 straps (battery) |
+| 9 | shoulder brackets, with the shoulder roll servos | 8 x M2 x 5; 8 x M3 x 6 |
+| 10 | shoulder yokes | 16 x M3 x 6, 8 x M3 x 8 |
+| 11 | upper arms, with the shoulder yaw and elbow servos | 32 x M2 x 5 |
+| 12 | forearms, with the wrist servos | 16 x M2 x 5; 8 x M3 x 6, 8 x M3 x 8 |
+| 13 | palms and jaws, with the gripper servos | 16 x M2 x 5; 16 x M3 x 6; finger pads glued |
+| 14 | neck yoke | 12 x M3 x 6 |
+| 15 | head frame, with the neck pitch servo and the camera | 8 x M2 x 5, 2 x M2 x 6 (camera) |
 | — | calibrate: hung from a stand, every joint zeroed and run through its range at low torque | |
-| 16 | the limb shells and the hip girdle | 13 x M2 x 6 |
-| 17 | the torso shells | 4 x M2 x 6 |
-| 18 | the head's face, visor and back | 3 x M2 x 6 |
+| 16 | the limb shells (shoulder caps, upper-arm bands, forearm guards, hand caps, thigh bands, shin guards, toe caps) and the hip girdle | 19 x M2 x 6 |
+| 17 | the abdomen's bands (front, back), then the chest plate (front, back) | 5 x M2 x 6 |
+| 18 | the head's face (visor glued on), back (ear pods glued in) | 3 x M2 x 6 |
 
-In all: 27 servos, 15 bearings, 45 3 x 5 x 0.5 mm shim washers, 15 M3 and 20 M2 heat-set
-inserts, 15 M3 x 6 button head and about 240 M2 x 6 screws, 4 M2.5 x 6 screws (the BOM's
-hardware line).
+In all: 27 servos, 192 M2 x 5 pan head screws (the cases; the STS3215s' can be their own PA2.0
+self-tappers), 120 M3 x 6 and 48 M3 x 8 button head screws (the horns), 27 M2 x 3 heat-set
+inserts and 29 M2 x 6 screws (shells, camera), 4 M2.5 x 6 screws (the BOM's hardware line).
 
 ## Wiring
 
 Each bus is a daisy chain of three-wire leads (ground, 12 V, data) with 5264-type three-pin
-plugs; each servo has two sockets in its case's far end, which faces the next servo along the
-chain. The legs' chains start at their bus adapters on the pelvis's front, the arms' and the
+plugs; each servo has two sockets side by side in its case's bottom face, beside the shaft,
+reached through the sleeve's open face. A plugged lead bends along the case's bottom face to
+the sleeve's far end; the follower plates stand off far enough to turn over it. The legs' chains start at their bus adapters on the pelvis's front, the arms' and the
 neck's at the power board high in the torso's back, which also feeds the waist servo and runs
 12 V and ground down through the waist to the leg adapters.
 
@@ -142,14 +148,17 @@ the power board to the pelvis.
 on one foot at three body weights, a sideways fall, a hand catching half the body weight, the head
 dropped, and each servo's stall torque) and reports its peak stress against the printed material's
 strength between layers, for a safety factor of at least 2.2. Every part reaches it; the results
-are in [decisions](decisions.md) (2026-11-22). The thicker plates the check asked for take longer screws
-nowhere: the horn plates over 3.2 mm thick are counterbored so an M2 x 6 still reaches the horn.
+are in [decisions](decisions.md) (2026-11-26). The thicker plates the check asked for take longer screws
+nowhere: every drive plate is counterbored so its M3 x 6 seats 1.2 mm above the hub.
 
 ## Shells
 
-Each shell hooks into its frame slots at one end, then takes its screws at the other: the torso
-shells at the bottom of their sides and at the top plate, the limb shells on their servo
-cradles' end walls, the head's face at the camera plate and its back at the head frame's spine.
+Each shell hooks into its frame slots at one end, then takes its screws at the other: the
+abdomen's bands at the bottom of the side frames and the floor's front rib, the chest plate at
+the side frames' tops and the top plate, the limb shells on their servo
+sleeves' end walls (the hand caps on the palm's back plate), the head's face at the camera plate
+and its back at the head frame's spine. The shoulder caps reach down over the roll servo's
+front and back outside the roll yoke's plates, with arcs cut where the plates swing.
 Every shell comes off with one screwdriver, and none carries load. `python -m cad.check` moves
 every joint through its range and fails if any part or shell meets another, or a shell cuts
 into the frame it covers.

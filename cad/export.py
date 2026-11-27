@@ -50,7 +50,7 @@ MATERIALS = {
 def lay_flat(mesh: trimesh.Trimesh, tries: int = 24) -> trimesh.Trimesh:
     """The mesh (mm) turned to stand on the face of its convex hull that puts the most of its
     own surface on the bed and fits the printer, on the bed (z = 0) and centred on it. A plate
-    lies flat and a cradle stands on its floor, open side up."""
+    lies flat and a sleeve stands on a side wall."""
     hull = mesh.convex_hull
     best, best_area = None, -1.0
     for i in np.argsort(hull.facets_area)[::-1][:tries]:

@@ -32,8 +32,9 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] Frame and shells redrawn assembly ready (`cad/frame.py`, `cad/shells.py`): servos placed by their real shaft offset, cradles, horn plates and far-side bearings, wrists and pincers, Marvin Bot-style shells hooked and screwed on, clear through every joint's range (`python -m cad.check`, 69 poses); 3.30 kg bare, 3.60 kg with the shells, torque checks pass ([assembly](assembly.md), decisions 2026-11-10)
 - [x] Flat walking retrained on the 27-joint model (flat v4, staged: without the torque penalties, with them, then a broader clearance reward); passes the MuJoCo cross-check with and without the shells (decisions 2026-11-11)
 - [ ] Flat v4 on an empty pack at 0.3 m/s with the shells (3.86 kg): an ankle pitch above the torque rule for 60 ms (allowed 50); fine-tune on the final mass
-- [ ] Measure a servo's horn screw circle, case mounting holes (and their depth: 3 mm at least) and shaft offset, and correct `cad/servo.py` before printing
+- [ ] On one STS3250 and one STS3215, check the figures `cad/sts.py` takes off the drawings (the raised end, label covers, horn faces, face holes and their depth) and measure how far the plugs and their leads stand out of the bottom face, before printing
 - [x] Hardware drawn and checked with the parts (`cad/hardware.py`, `python -m cad.check`): idler pins reworked to clamp only the bearing's inner race, a hex key's way to every screw, STLs laid for printing, pictures of each build step; the stress check leaves out loaded patches too, and every part now reaches 2.2, the hip pitch bracket 3.0 (decisions 2026-11-22)
+- [x] Every joint redrawn round the servo as built (`cad/sts.py`, from Feetech's STS3250 and STS3215 drawings): sleeves screwed to the case's faces, drive and follower plates on both horns, no bearings; clear through every joint's range with the plugs drawn (decisions 2026-11-26)
 - [x] Renders and animations of the torque check (`tools/render_robot.py`)
 - [x] Priced order list (`bom/bom.xlsx`, listings of 2026-11-10): $1,370 to buy, servos from WowRobo (decisions 2026-11-10)
 - [ ] Order placed
@@ -57,3 +58,4 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 4. CSI camera model and its driver on the JetPack release the Orin Nano runs.
 5. ~~Shoulder torque getting up~~: settled, the shoulder pitch is an STS3250 (decisions 2026-11-09).
 6. The STS3250's 75 rpm no-load speed caps walking speed: flat v3 walks 0.3-0.36 m/s within its ratings; faster is untried.
+7. The computer now stands on end in the torso (decisions 2026-11-26): check the developer kit's mounting holes against the standoffs (drawn 68 x 86 mm) and how its ports, DC jack and fan are reached from the side, against NVIDIA's carrier board drawing; right-angle plugs or a cut-out in the side frame if they face a wall.

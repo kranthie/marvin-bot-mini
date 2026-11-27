@@ -1,11 +1,11 @@
 """The servo buses' wiring: the daisy chains, each cable's length and the joints it crosses.
 
 Each Feetech bus is a daisy chain of three-wire cables (ground, 12 V, data) with 5264-type
-three-pin plugs, each servo carrying two sockets at the far end of its case (the cradles'
-connector notches, cad/servo.py). A leg's chain starts at its bus adapter on the pelvis's front;
-the upper body's three chains (each arm, the neck) start at the power board high in the torso's
-back, which also feeds the waist servo and carries 12 V down through the waist to the leg
-adapters.
+three-pin plugs, each servo carrying two sockets side by side in the bottom face of its case,
+beside the shaft (cad/sts.py), the plugs standing out of the sleeve's open face. A leg's chain
+starts at its bus adapter on the pelvis's front; the upper body's three chains (each arm, the
+neck) start at the power board high in the torso's back, which also feeds the waist servo and
+carries 12 V down through the waist to the leg adapters.
 
 A cable's length is its run between the two connectors (the straight distance at the zero pose,
 times ROUTE for going round the frame), plus a service loop for every joint it crosses: the
@@ -24,7 +24,8 @@ import sys
 
 import numpy as np
 
-from .layout import CASE_D, CASE_X, JOINTS, RANGES, SERVOS
+from . import sts
+from .layout import JOINTS, RANGES, SERVOS
 
 ROUTE = 1.35
 LOOP_R, LOOP_SLACK = 15.0, 25.0  # mm
@@ -62,8 +63,9 @@ CHAINS = {
 
 
 def connector(j: str) -> np.ndarray:
-    """Where a servo's bus sockets are: the far end of its case, near the floor."""
-    return SERVOS[j].at([CASE_X[1] + 2.0, 0.0, -CASE_D + 5.0])
+    """Where a servo's bus plugs are: in its bottom face, beside the shaft."""
+    p = sts.PLUG
+    return SERVOS[j].at([sum(p["x"]) / 2, 0.0, p["z"][0]])
 
 
 def link_of_point(name) -> str:

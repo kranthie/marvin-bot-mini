@@ -138,7 +138,7 @@ def solids(parts: list[Part]) -> list[tuple[str, str, object]]:
     """(name, link, solid in link frame) for the parts and every servo case."""
     out = [(p.name, p.link, p.solid) for p in parts]
     for s in SERVOS.values():
-        out.append((f"{s.name} servo", s.link, to_link(sv.place(s, sv.case()), s.link)))
+        out.append((f"{s.name} servo", s.link, to_link(sv.body(s), s.link)))
     return out
 
 
@@ -153,8 +153,8 @@ def _boxes_apart(a, b) -> bool:
 
 
 def _exempt(it, name: str) -> bool:
-    """What an item may meet: the servo it screws into, and the other race of its bearing."""
-    return name == f"{it.into} servo" or ("683ZZ" in it.name and "683ZZ" in name)
+    """What an item may meet: the servo it screws into."""
+    return name == f"{it.into} servo"
 
 
 def fasteners(parts: list[Part]) -> list[str]:
@@ -215,7 +215,7 @@ def counts(parts: list[Part]) -> list[str]:
 
 # the hardware drawn (by its name's first word); the rest (the computer's and camera's screws,
 # straps, pads) is counted only
-DRAWN = ("683ZZ", "M3", "M2")
+DRAWN = ("M3", "M2")
 UNDRAWN = ("(computer)", "(camera)")
 
 
@@ -234,7 +234,7 @@ def own_link(parts: list[Part]) -> list[str]:
                 or name == p.name
                 or name.endswith("_cover")
                 or "cover_" in name
-                or name == "head_visor"
+                or name in ("head_visor", "head_ear_pod_l", "head_ear_pod_r")
             ):
                 continue
             v = (p.solid ^ m).volume() / 1000.0

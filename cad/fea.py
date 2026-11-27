@@ -1,8 +1,9 @@
 """Finite-element stress check of the printed frame: each link's part as one solid.
 
 Marvin Bot's check (its cad/fea.py), on the mini's parts. Each part records where it meets the
-servos (cad/frame.py): a cradle the screws through its end walls into the case (and the idler
-pin's insert), a horn plate the annulus on the horn's face, an idler plate its bearing seat. A
+servos (cad/frame.py): a sleeve the screws through its tabs into the case's faces and its
+walls' inner faces, a drive plate its hub's face on the horn, a follower plate its hub's face
+on the follower horn (a bearing: the horn turns on the case's boss). A
 part is held where it is driven (its parent joint's patches) and loaded where the next link
 hangs on it, with the load cases: a landing (3 x body weight up at the ankle, 0.5 x fore-aft,
 0.3 x sideways), a sideways fall onto the knee (1 x body weight), a hand catch (0.5 x body weight
