@@ -2,6 +2,25 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-11-27: the leads routed in clips on the frame; black palms and jaws
+
+No lead hangs loose (the concept render's dangling cables were not wanted), and fitting them
+should be easy: each bus lead is routed through the robot at the zero pose (`cad/wiring.py`),
+a least-cost path on a 2 mm grid that hugs the parts, keeps under the shells where it can and
+crosses each joint on its axis, where the joint twists it rather than stretching it. Printed
+clips (a U-channel with two lips, the lead pressed in flat) hold it on its own link's frame: one
+at each end of every stretch, anchoring the joint's service loop, and one about every 35 mm
+between, 43 in all on the left half and the middle; a clip that would meet a servo, a shell or
+another part is moved along the stretch or left out. Where a lead must pass a wall (the shoulder
+bracket and the shoulder yoke), the wall has a slot its plug fits through, so the leads go in
+after the frame is built. The shoulder bracket and yoke still pass the stress check (SF 4.9 and
+2.3). Lead lengths now come from the routes (plus 10%) rather than the straight run times 1.35.
+Where the shells leave the frame bare (A0's partial covers) some runs show, held flat; fuller
+covers were not wanted for that alone.
+
+The arms keep their covers (B3, "A0"); the palms and jaws print in black PETG, after the
+concept's dark hands, the hand caps staying white.
+
 ## 2026-11-27: the head as a helmet with a set-back face panel
 
 The next area of the concept render: a softer white helmet (88 x 90 x 64 mm, rounded 20 mm,

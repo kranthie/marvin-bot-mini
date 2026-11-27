@@ -122,6 +122,7 @@ python -m cad.export                # STL per part (outputs/), the workbook's ma
 python sim/mujoco/check_torques.py  # held poses on the servo model, against the torque rule
 python sim/mujoco/check_symmetry.py # the training's left-right mirror rule against the model
 python -m cad.check                 # no part, shell or screw meets another through the joints' ranges
+python -m cad.wiring                # route the leads, place their clips and slots
 python -m cad.harness               # the servo buses' lead lengths
 pytest -q tests
 MUJOCO_GL=egl python tools/render_robot.py   # the renders above; MUJOCO_GL=egl without a display

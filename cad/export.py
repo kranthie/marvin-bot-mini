@@ -42,7 +42,7 @@ STL_DIR = ROOT / "outputs" / "stl"
 MATERIALS = {
     "pa_cf": ("PA6-CF", "nylon-carbon, printed dry; the load-carrying leg parts"),
     "petg": ("PETG", ""),
-    "petg_black": ("PETG, black", "the hip girdle, the abdomen, the head's face panel and pods"),
+    "petg_black": ("PETG, black", "palms and jaws, hip girdle, abdomen, the head's trim"),
     "tpu": ("TPU 95A", "printed flexible"),
 }
 

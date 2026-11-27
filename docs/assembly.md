@@ -58,8 +58,8 @@ sleeve and its two plates (the knee's) to test the fit before the rest.
 | Material | Parts | Notes |
 |---|---|---|
 | Nylon-carbon (PA6-CF), printed dry | pelvis, hip roll and pitch brackets, thighs, shins, ankle brackets, feet | the leg's loads; dry the filament first |
-| PETG, white | torso frame, shoulder brackets and yokes, upper arms, forearms, palms, jaws, neck yoke, head frame; all shells but two | |
-| PETG, black | hip girdle, the abdomen's bands, the head's face panel and side pods | |
+| PETG, white | torso frame, shoulder brackets and yokes, upper arms, forearms, neck yoke, head frame; the shells but those in black | |
+| PETG, black | palms and jaws; the hip girdle, the abdomen's bands, the head's face panel and side pods | |
 | TPU 95A | foot soles, finger pads | glued on |
 
 Print plates flat and sleeves standing on a side wall; the torso shells and the head's back piece upright.
@@ -127,19 +127,31 @@ the sleeve's far end; the follower plates stand off far enough to turn over it. 
 neck's at the power board high in the torso's back, which also feeds the waist servo and runs
 12 V and ground down through the waist to the leg adapters.
 
-Where a lead crosses a joint it leaves a service loop in the gap the shells leave there, tied
-either side of the joint through the frame's paired cable-tie slots. `python -m cad.harness`
-gives each lead's length (its run times 1.35, plus the loop for every joint it crosses) and
-rounds it to a stock length:
+Each lead lies along the frame in printed clips: a U-channel standing on the frame, open away
+from it, the lead pressed in flat past two lips (two leads can share one). A lead crosses each
+joint on the joint's axis, where the joint twists it rather than stretching it, and leaves a
+service loop in the gap the shells leave there; the clips at each end of a stretch, next to the
+joint, anchor the loop, and one about every 35 mm holds the stretch between (43 on the left half
+and the middle, mirrored on the right). Where a lead must pass a frame wall (the shoulder
+bracket's and the shoulder yoke's) the wall has a slot its plug passes through, so every lead
+goes in after the frame is built: lay each chain from its start out to its last servo, plugging
+in as you go and pressing the lead into its clips, each joint at mid-range with its loop slack.
+The paired cable-tie slots either side of some joints take a tie where a loop wants one more.
+Some lead runs show on the frame where the shells leave it bare; none hangs loose.
+
+`python -m cad.wiring` routes the leads through the frame and places the clips and slots
+(`description/harness_routes.yaml`, read by `cad/frame.py`); rerun it when the frame, servos or
+shells move. `python -m cad.harness` gives each lead's length (its route plus 10% to lay it in
+the clips, plus the loop for every joint it crosses) and rounds it to a stock length:
 
 | Chain (each side) | Leads |
 |---|---|
-| Leg: adapter, hip roll, hip pitch, hip yaw, knee, ankle pitch, ankle roll | 150, 200, 200, 100, 300, 150 mm |
-| Arm: power board, shoulder pitch, roll, yaw, elbow, wrist, gripper | 100, 200, 300, 100, 150, 150 mm |
-| Neck: power board, neck yaw, neck pitch | 100, 200 mm |
-| Waist: power board, waist yaw | 300 mm |
+| Leg: adapter, hip roll, hip pitch, hip yaw, knee, ankle pitch, ankle roll | 150, 200, 400, 100, 200, 150 mm |
+| Arm: power board, shoulder pitch, roll, yaw, elbow, wrist, gripper | 100, 300, 400, 100, 150, 200 mm |
+| Neck: power board, neck yaw, neck pitch | 100, 400 mm |
+| Waist: power board, waist yaw | 400 mm |
 
-In all 27 leads: 7 x 100, 8 x 150, 7 x 200 and 5 x 300 mm, and about 0.26 m of 12 V lead from
+In all 27 leads: 7 x 100, 6 x 150, 6 x 200, 2 x 300 and 6 x 400 mm, and about 0.26 m of 12 V lead from
 the power board to the pelvis.
 
 ## Stress check
@@ -154,9 +166,9 @@ nowhere: every drive plate is counterbored so its M3 x 6 seats 1.2 mm above the 
 ## Shells
 
 Each shell hooks into its frame slots at one end, then takes its screws at the other: the
-abdomen's bands at the bottom of the side frames and the floor's front rib, the chest plate at
+abdomen's bands at the bottom of the side frames and the floor's deep front, the chest plate at
 the side frames' tops and the top plate, the limb shells on their servo
-sleeves' end walls (the hand caps on the palm's back plate), the head's face at the camera plate
+sleeves' end walls (the hand caps on the palm's back plate), the head's face down through its top into the roof plate
 and its back at the head frame's spine. The shoulder caps reach down over the roll servo's
 front and back outside the roll yoke's plates, with arcs cut where the plates swing.
 Every shell comes off with one screwdriver, and none carries load. `python -m cad.check` moves

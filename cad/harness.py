@@ -7,11 +7,12 @@ starts at its bus adapter on the pelvis's front; the upper body's three chains (
 neck) start at the power board high in the torso's back, which also feeds the waist servo and
 carries 12 V down through the waist to the leg adapters.
 
-A cable's length is its run between the two connectors (the straight distance at the zero pose,
-times ROUTE for going round the frame), plus a service loop for every joint it crosses: the
+A cable's length is its run between the two connectors (its route through the frame,
+cad/wiring.py, plus SLACK for laying it into the clips; or, unrouted, the straight distance at
+the zero pose times ROUTE), plus a service loop for every joint it crosses: the
 loop's arc at LOOP_R from the axis over half the joint's range, plus LOOP_SLACK. The loops lie
-in the gaps the shells leave at the joints and are tied either side of the joint through the
-frame's cable-tie slot pairs (cad/frame.py). Lengths are rounded up to the next STOCK length.
+in the gaps the shells leave at the joints and are held either side of the joint by the
+frame's clips (cad/wiring.py). Lengths are rounded up to the next STOCK length.
 
 Usage:
   python -m cad.harness          # print the table
@@ -28,6 +29,7 @@ from . import sts
 from .layout import JOINTS, RANGES, SERVOS
 
 ROUTE = 1.35
+SLACK = 1.1
 LOOP_R, LOOP_SLACK = 15.0, 25.0  # mm
 STOCK = (100, 150, 200, 300, 400, 600, 900)  # mm, the common lengths of 5264 three-pin leads
 
@@ -101,6 +103,9 @@ def loop_mm(j: str) -> float:
 
 
 def table() -> list[dict]:
+    from . import wiring
+
+    routed = {(r["chain"], r["to"]): r["routed_mm"] for r in wiring.load()["leads"]}
     rows = []
     for chain, (start, servos) in CHAINS.items():
         prev_p, prev_link, prev_name = (
@@ -111,7 +116,8 @@ def table() -> list[dict]:
         for s in servos:
             p = connector(s)
             crossed = path(prev_link, SERVOS[s].link)
-            run = float(np.linalg.norm(p - prev_p)) * ROUTE
+            run = routed.get((chain, s))
+            run = run * SLACK if run else float(np.linalg.norm(p - prev_p)) * ROUTE
             loops = sum(loop_mm(j) for j in crossed)
             need = run + loops
             rows.append(

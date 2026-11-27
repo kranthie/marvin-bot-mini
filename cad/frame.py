@@ -9,9 +9,10 @@ their horns.
 
 Load-carrying leg and hip parts are nylon-carbon; the arms, torso and head PETG.
 
-Wiring: each servo's plugs stand out of its sleeve's open bottom face, beside the shaft, and
-each part carries pairs of cable-tie slots either side of each joint for the service loop
-(cad/harness.py lists the chain, the slots and the cable lengths).
+Wiring: each servo's plugs stand out of its sleeve's open bottom face, beside the shaft. Each
+lead is routed along the frame and held in printed clips, with slots where it passes a wall
+(cad/wiring.py, description/harness_routes.yaml; parts(wiring=False) leaves them off); some parts
+also carry pairs of cable-tie slots either side of a joint. cad/harness.py gives the lengths.
 """
 
 from __future__ import annotations
@@ -760,7 +761,7 @@ def palm() -> Part:
     return Part(
         "left_palm",
         "left_palm_link",
-        "petg",
+        "petg_black",
         to_link(m, "left_palm_link"),
         "arm_frame",
         hardware=add_hw(hw1, hw2, {"TPU finger pad (glued)": 1}),
@@ -782,7 +783,7 @@ def jaw() -> Part:
     return Part(
         "left_jaw",
         "left_jaw_link",
-        "petg",
+        "petg_black",
         to_link(m, "left_jaw_link"),
         "arm_frame",
         hardware=add_hw(hw1, {"TPU finger pad (glued)": 1}),
@@ -853,7 +854,10 @@ def head_frame() -> Part:
     )
 
 
-def parts() -> list[Part]:
+def parts(wiring: bool = True) -> list[Part]:
+    """Every frame part; with `wiring`, the harness's clips and slots (cad/wiring.py) added."""
+    from . import wiring as wr
+
     out = []
     for f in (
         pelvis,
@@ -875,13 +879,19 @@ def parts() -> list[Part]:
         head_frame,
     ):
         p = f()
+        if wiring:
+            add, cut = wr.features(p.name, ORIGIN[p.link])
+            if add or cut:
+                p.solid = union(p.solid, *add) - union(*cut) if cut else union(p.solid, *add)
+                # (a clip a feature cuts through can leave a loose sliver)
+                p.solid = union(*[q for q in p.solid.decompose() if q.volume() > 20.0])
         if f is not foot_sole:
             p.extra.update(ifaces(p.link))  # the patches this part's builder recorded
             # room to drive each of its screws: a head no other feature of the part covers
             rooms = [it.access for it in p.extra["hardware"] if it.access is not None]
             if rooms:  # (dropping the zero-volume slivers a cut along a face can leave)
                 cut = (p.solid - union(*rooms)).decompose()
-                p.solid = union(*[q for q in cut if q.volume() > 1.0])
+                p.solid = union(*[q for q in cut if q.volume() > 20.0])
         if f is foot:  # the ground under the sole, for the landing case
             p.extra["ifaces"].append(
                 dict(
