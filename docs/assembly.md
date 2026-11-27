@@ -73,7 +73,7 @@ The stress check (`python -m cad.fea`, below) takes the material's strength betw
 
 ## Preparation
 
-1. Set the shells' M2 x 3 heat-set inserts into their bosses (27).
+1. Set the shells' M2 x 3 heat-set inserts into their bosses (35).
 2. On the bench, give each servo its ID and limits on its bus (the left leg, the right leg, the
    upper body: robot.yaml `motors`), and centre it. Set the two neck servos' torque limit to 30%
    (robot.yaml `torque_limit`): the neck yoke is sized for that, not for their full stall torque.
@@ -110,13 +110,13 @@ in blue (tools/render_assembly.py)](media/assembly_steps.png)
 | 14 | neck yoke | 12 x M3 x 6 |
 | 15 | head frame, with the neck pitch servo and the camera | 8 x M2 x 5, 2 x M2 x 6 (camera) |
 | — | calibrate: hung from a stand, every joint zeroed and run through its range at low torque | |
-| 16 | the limb shells (shoulder caps, upper-arm bands, forearm guards, hand caps, thigh bands, shin guards, toe caps) and the hip girdle | 19 x M2 x 6 |
+| 16 | the limb shells (shoulder caps, upper-arm bands, forearm guards, hand caps; the thighs and shins, front then back pieces; hip pods, toe and heel caps) and the hip girdle | 27 x M2 x 6 |
 | 17 | the abdomen's bands (front, back), then the chest plate (front, back) | 5 x M2 x 6 |
 | 18 | the head's face (its dark panel glued into the opening, screwed down through the top), back (the side pods glued into their rings) | 3 x M2 x 6 |
 
 In all: 27 servos, 192 M2 x 5 pan head screws (the cases; the STS3215s' can be their own PA2.0
-self-tappers), 120 M3 x 6 and 48 M3 x 8 button head screws (the horns), 27 M2 x 3 heat-set
-inserts and 29 M2 x 6 screws (shells, camera), 4 M2.5 x 6 screws (the BOM's hardware line).
+self-tappers), 120 M3 x 6 and 48 M3 x 8 button head screws (the horns), 35 M2 x 3 heat-set
+inserts and 37 M2 x 6 screws (shells, camera), 4 M2.5 x 6 screws (the BOM's hardware line).
 
 ## Wiring
 

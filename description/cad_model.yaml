@@ -28,10 +28,10 @@ left_hip_pitch_bracket:
   material: pa_cf
   process: print
   budget: leg_frame
-  mass: 0.02826
-  com: [-8.68e-05, -0.0033121, -0.0259366]
-  inertia: [2.06636e-05, 1.09426e-05, 1.37222e-05, -5.11306e-08, 1.3951e-08, 1.37704e-06]
-  size_mm: [36.5, 57.2, 59.9]
+  mass: 0.02831
+  com: [-8.67e-05, -0.0032546, -0.0259123]
+  inertia: [2.07223e-05, 1.09519e-05, 1.3772e-05, -5.12715e-08, 1.38912e-08, 1.35601e-06]
+  size_mm: [36.5, 59.5, 59.9]
   step: 3
   hardware: {M3 x 8 button head screw (drive horn): 8, M3 x 8 button head screw (follower horn): 4}
 left_thigh:
@@ -39,10 +39,10 @@ left_thigh:
   material: pa_cf
   process: print
   budget: leg_frame
-  mass: 0.03738
-  com: [0.0031434, 0.0001218, -0.0436353]
-  inertia: [2.86487e-05, 3.67851e-05, 1.65328e-05, 2.69344e-08, -4.24807e-06, 2.33888e-07]
-  size_mm: [65.6, 42.5, 83.0]
+  mass: 0.03755
+  com: [0.0030219, 0.0001166, -0.0436234]
+  inertia: [2.86322e-05, 3.68839e-05, 1.66494e-05, 2.18393e-08, -4.22711e-06, 2.34387e-07]
+  size_mm: [73.4, 42.5, 83.0]
   step: 4
   hardware: {M2 x 5 pan head screw (servo case): 12}
 left_shin:
@@ -50,10 +50,10 @@ left_shin:
   material: pa_cf
   process: print
   budget: leg_frame
-  mass: 0.04856
-  com: [0.0002909, -0.0005954, -0.0654696]
-  inertia: [8.96573e-05, 7.5252e-05, 2.31255e-05, -2.13867e-08, -9.37347e-07, 1.53064e-06]
-  size_mm: [32.7, 56.5, 143.9]
+  mass: 0.04879
+  com: [0.000269, -0.0005891, -0.0654558]
+  inertia: [8.98086e-05, 7.54842e-05, 2.31983e-05, -2.62595e-08, -1.04704e-06, 1.53218e-06]
+  size_mm: [39.9, 56.5, 143.9]
   step: 5
   hardware: {M2 x 5 pan head screw (servo case): 8, M3 x 8 button head screw (drive horn): 4, M3 x 8 button head screw (follower horn): 4}
 left_ankle_bracket:
@@ -72,9 +72,9 @@ left_foot:
   material: pa_cf
   process: print
   budget: leg_frame
-  mass: 0.03922
-  com: [0.0146364, -0.0005904, -0.0182119]
-  inertia: [1.16646e-05, 3.89706e-05, 4.54889e-05, 4.14891e-07, -2.70656e-06, -1.45937e-07]
+  mass: 0.03972
+  com: [0.0141256, -0.0005829, -0.0180812]
+  inertia: [1.17266e-05, 3.98464e-05, 4.63059e-05, 4.26717e-07, -2.49841e-06, -1.48961e-07]
   size_mm: [101.2, 55.0, 38.0]
   step: 7
   hardware: {M3 x 6 button head screw (follower horn): 4, M3 x 8 button head screw (drive horn): 4}
@@ -95,8 +95,8 @@ torso:
   process: print
   budget: torso_frame
   mass: 0.15823
-  com: [-0.0041802, 3.74e-05, 0.0825012]
-  inertia: [0.000861396, 0.000689743, 0.000278268, 3.84241e-08, 2.99493e-05, -8.03362e-08]
+  com: [-0.0041802, 2.23e-05, 0.0825071]
+  inertia: [0.000861263, 0.000689694, 0.000278184, 2.85977e-08, 2.99532e-05, -1.40185e-07]
   size_mm: [85.7, 130.0, 177.9]
   step: 8
   hardware: {M2 x 5 pan head screw (servo case): 20, M2.5 x 6 screw (computer): 4, M3 x 12 button head screw (drive horn): 4,
@@ -151,9 +151,9 @@ left_palm:
   process: print
   budget: arm_frame
   mass: 0.02185
-  com: [-0.0011676, 6.28e-05, -0.0317946]
-  inertia: [1.55235e-05, 1.52264e-05, 4.74594e-06, 2.13964e-08, -7.59107e-07, 5.72678e-08]
-  size_mm: [40.7, 54.4, 80.9]
+  com: [-0.0011677, 6.36e-05, -0.031854]
+  inertia: [1.54897e-05, 1.51931e-05, 4.74553e-06, 2.12499e-08, -7.37375e-07, 3.55124e-08]
+  size_mm: [40.8, 54.4, 80.9]
   step: 13
   hardware: {M2 x 5 pan head screw (servo case): 8, M3 x 6 button head screw (drive horn): 4, TPU finger pad (glued): 1}
 left_jaw:
@@ -249,10 +249,21 @@ left_thigh_cover:
   material: petg
   process: cover
   budget: shells
-  mass: 0.01086
-  com: [0.0258924, -0.0012197, -0.0287833]
-  inertia: [6.05797e-06, 5.29539e-06, 9.36407e-06, -4.26463e-08, -2.78942e-07, -2.57503e-07]
-  size_mm: [62.8, 56.6, 37.9]
+  mass: 0.01081
+  com: [0.0260376, -0.0012192, -0.0287819]
+  inertia: [6.03055e-06, 5.23249e-06, 9.28062e-06, -4.24421e-08, -2.78369e-07, -2.56269e-07]
+  size_mm: [62.5, 56.6, 37.9]
+  step: 16
+  hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
+left_thigh_back:
+  link: left_thigh_link
+  material: petg
+  process: cover
+  budget: shells
+  mass: 0.00407
+  com: [-0.0217337, -0.0006296, -0.0258185]
+  inertia: [1.38079e-06, 4.47717e-07, 1.06207e-06, 4.18462e-10, 1.8401e-08, -3.68725e-08]
+  size_mm: [13.7, 53.9, 37.8]
   step: 16
   hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
 left_shin_cover:
@@ -260,10 +271,32 @@ left_shin_cover:
   material: petg
   process: cover
   budget: shells
-  mass: 0.00383
-  com: [0.0162373, 0.0006924, -0.0580376]
-  inertia: [1.37482e-06, 5.41614e-07, 8.40371e-07, -4.62171e-09, -5.67296e-10, -2.31341e-09]
-  size_mm: [8.0, 50.5, 42.9]
+  mass: 0.01116
+  com: [0.0150955, -0.0026268, -0.0594048]
+  inertia: [1.08552e-05, 3.47629e-06, 8.30671e-06, -1.3186e-09, 1.19101e-07, -2.40569e-10]
+  size_mm: [23.6, 74.8, 59.0]
+  step: 16
+  hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
+left_shin_back:
+  link: left_shin_link
+  material: petg
+  process: cover
+  budget: shells
+  mass: 0.00809
+  com: [-0.0161104, -0.0029717, -0.0654567]
+  inertia: [8.40581e-06, 2.19396e-06, 6.78437e-06, -1.23834e-08, -3.20553e-07, 5.87215e-08]
+  size_mm: [21.5, 74.8, 59.3]
+  step: 16
+  hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
+left_hip_pod:
+  link: left_hip_pitch_link
+  material: petg
+  process: cover
+  budget: shells
+  mass: 0.00198
+  com: [0.0, 0.0297552, 6.38e-05]
+  inertia: [1.74882e-07, 3.45011e-07, 1.76508e-07, -1.18788e-18, 2.34463e-17, -2.08535e-11]
+  size_mm: [39.9, 5.0, 39.9]
   step: 16
   hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
 left_toe_cover:
@@ -275,6 +308,17 @@ left_toe_cover:
   com: [0.0626463, 0.0, 0.0001925]
   inertia: [1.83347e-06, 6.6146e-07, 1.20741e-06, -2.03236e-15, 4.34898e-08, 1.64027e-15]
   size_mm: [8.3, 56.0, 38.3]
+  step: 16
+  hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
+left_heel_cover:
+  link: left_foot_link
+  material: petg
+  process: cover
+  budget: shells
+  mass: 0.00414
+  com: [-0.0300733, -0.0, -0.00599]
+  inertia: [1.19209e-06, 2.87128e-07, 1.14256e-06, -1.44386e-16, -3.4065e-08, -1.1544e-15]
+  size_mm: [17.0, 51.5, 22.3]
   step: 16
   hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
 left_shoulder_cover:
@@ -392,10 +436,10 @@ right_hip_pitch_bracket:
   material: pa_cf
   process: print
   budget: leg_frame
-  mass: 0.02826
-  com: [-8.68e-05, 0.0033121, -0.0259366]
-  inertia: [2.06636e-05, 1.09426e-05, 1.37222e-05, 5.11306e-08, 1.3951e-08, -1.37704e-06]
-  size_mm: [36.5, 57.2, 59.9]
+  mass: 0.02831
+  com: [-8.67e-05, 0.0032546, -0.0259123]
+  inertia: [2.07223e-05, 1.09519e-05, 1.3772e-05, 5.12715e-08, 1.38912e-08, -1.35601e-06]
+  size_mm: [36.5, 59.5, 59.9]
   step: 3
   hardware: {M3 x 8 button head screw (drive horn): 8, M3 x 8 button head screw (follower horn): 4}
 right_thigh:
@@ -403,10 +447,10 @@ right_thigh:
   material: pa_cf
   process: print
   budget: leg_frame
-  mass: 0.03738
-  com: [0.0031434, -0.0001218, -0.0436353]
-  inertia: [2.86487e-05, 3.67851e-05, 1.65328e-05, -2.69344e-08, -4.24807e-06, -2.33888e-07]
-  size_mm: [65.6, 42.5, 83.0]
+  mass: 0.03755
+  com: [0.0030219, -0.0001166, -0.0436234]
+  inertia: [2.86322e-05, 3.68839e-05, 1.66494e-05, -2.18393e-08, -4.22711e-06, -2.34387e-07]
+  size_mm: [73.4, 42.5, 83.0]
   step: 4
   hardware: {M2 x 5 pan head screw (servo case): 12}
 right_shin:
@@ -414,10 +458,10 @@ right_shin:
   material: pa_cf
   process: print
   budget: leg_frame
-  mass: 0.04856
-  com: [0.0002909, 0.0005954, -0.0654696]
-  inertia: [8.96573e-05, 7.5252e-05, 2.31255e-05, 2.13867e-08, -9.37347e-07, -1.53064e-06]
-  size_mm: [32.7, 56.5, 143.9]
+  mass: 0.04879
+  com: [0.000269, 0.0005891, -0.0654558]
+  inertia: [8.98086e-05, 7.54842e-05, 2.31983e-05, 2.62595e-08, -1.04704e-06, -1.53218e-06]
+  size_mm: [39.9, 56.5, 143.9]
   step: 5
   hardware: {M2 x 5 pan head screw (servo case): 8, M3 x 8 button head screw (drive horn): 4, M3 x 8 button head screw (follower horn): 4}
 right_ankle_bracket:
@@ -436,9 +480,9 @@ right_foot:
   material: pa_cf
   process: print
   budget: leg_frame
-  mass: 0.03922
-  com: [0.0146364, 0.0005904, -0.0182119]
-  inertia: [1.16646e-05, 3.89706e-05, 4.54889e-05, -4.14891e-07, -2.70656e-06, 1.45937e-07]
+  mass: 0.03972
+  com: [0.0141256, 0.0005829, -0.0180812]
+  inertia: [1.17266e-05, 3.98464e-05, 4.63059e-05, -4.26717e-07, -2.49841e-06, 1.48961e-07]
   size_mm: [101.2, 55.0, 38.0]
   step: 7
   hardware: {M3 x 6 button head screw (follower horn): 4, M3 x 8 button head screw (drive horn): 4}
@@ -503,9 +547,9 @@ right_palm:
   process: print
   budget: arm_frame
   mass: 0.02185
-  com: [-0.0011676, -6.28e-05, -0.0317946]
-  inertia: [1.55235e-05, 1.52264e-05, 4.74594e-06, -2.13964e-08, -7.59107e-07, -5.72678e-08]
-  size_mm: [40.7, 54.4, 80.9]
+  com: [-0.0011677, -6.36e-05, -0.031854]
+  inertia: [1.54897e-05, 1.51931e-05, 4.74553e-06, -2.12499e-08, -7.37375e-07, -3.55124e-08]
+  size_mm: [40.8, 54.4, 80.9]
   step: 13
   hardware: {M2 x 5 pan head screw (servo case): 8, M3 x 6 button head screw (drive horn): 4, TPU finger pad (glued): 1}
 right_jaw:
@@ -524,10 +568,21 @@ right_thigh_cover:
   material: petg
   process: cover
   budget: shells
-  mass: 0.01086
-  com: [0.0258924, 0.0012197, -0.0287833]
-  inertia: [6.05797e-06, 5.29539e-06, 9.36407e-06, 4.26463e-08, -2.78942e-07, 2.57503e-07]
-  size_mm: [62.8, 56.6, 37.9]
+  mass: 0.01081
+  com: [0.0260376, 0.0012192, -0.0287819]
+  inertia: [6.03055e-06, 5.23249e-06, 9.28062e-06, 4.24421e-08, -2.78369e-07, 2.56269e-07]
+  size_mm: [62.5, 56.6, 37.9]
+  step: 16
+  hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
+right_thigh_back:
+  link: right_thigh_link
+  material: petg
+  process: cover
+  budget: shells
+  mass: 0.00407
+  com: [-0.0217337, 0.0006296, -0.0258185]
+  inertia: [1.38079e-06, 4.47717e-07, 1.06207e-06, -4.18462e-10, 1.8401e-08, 3.68725e-08]
+  size_mm: [13.7, 53.9, 37.8]
   step: 16
   hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
 right_shin_cover:
@@ -535,10 +590,32 @@ right_shin_cover:
   material: petg
   process: cover
   budget: shells
-  mass: 0.00383
-  com: [0.0162373, -0.0006924, -0.0580376]
-  inertia: [1.37482e-06, 5.41614e-07, 8.40371e-07, 4.62171e-09, -5.67296e-10, 2.31341e-09]
-  size_mm: [8.0, 50.5, 42.9]
+  mass: 0.01116
+  com: [0.0150955, 0.0026268, -0.0594048]
+  inertia: [1.08552e-05, 3.47629e-06, 8.30671e-06, 1.3186e-09, 1.19101e-07, 2.40569e-10]
+  size_mm: [23.6, 74.8, 59.0]
+  step: 16
+  hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
+right_shin_back:
+  link: right_shin_link
+  material: petg
+  process: cover
+  budget: shells
+  mass: 0.00809
+  com: [-0.0161104, 0.0029717, -0.0654567]
+  inertia: [8.40581e-06, 2.19396e-06, 6.78437e-06, 1.23834e-08, -3.20553e-07, -5.87215e-08]
+  size_mm: [21.5, 74.8, 59.3]
+  step: 16
+  hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
+right_hip_pod:
+  link: right_hip_pitch_link
+  material: petg
+  process: cover
+  budget: shells
+  mass: 0.00198
+  com: [0.0, -0.0297552, 6.38e-05]
+  inertia: [1.74882e-07, 3.45011e-07, 1.76508e-07, 1.18788e-18, 2.34463e-17, 2.08535e-11]
+  size_mm: [39.9, 5.0, 39.9]
   step: 16
   hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
 right_toe_cover:
@@ -550,6 +627,17 @@ right_toe_cover:
   com: [0.0626463, -0.0, 0.0001925]
   inertia: [1.83347e-06, 6.6146e-07, 1.20741e-06, 2.03236e-15, 4.34898e-08, -1.64027e-15]
   size_mm: [8.3, 56.0, 38.3]
+  step: 16
+  hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
+right_heel_cover:
+  link: right_foot_link
+  material: petg
+  process: cover
+  budget: shells
+  mass: 0.00414
+  com: [-0.0300733, 0.0, -0.00599]
+  inertia: [1.19209e-06, 2.87128e-07, 1.14256e-06, 1.44387e-16, -3.4065e-08, 1.1544e-15]
+  size_mm: [17.0, 51.5, 22.3]
   step: 16
   hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
 right_shoulder_cover:

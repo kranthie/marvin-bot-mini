@@ -534,6 +534,11 @@ WAIST_SIDE_Y = 41.5  # inner face of the side frames below the chest: the comput
 FLARE_Z = (140.0, 166.0)  # the side frames step out from the waist to the chest between these
 MID_X = -11.6  # the middle plate's back face (2 mm thick): the battery's 20 mm bay behind it
 COMPUTER = ((-7.0, 30.0), (-40.5, 40.5), (49.0, 150.0))  # on end: 79 across, 100 tall
+# The carrier board's four mounting holes (y, z): 86 x 58 mm apart, 4.1 mm in from the camera
+# connectors' edge (up, towards the head) and the edge opposite the ports (the ports' edge on the
+# left, +y, 16.9 mm from the holes). Scaled off NVIDIA's carrier board specification
+# (SP-11324-001, figure 4-1), which does not dimension them: measure them on the board.
+COMPUTER_HOLES = ((-36.4, 21.6), (59.4, 145.4))
 
 
 def torso() -> Part:
@@ -602,8 +607,8 @@ def torso() -> Part:
     standoffs = union(
         *[
             cyl(6.0, so[1], "x", (so[0], yy, zz)) - cyl(2.2, so[1] + 1.5, "x", (so[0], yy, zz))
-            for yy in (-34.0, 34.0)
-            for zz in (56.5, 142.5)
+            for yy in COMPUTER_HOLES[0]
+            for zz in COMPUTER_HOLES[1]
         ]
     )
     c_n, hw2 = sleeve("neck_yaw", top=False)

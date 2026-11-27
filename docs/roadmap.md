@@ -55,9 +55,9 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 ## Open items to verify before ordering
 
 1. STS3250 and STS3215-C018 figures from the manufacturer: stall current, firmware gains (P, D, I registers), return delay, sync read support by firmware version. The STS3215-C018 figures are from resellers so far.
-2. The Orin Nano Super developer kit's DC input range (forum replies cite 9–20 V and 7–20 V; the carrier board specification decides) and its mass; it sets the buck-boost from the 3S pack.
+2. ~~The Orin Nano Super developer kit's DC input range and mass~~: 9–20 V at the DC jack and 0.175 kg, from NVIDIA's carrier board specification (SP-11324-001 v1.3); the buck-boost to the jack stays (the pack sags below 10 V).
 3. IMU: a BMI088 on a microcontroller (low latency, raw data) or a BNO085 (fused orientation, simpler).
 4. CSI camera model and its driver on the JetPack release the Orin Nano runs.
 5. ~~Shoulder torque getting up~~: settled, the shoulder pitch is an STS3250 (decisions 2026-11-09).
 6. The STS3250's 75 rpm no-load speed caps walking speed: flat v3 walks 0.3-0.36 m/s within its ratings; faster is untried.
-7. The computer now stands on end in the torso (decisions 2026-11-26): check the developer kit's mounting holes against the standoffs (drawn 68 x 86 mm) and how its ports, DC jack and fan are reached from the side, against NVIDIA's carrier board drawing; right-angle plugs or a cut-out in the side frame if they face a wall.
+7. The computer stands on end in the torso (decisions 2026-11-26). Its standoffs now follow the carrier board's holes, 86 x 58 mm (scaled off NVIDIA's figure, which does not dimension them: measure them on the board). Still open: the ports face the side frame's window (x -24 to 12 mm) but stand 16.7 mm proud of the board, to x 15.8, and the DC jack sits above the window's top; right-angle plugs or a bigger cut-out in the side frame (and a stress check of the torso frame after it). The fan has about 4 mm of air in front of it.

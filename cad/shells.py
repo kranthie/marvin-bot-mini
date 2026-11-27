@@ -4,7 +4,8 @@ The robot works without them: they give it a finished body and some protection, 
 load. A wide white chest plate, its front bulging, with a raised panel above a chamfered,
 flat-bottomed chevron, over a narrower dark abdomen in three bands. The limbs in smooth box
 sections with chamfered ends: shoulder caps with curved, rolled-under lower edges, upper-arm and
-thigh bands, forearm and shin guards, hand and toe caps. A dark hip girdle; a wide rounded-box
+thigh and shin wrapped all round with calf vents, forearm guards, hand, toe and heel caps,
+a domed pod on each hip. A dark hip girdle; a wide rounded-box
 helmet head with a dark face panel set back in its opening, two eye slots for lights, and a
 domed dark lens pod each side. White and black PETG, 1.4 mm skins 2 mm off the frame.
 
@@ -32,7 +33,7 @@ import numpy as np
 from . import frame, hardware
 from . import servo as sv
 from .hardware import Hw, Item
-from .layout import ORIGIN, SERVOS, to_link
+from .layout import JOINTS, ORIGIN, RANGES, SERVOS, to_link
 from .lib import BIG, Part, box, cyl, half, hull, span, union
 
 SKIN, GAP = 1.4, 2.0  # mm: the shells carry no load (1.4 mm is three 0.45 mm lines)
@@ -613,54 +614,107 @@ def girdle(frames):
     ]
 
 
+def _carve(shell, other, joint, child):
+    """The largest piece of `shell` left clear of `other` swept over `joint`'s range (other on
+    the joint's child link when `child`, else on its parent)."""
+    j = JOINTS[joint]
+    lo, hi = RANGES[joint] if child else [-q for q in reversed(RANGES[joint])]
+    pivot, axis = ORIGIN[j["child"]], np.asarray(j["axis"], float)
+    k = int(np.argmax(np.abs(axis)))  # the leg's joints turn about x, y or z
+    sw = []
+    for q in np.arange(lo - 4.0, hi + 4.5, 4.0):  # 4° past each end: the shells' 2 mm gap
+        r = [0.0, 0.0, 0.0]
+        r[k] = float(q * np.sign(axis[k]))
+        sw.append(other.translate(list(-pivot)).rotate(r).translate(list(pivot)))
+    sh = shell - union(*sw)
+    return max(sh.decompose(), key=lambda q: q.volume())
+
+
+_DIRS = np.vstack([np.eye(3), -np.eye(3)])
+
+
+def _leg_part(name, link, sh, inner, mounts, frames):
+    sh, hw = attach(mounts, sh, inner, frames)
+    return Part(name, link, "petg", to_link(sh, link), "shells", "cover", hw, step=16)
+
+
 def leg_shells(frames):
+    """Thigh and shin wrapped all round, each in a front and a back piece (a closed sleeve
+    would not go on over the built leg), the back covering the leads down the leg; vents
+    across the calf; a domed pod on each hip pitch axis; toe and heel caps."""
     out = []
+    lo = lambda s: loft(chamfer_ends(s, 3.0), lambda w, d: superellipse(w, d, 4.0))  # noqa: E731
+    thigh_side = union(frames["left_thigh"], servo_case("left_hip_yaw"), servo_case("left_knee"))
+    shin_side = union(frames["left_shin"], servo_case("left_ankle_pitch"))
+    foot_side = union(
+        frames["left_ankle_bracket"], frames["left_foot"], servo_case("left_ankle_roll")
+    )
     # thigh: smooth box sections, straight taper, from under the hip yaw horn to above the knee
     c = on_link(frames, "left_thigh", ["left_hip_yaw", "left_knee"])
     secs = fit(c, [(-86.0, -88.0, -74.0), (-52.0, -74.0, -52.0)], sq4, grow=(0, 2, 0, 0))
-    sh, inner = skin(
-        lambda s: loft(chamfer_ends(s, 3.0), lambda w, d: superellipse(w, d, 4.0)),
-        secs,
-        open_ends=True,
-    )
-    sh = sh ^ half("x", 1, -12.0)  # open at the back: the spine and the harness run there
-    mounts = [
-        Mount("left_thigh", (36.8, 45.0, -66.0), (1, 0, 0), "screw"),
-        Mount("left_thigh", (15.0, 45.0, -86.0), (1, 0, 0), "snap", "y", 2.4),
-    ]
-    sh, hw = attach(mounts, sh, inner, frames)
-    out.append(
-        Part(
-            "left_thigh_cover",
-            "left_thigh_link",
-            "petg",
-            to_link(sh, "left_thigh_link"),
-            "shells",
-            "cover",
-            hw,
-            step=16,
-        )
-    )
-    # shin: front and sides, from below the knee to above the ankle
+    th, th_in = skin(lo, secs, open_ends=True)
+    # shin: from below the knee to above the ankle
     c = on_link(frames, "left_shin", ["left_ankle_pitch"])
-    secs = fit(c, [(-198.0, -200.0, -180.0), (-158.0, -180.0, -158.0)], sq4, ylim=(28.0, 64.0))
-    sh, inner = skin(
-        lambda s: loft(chamfer_ends(s, 3.0), lambda w, d: superellipse(w, d, 4.0)),
-        secs,
-        open_ends=True,
-    )
-    sh = sh ^ half("x", 1, 13.6)  # a guard over the shin's front, ahead of its side plates
-    mounts = [
-        Mount("left_shin", (13.4, 29.5, -180.0), (1, 0, 0), "snap", "z", 2.4),
-        Mount("left_shin", (13.4, 46.0, -153.5), (1, 0, 0), "screw"),
-    ]
-    sh, hw = attach(mounts, sh, inner, frames)
+    secs = fit(c, [(-206.0, -208.0, -180.0), (-150.0, -180.0, -150.0)], sq4)
+    sn, sn_in = skin(lo, secs, open_ends=True)
+    bx = sn.bounding_box()[0]
+    for z in (-190.0, -180.0, -170.0):  # three slots across the back of the calf
+        sn = sn - rbox3((8.0, 22.0, 3.0), (bx, 45.0, z), 1.4)
+    # the thigh carved where the shin's frame swings past it over the knee's range, the shin
+    # where the thigh and its wrap do (the shin gives way to the thigh), and over the ankle's
+    th = _carve(th, shin_side, "left_knee", True)
+    sn = _carve(sn, union(thigh_side, th), "left_knee", False)
+    sn = _carve(sn, foot_side, "left_ankle_pitch", True)
+    # split front and back beside the frame's side plates
+    for name, sh, inner, xs, front, back in (
+        (
+            "thigh",
+            th,
+            th_in,
+            -12.0,
+            [
+                Mount("left_thigh", (36.8, 45.0, -66.0), (1, 0, 0), "screw"),
+                Mount("left_thigh", (15.0, 45.0, -86.0), (1, 0, 0), "snap", "y", 2.4),
+            ],
+            [
+                Mount("left_thigh", (-16.5, 44.0, -80.0), (-1, 0, 0), "screw"),
+                Mount("left_thigh", (-16.5, 44.0, -68.0), (-1, 0, 0), "snap", "y", 2.4),
+            ],
+        ),
+        (
+            "shin",
+            sn,
+            sn_in,
+            -2.0,
+            [
+                Mount("left_shin", (13.4, 29.5, -180.0), (1, 0, 0), "snap", "z", 2.4),
+                Mount("left_shin", (13.4, 46.0, -153.5), (1, 0, 0), "screw"),
+            ],
+            [Mount("left_shin", (-16.9, 44.0, -207.0), (-1, 0, 0), "screw")],
+        ),
+    ):
+        link = f"left_{name}_link"
+        f = max((sh ^ half("x", 1, xs + 0.3)).decompose(), key=lambda q: q.volume())
+        b = max((sh ^ half("x", -1, xs - 0.3)).decompose(), key=lambda q: q.volume())
+        out.append(_leg_part(f"left_{name}_cover", link, f, inner, front, frames))
+        out.append(_leg_part(f"left_{name}_back", link, b, inner, back, frames))
+    # hip pod: a white dome on the hip pitch axis, outside the pitch bracket
+    y0 = frames["left_hip_pitch_bracket"].bounding_box()[4] + GAP
+    D, H = 40.0, 5.0
+    rs = (D / 2) ** 2 / (2 * H) + H / 2
+    dome = mf.Manifold.sphere(rs, 96).translate([0.0, y0 + H - rs, 0.0])
+    pod = cyl(D, 2 * H + 4, "y", (0.0, y0, 0.0)) ^ dome ^ half("y", 1, y0)
+    dome_in = mf.Manifold.sphere(rs - SKIN, 96).translate([0.0, y0 + H - rs, 0.0])
+    pod_in = cyl(D - 2 * SKIN, 2 * H + 6, "y", (0.0, y0, 0.0)) ^ dome_in
+    pod = pod - pod_in
+    mounts = [Mount("left_hip_pitch_bracket", (0.0, y0 - GAP, -13.0), (0, 1, 0), "screw")]
+    sh, hw = attach(mounts, pod, pod_in, frames)
     out.append(
         Part(
-            "left_shin_cover",
-            "left_shin_link",
+            "left_hip_pod",
+            "left_hip_pitch_link",
             "petg",
-            to_link(sh, "left_shin_link"),
+            to_link(sh, "left_hip_pitch_link"),
             "shells",
             "cover",
             hw,
@@ -668,27 +722,22 @@ def leg_shells(frames):
         )
     )
     # toe cap: over the front of the foot, ahead of the roll servo
+    capf = lambda s: loft(chamfer_ends(s, 2.5), lambda w, d: superellipse(w, d, 4.0))  # noqa: E731
     secs = [(-281.5, 58.5, 45.0, 56.0, 14.0), (-246.0, 58.0, 45.0, 48.0, 12.0)]
-    sh, inner = skin(
-        lambda s: loft(chamfer_ends(s, 2.5), lambda w, d: superellipse(w, d, 4.0)), secs
-    )
+    sh, inner = skin(capf, secs)
     # ahead of the roll servo's sleeve tabs' screw heads
     sh = sh ^ half("x", 1, 57.2) ^ half("z", 1, -281.8)
     sh = sh - cyl(24.0, 12.0, "x", (55.0, 45.0, -262.0))  # round the roll servo's horn
     mounts = [Mount("left_foot", (59.8, 45.0, -278.0), (1, 0, 0), "screw")]
-    sh, hw = attach(mounts, sh, inner, frames)
-    out.append(
-        Part(
-            "left_toe_cover",
-            "left_foot_link",
-            "petg",
-            to_link(sh, "left_foot_link"),
-            "shells",
-            "cover",
-            hw,
-            step=16,
-        )
-    )
+    out.append(_leg_part("left_toe_cover", "left_foot_link", sh, inner, mounts, frames))
+    # heel cap: over the back of the foot, carved where the shin swings past it
+    secs = [(-281.5, -30.0, 45.0, 52.0, 18.0), (-262.0, -28.0, 45.0, 46.0, 14.0)]
+    sh, inner = skin(capf, secs)
+    sh = sh ^ half("x", -1, -22.0) ^ half("z", 1, -281.8)
+    sh = sh - union(*[frames["left_foot"].translate(list(GAP * d)) for d in _DIRS])
+    sh = _carve(sh, union(shin_side, sn), "left_ankle_pitch", False)
+    mounts = [Mount("left_foot", (-26.0, 45.0, -276.0), (0, 0, 1), "screw")]
+    out.append(_leg_part("left_heel_cover", "left_foot_link", sh, inner, mounts, frames))
     return out
 
 

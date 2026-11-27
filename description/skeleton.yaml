@@ -76,7 +76,7 @@ bodies:
   - {link: left_forearm_link,        budget: arm_frame,   mass: 0.010, xyz: [0, 0, -0.040],      size: [0.03, 0.03, 0.08]}
   - {link: left_palm_link,           budget: arm_frame,   mass: 0.008, xyz: [0, 0, -0.030],      size: [0.03, 0.04, 0.06]}
   - {link: left_jaw_link,            budget: arm_frame,   mass: 0.002, xyz: [0.008, 0, -0.020],  size: [0.01, 0.02, 0.03]}
-  - {link: torso_link,               budget: compute,     mass: 0.250, xyz: [0.011, 0, 0.061],   size: [0.035, 0.10, 0.079]}  # dev kit upright across the chest, heatsink forward
+  - {link: torso_link,               budget: compute,     mass: 0.175, xyz: [0.011, 0, 0.0545],  size: [0.035, 0.079, 0.10]}  # dev kit on end, heatsink forward
   - {link: torso_link,               budget: battery,     mass: 0.220, xyz: [-0.0216, 0, 0.060],  size: [0.020, 0.06, 0.07]}   # three 18650s side by side, behind the computer
   - {link: pelvis,                   budget: electronics, mass: 0.040, xyz: [0.022, 0, 0.012],   size: [0.012, 0.028, 0.03]}  # IMU and leg bus adapters, stacked on the pelvis's front
   - {link: torso_link,               budget: electronics, mass: 0.080, xyz: [-0.024, 0, 0.115],  size: [0.017, 0.052, 0.045]} # power board, hub, upper bus adapter, high at the back

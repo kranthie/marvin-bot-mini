@@ -2,6 +2,28 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-11-27: the legs wrapped all round, hip pods and heel caps; the computer's holes
+
+The last area of the concept render (L3, chosen from four rendered options): the thigh and shin
+covers wrap all the way round, covering the leads down the backs of the legs, with three vents
+across the calf; a white domed pod on each hip pitch axis; a heel cap behind the toe cap. Each
+wrap is a front and a back piece, split beside the frame's side plates: a closed sleeve would not
+go on over the built leg, and each piece comes off alone. The thigh and shin wraps are carved
+where the other (and its link's parts) swings past over the knee's range, the shin and the heel
+cap where they pass over the ankle's. The shin gives way to the thigh: the thigh is carved only
+round the shin's frame, the shin round the thigh and its wrap. Every piece takes one M2 screw (the
+thigh's back a hook as well); 8 more inserts and screws in all. The shells weigh 0.34 kg, from
+0.29.
+
+The computer from NVIDIA's carrier board specification (SP-11324-001 v1.3): the board is 100 x
+79 mm (the developer kit's 103 x 90.5 mm is its plastic base, which is left off), the DC jack
+takes 9-20 V, and the kit weighs 0.175 kg (0.25 estimated). Its four mounting holes are not
+dimensioned there; scaled off figure 4-1 they are 86 x 58 mm apart, 4.1 mm in from two edges, so
+the torso's standoffs move there from 68 x 86 mm (`cad/frame.py` `COMPUTER_HOLES`), the camera
+connectors' edge up towards the head and the ports on the left; to measure on the board. With it
+the robot is 3.56 kg bare and 3.90 kg with the shells; every check passes. The ports still face
+the side frame (roadmap, open items).
+
 ## 2026-11-27: the leads routed in clips on the frame; black palms and jaws
 
 No lead hangs loose (the concept render's dangling cables were not wanted), and fitting them
@@ -41,8 +63,8 @@ time, each from rendered options:
 - **The computer on end** (`cad/frame.py` `COMPUTER`, `WAIST_SIDE_Y`): 79 mm across, 100 mm tall,
   so the side frames close in to 89 mm across below the chest and flare out to the shoulder
   servos above it; their outer corners chamfered inside the abdomen's cut corners. Its four
-  standoffs moved to 68 x 86 mm; the hole pattern and how the ports are reached are to be checked
-  against the carrier board's drawing (roadmap, open items). The floor under it is deep (below).
+  standoffs on the carrier board's 86 x 58 mm holes (2026-11-27, from NVIDIA's carrier board
+  specification; first drawn 68 x 86); how the ports are reached is open (roadmap, open items). The floor under it is deep (below).
 - **The torso** (`cad/shells.py` `torso_shells`): a wide white chest plate (125 mm across, out to
   the shoulder servos, whose ends show through rounded openings), its front bulging 18 mm over
   the upper chest, with a raised panel 4 mm proud above a flat-bottomed chevron, its edge a 10 mm
