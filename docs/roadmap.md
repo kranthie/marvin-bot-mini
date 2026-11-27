@@ -49,6 +49,7 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] Stress check of the printed parts (`python -m cad.fea`, Marvin Bot's): the frame strengthened until every part but one reaches a safety factor of 2.2 on the strength between layers, the neck servos at a 30% torque limit; 3.59 kg bare, 3.86 kg with the shells (decisions 2026-11-11)
 - [x] Harness: bus chains, lead lengths and service loops (`python -m cad.harness`)
 - [ ] Power wiring and the power board's layout (`electrical/`)
+- [ ] Lights: an LED strip and a diffuser behind the chest's slot and the head's two eye slots, and their wiring (decisions 2026-11-27)
 
 ## Open items to verify before ordering
 

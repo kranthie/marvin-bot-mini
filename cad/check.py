@@ -234,7 +234,7 @@ def own_link(parts: list[Part]) -> list[str]:
                 or name == p.name
                 or name.endswith("_cover")
                 or "cover_" in name
-                or name in ("head_visor", "head_ear_pod_l", "head_ear_pod_r")
+                or name in ("head_face_panel", "head_ear_pod_l", "head_ear_pod_r")
             ):
                 continue
             v = (p.solid ^ m).volume() / 1000.0

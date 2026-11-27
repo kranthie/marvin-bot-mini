@@ -5,8 +5,8 @@ load. A wide white chest plate, its front bulging, with a raised panel above a c
 flat-bottomed chevron, over a narrower dark abdomen in three bands. The limbs in smooth box
 sections with chamfered ends: shoulder caps with curved, rolled-under lower edges, upper-arm and
 thigh bands, forearm and shin guards, hand and toe caps. A dark hip girdle; a wide rounded-box
-head (Marvin Bot's proportions) with a dark visor band standing proud and round ear pods. White
-and black PETG, 1.4 mm skins 2 mm off the frame.
+helmet head with a dark face panel set back in its opening, two eye slots for lights, and a
+domed dark lens pod each side. White and black PETG, 1.4 mm skins 2 mm off the frame.
 
 Each shell is a loft of designed sections, sized from what it covers (the frame parts, servos
 and equipment on its link) and kept clear of the neighbouring links' parts through every
@@ -794,37 +794,60 @@ def arm_shells(frames):
 
 
 ZP = ORIGIN["head_link"][2]  # the neck pitch axis (world): the head is drawn from it
-HEAD_C, HEAD_SIZE, HEAD_R = (-3.0, 0.0, ZP + 12.0), (88.0, 90.0, 58.0), 12.0
-VISOR_Z, VISOR_X = (
-    (ZP + 7.0, ZP + 27.0),
-    18.0,
-)  # the visor band: its heights, and where it starts back
+HEAD_C, HEAD_SIZE, HEAD_R = (-3.0, 0.0, ZP + 14.0), (88.0, 90.0, 64.0), 20.0
+# the face's opening: its size (y, z), corner radius and centre height; the dark panel in it is
+# set FACE_REC back from the helmet's surface
+FACE_W, FACE_H, FACE_R, FACE_Z, FACE_REC = 72.0, 36.0, 12.0, ZP + 19.0, 4.0
+EYE_Y, EYE_Z = 19.0, ZP + 20.0  # the eye slots, either side of the camera
+POD_D, POD_H, POD_Z = 28.0, 3.5, ZP + 14.0  # the side pods: diameter, dome height, height
+
+
+def _rx(w, h, yz, r, x0, x1):
+    """A prism along x, its section a w x h rectangle (y, z) centred on yz, corners rounded r."""
+    sec = mf.CrossSection.square([w - 2 * r, h - 2 * r], center=True).offset(
+        r, mf.JoinType.Round, circular_segments=48
+    )
+    m = mf.Manifold.extrude(sec, x1 - x0)  # (u, v, t) -> (x, y, z) = (t, u, v)
+    return m.transform(np.array([[0, 0, 1, x0], [1, 0, 0, yz[0]], [0, 1, 0, yz[1]]], float))
 
 
 def head_shells(frames):
-    """The head: a wide rounded box (Marvin Bot's W1 proportions) in two pieces, the face and
-    the back; a dark visor band standing proud across the face and round onto the cheeks, with
-    the camera's window; a round ear pod each side, a light ring round a dark centre."""
+    """The head: a soft white helmet (a box rounded 20 mm) in two pieces, the face and the back.
+    The face's opening holds a dark panel set back 4 mm, with two eye slots (lights behind,
+    to come) either side of the camera's window; a domed dark lens pod in a white ring each
+    side."""
     outer = rbox3(HEAD_SIZE, HEAD_C, HEAD_R)
     inner = rbox3([s - 2 * SKIN for s in HEAD_SIZE], HEAD_C, HEAD_R - SKIN)
     sh = outer - inner
-    sh = sh - span((-36.0, 30.0), (-35.0, 35.0), (ZP - 50.0, ZP - 12.0))  # the neck's opening
-    pods, pod_c = [], []
+    sh = sh - span((-40.0, 30.0), (-35.0, 35.0), (ZP - 50.0, ZP - 12.0))  # the neck's opening
+    fx = HEAD_C[0] + HEAD_SIZE[0] / 2
+    hole = _rx(FACE_W, FACE_H, (0.0, FACE_Z), FACE_R, fx - 20.0, BIG)
+    # the dark panel: the helmet's surface moved in FACE_REC, a skin thick
+    pz = [s - 2 * FACE_REC for s in HEAD_SIZE]
+    pan_o = rbox3(pz, HEAD_C, HEAD_R - FACE_REC)
+    pan_i = rbox3([s - 2 * SKIN for s in pz], HEAD_C, HEAD_R - FACE_REC - SKIN)
+    panel = (pan_o - pan_i) ^ hole
+    # the opening's return wall, from the surface in to the panel's back
+    rim = _rx(FACE_W + 2 * SKIN, FACE_H + 2 * SKIN, (0.0, FACE_Z), FACE_R + SKIN, fx - 20.0, BIG)
+    sh = union(sh - hole, ((rim - hole) ^ outer) - pan_i) - inner
+    cam = cyl(8.0, 30.0, "x", (fx - 5.0, 0.0, ZP + 20.0))  # the camera's window
+    eyes = [rbox3((12.0, 18.0, 4.0), (fx - FACE_REC, s * EYE_Y, EYE_Z), 1.9) for s in (1, -1)]
+    panel = panel - cam - union(*eyes)
+    # the side pods: a domed lens (a short cylinder capped by a large sphere) in a white ring
+    pods = []
+    rs = (POD_D / 2) ** 2 / (2 * POD_H) + POD_H / 2
     for sy in (1, -1):
-        ring = cyl(26.0, 8.0, "y", (-6.0, sy * 45.5, ZP + 16.0))
-        pods.append(ring - cyl(16.0, 9.0, "y", (-6.0, sy * 47.0, ZP + 16.0)))
-        pod_c.append(cyl(16.0, 7.0, "y", (-6.0, sy * 46.0, ZP + 16.0)))
-    sh = union(sh, *pods) - inner - union(*pod_c)
-    cam = cyl(8.0, 20.0, "x", (40.0, 0.0, ZP + 20.0))  # the camera's window
-    sh = sh - cam
-    band = span((VISOR_X, BIG), (-BIG, BIG), VISOR_Z)
-    visor = (rbox3([s + 4.0 for s in HEAD_SIZE], HEAD_C, HEAD_R + 2.0) - outer) ^ band
-    visor = visor - cam
+        yy = sy * HEAD_SIZE[1] / 2
+        keep = half("y", sy, yy - sy * 3.0)
+        ring = cyl(POD_D + 5.0, 2 * POD_H - 1.0, "y", (-6.0, yy, POD_Z)) ^ keep
+        sh = union(sh, ring - inner)
+        dome = mf.Manifold.sphere(rs, 96).translate([-6.0, yy + sy * (POD_H + 1.2 - rs), POD_Z])
+        pods.append((cyl(POD_D, 2 * POD_H + 6.0, "y", (-6.0, yy, POD_Z)) ^ dome ^ keep) - inner)
     face = sh ^ half("x", 1, 16.0)
     back = sh ^ half("x", -1, 16.0)
-    mf_ = [
-        Mount("head_frame", (32.0, 12.0, ZP + 30.0), (1, 0, 0), "screw"),
-        Mount("head_frame", (32.0, -12.0, ZP + 30.0), (1, 0, 0), "screw"),
+    mf_ = [  # down through the head's top into the roof plate, clear of the face's opening
+        Mount("head_frame", (25.0, 12.0, ZP + 32.0), (0, 0, 1), "screw"),
+        Mount("head_frame", (25.0, -12.0, ZP + 32.0), (0, 0, 1), "screw"),
     ]
     mb = [
         Mount("head_frame", (-39.2, 0.0, ZP + 12.0), (-1, 0, 0), "screw"),
@@ -854,14 +877,14 @@ def head_shells(frames):
             step=18,
         ),
         Part(
-            "head_visor",
+            "head_face_panel",
             "head_link",
             "petg_black",
-            to_link(visor, "head_link"),
+            to_link(panel, "head_link"),
             "shells",
             "cover",
             {},
-            notes="glued onto the face",
+            notes="glued into the face's opening",
             step=18,
         ),
         *[
@@ -873,10 +896,10 @@ def head_shells(frames):
                 "shells",
                 "cover",
                 {},
-                notes="glued into the back's ear ring",
+                notes="glued into the back's ring",
                 step=18,
             )
-            for side, pc in zip(("l", "r"), pod_c, strict=True)
+            for side, pc in zip(("l", "r"), pods, strict=True)
         ],
     ]
 

@@ -831,7 +831,7 @@ def head_frame() -> Part:
     zp = ORIGIN["head_link"][2]  # the neck pitch axis
     c, hw = sleeve("neck_pitch")
     # a spine up the sleeve's back to the head shell's top, and the camera's mount at the front
-    spine = plate(rounded(rect2(-15.0, 15.0, zp - 14.0, zp + 32.0), 3.0), "x", -39.2, 2.5)
+    spine = plate(rounded(rect2(-15.0, 15.0, zp - 10.0, zp + 32.0), 3.0), "x", -39.2, 2.5)
     roof = plate(windowed(rounded(rect2(-39.0, 30.0, -30.0, 30.0), 4.0), 7.0), "z", zp + 29.5, 2.5)
     cam = plate(rounded(rect2(-15.0, 15.0, zp + 12.0, zp + 32.0), 3.0), "x", 30.0, 2.0)
     cam = (

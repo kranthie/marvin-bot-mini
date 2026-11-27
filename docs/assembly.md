@@ -59,7 +59,7 @@ sleeve and its two plates (the knee's) to test the fit before the rest.
 |---|---|---|
 | Nylon-carbon (PA6-CF), printed dry | pelvis, hip roll and pitch brackets, thighs, shins, ankle brackets, feet | the leg's loads; dry the filament first |
 | PETG, white | torso frame, shoulder brackets and yokes, upper arms, forearms, palms, jaws, neck yoke, head frame; all shells but two | |
-| PETG, black | hip girdle, the abdomen's bands, visor, ear pods | |
+| PETG, black | hip girdle, the abdomen's bands, the head's face panel and side pods | |
 | TPU 95A | foot soles, finger pads | glued on |
 
 Print plates flat and sleeves standing on a side wall; the torso shells and the head's back piece upright.
@@ -112,7 +112,7 @@ in blue (tools/render_assembly.py)](media/assembly_steps.png)
 | — | calibrate: hung from a stand, every joint zeroed and run through its range at low torque | |
 | 16 | the limb shells (shoulder caps, upper-arm bands, forearm guards, hand caps, thigh bands, shin guards, toe caps) and the hip girdle | 19 x M2 x 6 |
 | 17 | the abdomen's bands (front, back), then the chest plate (front, back) | 5 x M2 x 6 |
-| 18 | the head's face (visor glued on), back (ear pods glued in) | 3 x M2 x 6 |
+| 18 | the head's face (its dark panel glued into the opening, screwed down through the top), back (the side pods glued into their rings) | 3 x M2 x 6 |
 
 In all: 27 servos, 192 M2 x 5 pan head screws (the cases; the STS3215s' can be their own PA2.0
 self-tappers), 120 M3 x 6 and 48 M3 x 8 button head screws (the horns), 27 M2 x 3 heat-set

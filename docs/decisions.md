@@ -2,6 +2,17 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-11-27: the head as a helmet with a set-back face panel
+
+The next area of the concept render: a softer white helmet (88 x 90 x 64 mm, rounded 20 mm,
+from 58 tall rounded 12) with a dark face panel set 4 mm back in a 72 x 36 mm opening, two eye
+slots either side of the camera's window for lights behind them, and a domed dark lens pod in a
+white ring each side (`cad/shells.py` `head_shells`; chosen from three rendered options). It
+replaces the dark visor band standing proud, and with it the idea taken from Asimov 1's head,
+whose credit is dropped. The face's two screws move up through the head's top into the roof
+plate, out of the opening. The lights behind the eye slots and the chest's slot (an LED strip
+and a diffuser each) are still to be drawn and wired.
+
 ## 2026-11-26: the shells restyled after a concept render; the computer on end; a longer neck
 
 The shells read as boxes, and the torso was as wide at the waist as at the chest: the computer

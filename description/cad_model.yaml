@@ -183,10 +183,10 @@ head_frame:
   material: petg
   process: print
   budget: head_frame
-  mass: 0.02376
-  com: [-0.0096497, -0.0004945, 0.0098464]
-  inertia: [1.05707e-05, 2.07733e-05, 1.87743e-05, 4.33783e-09, -1.67699e-06, -7.26094e-08]
-  size_mm: [84.1, 60.0, 48.2]
+  mass: 0.02399
+  com: [-0.0091493, -0.0004896, 0.0105361]
+  inertia: [1.09874e-05, 2.10878e-05, 1.87607e-05, -1.53926e-09, -1.95652e-06, -8.07116e-08]
+  size_mm: [77.4, 60.0, 58.1]
   step: 15
   hardware: {M2 x 5 pan head screw (servo case): 8, M2 x 6 screw (camera): 2}
 torso_cover_front:
@@ -326,10 +326,10 @@ head_cover_face:
   material: petg
   process: cover
   budget: shells
-  mass: 0.01607
-  com: [0.0331389, 2.46e-05, 0.0149922]
-  inertia: [2.04756e-05, 6.75297e-06, 1.5605e-05, 3.97556e-09, 5.05078e-07, 9.4933e-09]
-  size_mm: [25.0, 90.0, 57.9]
+  mass: 0.01017
+  com: [0.0291719, 0.0, 0.0170395]
+  inertia: [1.49304e-05, 5.24947e-06, 1.06545e-05, -4.11097e-15, 5.61333e-07, 4.00249e-15]
+  size_mm: [24.9, 90.0, 61.8]
   step: 18
   hardware: {M2 x 3 heat-set insert: 2, M2 x 6 screw (shell): 2}
 head_cover_back:
@@ -337,21 +337,21 @@ head_cover_back:
   material: petg
   process: cover
   budget: shells
-  mass: 0.03292
-  com: [-0.0210406, 0.0001452, 0.0179927]
-  inertia: [5.16307e-05, 2.50259e-05, 5.31472e-05, -8.58432e-08, -2.25351e-06, -1.17679e-08]
-  size_mm: [63.0, 99.0, 57.9]
+  mass: 0.03425
+  com: [-0.018206, 0.0001343, 0.0204867]
+  inertia: [5.4881e-05, 2.41834e-05, 5.62682e-05, -8.37667e-08, -1.44358e-06, -7.04151e-08]
+  size_mm: [63.0, 96.0, 61.2]
   step: 18
   hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
-head_visor:
+head_face_panel:
   link: head_link
   material: petg_black
   process: cover
   budget: shells
-  mass: 0.0064
-  com: [0.0372479, -0.0, 0.0169404]
-  inertia: [7.34136e-06, 5.45724e-07, 7.45498e-06, -3.91045e-21, 1.81497e-09, -7.59225e-22]
-  size_mm: [25.0, 94.0, 20.0]
+  mass: 0.0043
+  com: [0.0353564, -0.0, 0.0194196]
+  inertia: [2.29916e-06, 4.91043e-07, 1.82512e-06, 3.64039e-16, 3.26749e-08, -6.50371e-15]
+  size_mm: [6.5, 72.0, 36.0]
   step: 18
   hardware: {}
 head_ear_pod_l:
@@ -359,10 +359,10 @@ head_ear_pod_l:
   material: petg_black
   process: cover
   budget: shells
-  mass: 0.00178
-  com: [-0.006, 0.046, 0.016]
-  inertia: [3.5714e-08, 5.68722e-08, 3.5714e-08, -6.56575e-23, -6.56575e-23, -2.6263e-22]
-  size_mm: [16.0, 7.0, 16.0]
+  mass: 0.00341
+  com: [-0.006, 0.0458975, 0.014]
+  inertia: [1.51998e-07, 2.89145e-07, 1.51365e-07, 1.87796e-16, 8.25432e-17, -2.60462e-16]
+  size_mm: [28.0, 6.3, 28.0]
   step: 18
   hardware: {}
 head_ear_pod_r:
@@ -370,10 +370,10 @@ head_ear_pod_r:
   material: petg_black
   process: cover
   budget: shells
-  mass: 0.00178
-  com: [-0.006, -0.046, 0.016]
-  inertia: [3.5714e-08, 5.68722e-08, 3.5714e-08, -1.31315e-22, -6.56575e-23, 5.2526e-22]
-  size_mm: [16.0, 7.0, 16.0]
+  mass: 0.00341
+  com: [-0.006, -0.0458975, 0.014]
+  inertia: [1.51998e-07, 2.89145e-07, 1.51365e-07, -2.07541e-16, -8.55718e-17, 5.82194e-16]
+  size_mm: [28.0, 6.3, 28.0]
   step: 18
   hardware: {}
 right_hip_roll_bracket:
