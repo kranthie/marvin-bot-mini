@@ -343,6 +343,8 @@ def owners(model: Model, group: list) -> np.ndarray:
     import trimesh  # noqa: PLC0415
 
     c = model.centroids()
+    if len(group) == 1:  # trimesh's ray test can take tens of GB on a large part: skip it
+        return np.zeros(len(c), int)
     dist = np.full((len(group), len(c)), np.inf)
     for k, p in enumerate(group):
         m = p.solid.to_mesh()
