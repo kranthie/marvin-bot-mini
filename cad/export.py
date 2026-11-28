@@ -40,7 +40,7 @@ from .build import MODEL, PRINT_MM, mesh_of, parts  # noqa: E402
 
 STL_DIR = ROOT / "outputs" / "stl"
 MATERIALS = {
-    "pa_cf": ("PA6-CF", "nylon-carbon, printed dry; the load-carrying leg parts"),
+    "pa_cf": ("PA6-CF or PAHT-CF", "nylon-carbon, printed dry; the load-carrying leg parts"),
     "petg": ("PETG", ""),
     "petg_black": ("PETG, black", "palms and jaws, hip girdle, abdomen, the head's trim"),
     "tpu": ("TPU 95A", "printed flexible"),

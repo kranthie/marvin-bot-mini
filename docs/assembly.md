@@ -57,7 +57,7 @@ sleeve and its two plates (the knee's) to test the fit before the rest.
 
 | Material | Parts | Notes |
 |---|---|---|
-| Nylon-carbon (PA6-CF), printed dry | pelvis, hip roll and pitch brackets, thighs, shins, ankle brackets, feet | the leg's loads; dry the filament first |
+| Nylon-carbon (PA6-CF or PAHT-CF), printed dry | pelvis, hip roll and pitch brackets, thighs, shins, ankle brackets, feet | the leg's loads; dry the filament first and print with a hardened steel nozzle (0.6 mm recommended) |
 | PETG, white | torso frame, shoulder brackets and yokes, upper arms, forearms, neck yoke, head frame; the shells but those in black | |
 | PETG, black | palms and jaws; the hip girdle, the abdomen's bands, the head's face panel and side pods | |
 | TPU 95A | foot soles, finger pads | glued on |

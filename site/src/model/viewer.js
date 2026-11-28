@@ -546,7 +546,7 @@ function showInfo() {
     html += `Drives <b style="display:inline">${jn.replace(/_/g, ' ')}</b>.<br>`;
     html += `${p.model}: ${a.peak_torque} N·m stall and ${a.rated_torque} N·m rated at 12 V, ${a.no_load_speed_rpm} rpm, ${a.mass * 1000} g.`;
   } else {
-    if (p.material && p.material !== 'bought' && p.material !== 'body') html += `Material: ${({petg:'PETG', pa_cf:'carbon-fibre nylon (PA6-CF)', tpu:'TPU (rubbery print)'})[p.material] || p.material}<br>`;
+    if (p.material && p.material !== 'bought' && p.material !== 'body') html += `Material: ${({petg:'PETG', pa_cf:'carbon-fibre nylon (PA6-CF or PAHT-CF)', tpu:'TPU (rubbery print)'})[p.material] || p.material}<br>`;
     if (p.mass) html += `Mass: ${(p.mass * 1000).toFixed(0)} g<br>`;
     html += `Rides on: ${p.link.replace(/_/g, ' ')}`;
     if (p.kind === 'box') html += '<br>Drawn as an outline box until the real part is chosen.';
