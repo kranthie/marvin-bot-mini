@@ -356,6 +356,46 @@ EXPERIMENT_EDITS = [
         "        compute_servo_load_rew,\n"
         "    )\n",
     ),
+    # distances scaled to the robot: upstream's are for a 1.3 m robot, and the mini is 0.6 m.
+    # At a 0.3 m kernel and a 0.25 m fall limit a pelvis 12 cm above the reference cost little and
+    # never ended the episode, and the trackers stopped the squat and pick-up 12 cm high
+    (
+        '"fall": anchor_height_error_term_factory(threshold=0.25)',
+        '"fall": anchor_height_error_term_factory(threshold=0.12)',
+    ),
+    (
+        "anchor_pos_error_term_factory(threshold=0.5)",
+        "anchor_pos_error_term_factory(threshold=0.25)",
+    ),
+    (
+        "relative_body_pos_error_term_factory(threshold=0.25)",
+        "relative_body_pos_error_term_factory(threshold=0.15)",
+    ),
+    (
+        "global_anchor_pos_rew_factory(weight=0.5, sigma=0.3)",
+        "global_anchor_pos_rew_factory(weight=0.5, sigma=0.15)",
+    ),
+    (
+        '        "relative_body_pos": relative_body_pos_rew_factory(\n            weight=1.0,\n'
+        "            sigma=0.3,",
+        '        "relative_body_pos": relative_body_pos_rew_factory(\n            weight=1.0,\n'
+        "            sigma=0.15,",
+    ),
+    (
+        "anchor_height_error_metric_factory(\n                    threshold=0.25",
+        "anchor_height_error_metric_factory(\n                    threshold=0.12",
+    ),
+    # the servos take their commands 0-20 ms late, as the walking policies train with (the bus
+    # round trip and the firmware loop); the MuJoCo replay runs with a delay
+    (
+        "    ActionNoiseDomainRandomizationConfig,\n",
+        "    ActionNoiseDomainRandomizationConfig,\n    LatencyDomainRandomizationConfig,\n",
+    ),
+    (
+        "        friction=FrictionDomainRandomizationConfig(\n",
+        "        latency=LatencyDomainRandomizationConfig(max_latency_ms=20.0),\n"
+        "        friction=FrictionDomainRandomizationConfig(\n",
+    ),
 ]
 # joints left out of the joint-angle term (prefixes after the side)
 ARM_JOINTS = tuple(f"{s}_{j}" for s in ("left", "right") for j in ("shoulder", "elbow"))

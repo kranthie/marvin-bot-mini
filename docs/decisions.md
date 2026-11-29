@@ -2,6 +2,31 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-11-29: rough v2, the tracker's tolerances, balanced squat references
+
+Rough v1 broke the torque rule by holding a knee above its peak for 58-164 ms (the rule allows 50
+ms at a stretch); the existing penalty pays for how far over the limit a joint goes, not for how
+long. A burst penalty (`torque_burst` in `rewards.py`: a joint's time
+above 95% of the rule's peak, past 20 ms) was added, off by default; rough v2 is rough v1
+fine-tuned 1,500 iterations with it at -2.0. It climbs 1.5 and 3 cm stairs within the rule at
+11.1 V / 10 ms and 10.5 V / 20 ms, but on a full pack (12.6 V / 5 ms) holds a knee over it for 66
+ms (allowed 50), does not climb 4 cm, and stops turning on the flat. A weight of -0.5 kept the
+turn and lost the stairs; a further stage at a 90% margin passed the full pack and failed 11.1 V.
+At 3.9 kg, climbing 3 cm sits at the edge of the rule; flat v5 stays the walking policy and rough
+ground waits for the robot.
+
+The tracker's distances (the fall threshold, the anchor and body-position terms, their reward
+widths) were sized for a 1.5 m robot; they are roughly halved for the mini, and training adds a
+0-20 ms command delay. The squat's and pick-up's retargeted references had the centre of mass at
+the toes at the bottom, which no policy can hold; `fix_balance.py` moves the pelvis and legs, feet
+held, until it is within 1.5 cm of the soles' middle wherever both feet are down and still
+(worst frames 2.8-2.9 cm, from 5.3-5.6). The tracker warm-started on these: 29 of 30 clips
+upright in MuJoCo as before, the hardest-working joint at 71% of rated (was 83%), the arm
+gestures' hands 4-5 cm off (was 12), the sidesteps covering 90-95% of their distance (was
+54-63%). The squat still stops at 0.26 m (reference 0.15 m) and the two-hand wave still falls;
+the alternative of tuning the references by hand per clip was not taken, since the balance pass
+applies to any new clip.
+
 ## 2026-11-29: the sole height in the walking rewards; flat v5 stays
 
 A code review found that the walking rewards measured the sole from the ankle pitch axis, 5.0 cm

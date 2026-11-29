@@ -42,11 +42,11 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] Mirror rule checked (`sim/mujoco/check_symmetry.py`)
 - [x] Flat walking: v3 passes the MuJoCo cross-check with the servo model (`sim/mujoco/check_policy.py`): walk 0.2 m/s, turn, stop; 0.3 m/s on an empty pack; knees at 60-81% of rated RMS (decisions 2026-11-10)
 - [x] ~~Flat v3 on a full pack with a short delay~~: flat v5 passes 12.6 V / 5 ms, with and without the shells
-- [x] Motion pipeline (`sim/motion/`): one tracker plays 30 skills, five for the wrists and pincers, upright in Newton in all and in the MuJoCo check on the servo model in 29, the hardest-working joint at 27-83% of rated RMS ([skills](skills.md), decisions 2026-11-11); retrained on the model with the shells (decisions 2026-11-29)
-- [ ] Two-hand wave: falls in MuJoCo (feet drift together), holds in Newton; foot friction is already randomised (0.3-1.6); try randomising the servo gains in training
-- [ ] Squat and pick-up to the reference's depth (the tracker stops 12 cm high, knees at stall)
+- [x] Motion pipeline (`sim/motion/`): one tracker plays 30 skills, five for the wrists and pincers, upright in Newton in all and in the MuJoCo check on the servo model in 29, the hardest-working joint at 27-83% of rated RMS ([skills](skills.md), decisions 2026-11-11); retrained on the model with the shells, then with tolerances scaled to the mini, a command delay and balanced squat references: hardest-working joint at 19-71% (decisions 2026-11-29)
+- [ ] Two-hand wave: falls in MuJoCo (feet drift together), holds in Newton; foot friction (0.3-1.6) and a 0-20 ms command delay are randomised in training and did not close it; add servo-gain randomisation to ProtoMotions
+- [ ] Squat and pick-up to the reference's depth: the references are balanced now (`fix_balance.py`), but the tracker still stops 11 cm high with the legs at 40-43% of rated; try weighting the squat clips
 - [x] Flat v6-v8 after the sole-height fix in the walking rewards (decisions 2026-11-29): none passes more checks than v5, which stays the walking policy
-- [ ] Rough ground: rough v1 climbs 1.5-4 cm stairs in MuJoCo but holds a knee above the torque rule for up to 164 ms; get-up task
+- [ ] Rough ground: rough v2 (a penalty on torque bursts, `torque_burst`) climbs 1.5 and 3 cm stairs within the torque rule at 11.1 V / 10 ms and 10.5 V / 20 ms, but not on a full pack (a knee 66 ms over), nor 4 cm stairs, and it no longer turns on the flat; get-up task not started
 - [x] Stress check of the printed parts (`python -m cad.fea`, Marvin Bot's): the frame strengthened until every part but one reaches a safety factor of 2.2 on the strength between layers, the neck servos at a 30% torque limit; 3.59 kg bare, 3.86 kg with the shells (decisions 2026-11-11)
 - [x] Harness: bus chains, lead lengths and service loops (`python -m cad.harness`)
 - [x] Leads routed along the frame in printed clips, slots where they pass a wall (`python -m cad.wiring`; decisions 2026-11-27)
