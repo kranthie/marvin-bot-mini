@@ -18,7 +18,11 @@ the shells and four of five without, so v5 stays the walking policy. The margins
 a 50 ms allowance either way; measure on the robot before retraining further. Rough v1, the first
 rough-ground policy, was trained on the fixed rewards: it climbs 1.5-4 cm stairs in MuJoCo but
 not within the torque rule. The motion tracker is retrained on the 30 clips retargeted again, on
-the model with the shells (`setup_protomotions.py --covers`).
+the model with the shells (`setup_protomotions.py --covers`), 4,000 epochs: still upright in 29
+of 30 clips in MuJoCo (the two-hand wave falls), walking with a 7.3° joint error against the
+last tracker's 16.2°. `replay_mujoco.py` now counts only a pelvis 10 cm below the reference as a
+fall; it had counted 10 cm either way, which flagged the squat and pick-up, where the robot stays
+high and upright.
 
 ## 2026-11-28: the power wiring
 

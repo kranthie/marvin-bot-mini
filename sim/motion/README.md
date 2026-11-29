@@ -117,9 +117,9 @@ environment first):
 
 ```bash
 $P deployment/export_bm_tracker_onnx.py --checkpoint results/mini_track/last.ckpt --output $W/onnx
-$P $M/sim/motion/replay_mujoco.py $W/onnx/unified_pipeline.onnx $W/mini_motions.pt $W/mujoco.pt
+$P $M/sim/motion/replay_mujoco.py $W/onnx/unified_pipeline.onnx $W/mini_motions.pt $W/mujoco.pt --covers
 $P $M/sim/motion/check_tracking.py $W/mujoco.pt $W/mini_motions.pt
-$P $M/sim/motion/render_tracking.py export <Newton rollout> $W/mini_motions.pt $W/v.npz
+$P $M/sim/motion/render_tracking.py export $W/mujoco.pt $W/mini_motions.pt $W/v.npz   # the clips show the MuJoCo replay
 MUJOCO_GL=egl python sim/motion/render_tracking.py render $W/v.npz docs/media/skills   # this repo's env
 ```
 
@@ -128,36 +128,38 @@ pass); `check_clips.py robot` reruns the skill checks on the mini's references.
 
 ## Results
 
-One tracker plays all 30 clips (the [skills page](../../docs/skills.md) has each one). It was
-trained 3,000 epochs from scratch with the servo-load penalty at a weight of 0.5, then 600 more
-warm-started from it on the strengthened frame's mass (3.59 kg; `--checkpoint`,
-`--training-max-iterations 600`), 16,384 robots on one GPU, about 5 hours in all. A warm start
-counts its epochs from zero, so `--training-max-iterations` is the number still to run; the long
-run was resumed once that way after a GPU timeout on a machine also driving a display. Every clip
-stays upright in Newton; in the MuJoCo check on the servo model, 29 of 30 do:
+One tracker plays all 30 clips (the [skills page](../../docs/skills.md) has each one). The
+current one was trained on the 30 clips retargeted again after the description's changes, on the
+model with the shells (3.90 kg; `setup_protomotions.py --covers`): 3,000 epochs from scratch with
+the servo-load penalty at a weight of 0.5, then 1,000 more warm-started from it (`--checkpoint`,
+`--training-max-iterations 1000`; a warm start counts its epochs from zero, so that is the number
+still to run), 16,384 robots on one GPU, about 7 hours in all with other training sharing the
+GPU. Every clip stays upright in Newton; in the MuJoCo check on the servo model, with the shells,
+29 of 30 do:
 
-| | 25 clips, weight 0.1 then 0.5 | 30 clips, final mass |
-|---|---|---|
-| Hardest-working joint, worst clip (RMS / rated) | 79% | 86% (arms raise) |
-| Joint error, walk | 8.7° | 16.2° |
-| Hands, feet, walk | 3.6, 3.7 cm | 4.0, 3.5 cm |
-| Hands, wrist clips | | 3.0-8.6 cm |
+| | 25 clips, weight 0.1 then 0.5 | 30 clips, 3.59 kg | 30 clips, 3.90 kg with the shells |
+|---|---|---|---|
+| Hardest-working joint, worst clip (RMS / rated) | 79% | 86% (arms raise) | 83% (arms raise) |
+| Joint error, walk | 8.7° | 16.2° | 7.3° |
+| Hands, feet, walk | 3.6, 3.7 cm | 4.0, 3.5 cm | 3.0, 3.6 cm |
+| Hands, wrist clips | | 3.0-8.6 cm | 2.3-7.7 cm |
 
 The earlier, 25-clip tracker's development showed what the load penalty does: without it the
 tracker held both hip rolls at 4.4 N·m standing still (280% of rated), and with it the legs stopped
 pressing against each other and the joints followed their targets more closely. What is still off:
 
 - **The two-hand wave falls in MuJoCo** in its first second: the policy lets its feet drift
-  together and the soles catch, with noise and command delay off too. It holds in Newton, and the
-  25-clip tracker held it in MuJoCo, so this is a gap between the simulators that the five new
-  clips opened; domain randomisation of the feet's friction and the servo gains is the next thing
-  to try.
-- **Squat and pick-up** stop with the pelvis at 0.27 m against the reference's 0.15 m (and
-  `replay_mujoco.py` flags them, since it counts 0.10 m below the reference as a fall). The torque
-  check takes the robot down to a deep squat (knee 120°) within the torque rule, so the tracker
-  may be short of what the servos allow; a squat-weighted curriculum is next to try.
-- **Sidesteps and walking back** cover 43-55% of the reference's distance.
-- **Arm gestures** (arms raise, clap) put the hands 12-13 cm off, and the overhead bulb 9 cm: the
+  together and the soles catch, and the elbows go past their stall torque. It holds in Newton,
+  and the 25-clip tracker held it in MuJoCo, so this is a gap between the simulators that the
+  five wrist clips opened; domain randomisation of the servo gains, on top of the feet's friction
+  (already randomised, 0.3-1.6), is the next thing to try.
+- **Squat and pick-up** stop with the pelvis at 0.27 m against the reference's 0.15 m.
+  `replay_mujoco.py` counts a pelvis 0.10 m *below* the reference as a fall; until this retraining
+  it counted 0.10 m either way and so flagged these two as falls, though the robot stayed up. The
+  torque check takes the robot down to a deep squat (knee 120°) within the torque rule, so the
+  tracker may be short of what the servos allow; a squat-weighted curriculum is next to try.
+- **Sidesteps and walking back** cover 54-63% of the reference's distance.
+- **Arm gestures** (arms raise, clap) put the hands 12 cm off, and the overhead bulb 8 cm: the
   arms' poses are scaled to a 0.18 m reach to the wrist.
 
 ## Data licences

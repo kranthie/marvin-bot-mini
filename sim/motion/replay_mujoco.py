@@ -15,14 +15,14 @@ level) goes on the joint angles and speeds and the pelvis rate.
 Each clip starts on its reference's first frame and plays to its end. The rollout is written in
 ProtoMotions' motion-library format, so sim/motion/check_tracking.py scores it as it scores a
 Newton rollout, and sim/motion/render_tracking.py draws it. Per clip this prints whether the
-robot fell (pelvis height 10 cm off the reference's), each joint's peak torque against its
-servo's stall at that voltage, and the hottest joint's RMS torque against its rated torque. It
-fails (exit status 1) if any clip falls.
+robot fell (its pelvis 10 cm below the reference's; staying high in a squat is not a fall), each
+joint's peak torque against its servo's stall at that voltage, and the hottest joint's RMS
+torque against its rated torque. It fails (exit status 1) if any clip falls.
 
 Usage (in the ProtoMotions environment, from its checkout, with onnx and onnxruntime):
   python deployment/export_bm_tracker_onnx.py --checkpoint results/<run>/last.ckpt --output <dir>
-  python sim/motion/replay_mujoco.py <dir>/unified_pipeline.onnx <motions.pt> <rollout.pt>
-  python sim/motion/check_tracking.py <rollout.pt> <motions.pt>
+  python sim/motion/replay_mujoco.py <dir>/unified_pipeline.onnx <motions.pt> <out.pt> [--covers]
+  python sim/motion/check_tracking.py <out.pt> <motions.pt>
 """
 
 from __future__ import annotations
@@ -51,16 +51,16 @@ from deployment.tracker_inputs import (  # noqa: E402
     get_tracker_input_requirements,
     init_tracker_alignment,
 )
-from setup_protomotions import V_NOMINAL, joint_specs, mjcf  # noqa: E402
+from setup_protomotions import NAME, URDF, V_NOMINAL, joint_specs, mjcf  # noqa: E402
 
 from sim.servo_model import joint_servos, servo_torque  # noqa: E402
 
-FELL = 0.10  # m off the reference's pelvis height: fallen (ProtoMotions' 0.25 m, scaled)
+FELL = 0.10  # m below the reference's pelvis height: fallen (ProtoMotions' 0.25 m, scaled)
 
 
-def build() -> mujoco.MjModel:
+def build(covers: bool = False) -> mujoco.MjModel:
     """The training MJCF with a floor, at the walking check's physics step."""
-    xml, _ = mjcf(joint_specs())
+    xml, _ = mjcf(joint_specs(), URDF.with_name(f"{NAME}_covers.urdf") if covers else URDF)
     spec = mujoco.MjSpec.from_string(xml)
     for act in spec.actuators:  # the servo model sets the torque; its stall is the only cap
         act.ctrllimited = mujoco.mjtLimited.mjLIMITED_FALSE
@@ -89,6 +89,9 @@ def main() -> None:
     ap.add_argument("--clips", nargs="*", help="clip indices (default: all)")
     ap.add_argument("--voltage", type=float, default=V_NOMINAL, help="pack voltage, V")
     ap.add_argument("--delay-ms", type=float, default=10.0, help="servo command delay")
+    ap.add_argument(
+        "--covers", action="store_true", help="the shells' mass, as setup_protomotions.py --covers"
+    )
     args = ap.parse_args()
 
     meta = yaml.safe_load(Path(args.onnx).with_suffix(".yaml").read_text())
@@ -102,7 +105,7 @@ def main() -> None:
     in_names = [i.name for i in session.get_inputs()]
     out_names = [o.name for o in session.get_outputs()]
 
-    model = build()
+    model = build(args.covers)
     data = mujoco.MjData(model)
     substeps = round(control_dt / model.opt.timestep)
     specs = joint_specs()
@@ -184,7 +187,7 @@ def main() -> None:
             rot.append(xyzw(data.xquat[bid]))
             q.append(data.qpos[qadr].copy())
             ref_z = player.get_state_at_frame(k)["body_pos"][0][2]
-            if fell is None and abs(data.qpos[2] - ref_z) > FELL:
+            if fell is None and ref_z - data.qpos[2] > FELL:
                 fell = k * control_dt
         heat = np.sqrt(heat / player.total_frames)
         hot, top = int(np.argmax(heat)), int(np.argmax(peak))
