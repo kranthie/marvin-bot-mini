@@ -7,7 +7,7 @@ Marvin Bot Mini's Isaac Lab 3.0 package: the articulation config with the servo 
 | `marvin_bot_mini/robot_cfg.py` | `MARVIN_BOT_MINI_CFG`: USD path, `ServoActuator` (the servo model of `sim/servo_model.py` with a 5-20 ms command delay and per-robot supply voltage and motor-constant spread), joint order and default stance from `robot.yaml`, IMU mount |
 | `convert_urdf.py` | Converts `description/urdf/marvin_bot_mini.urdf` to `usd/` (git-ignored) with Isaac Sim's URDF importer |
 | `check_robot.py` | Checks mass, joint order and limits, kinematics against MuJoCo, and that the servos hold the default stance |
-| `marvin_bot_mini/tasks/` | `MarvinBotMini-Velocity-Flat` and `MarvinBotMini-Velocity-Rough` (rough not trained yet) |
+| `marvin_bot_mini/tasks/` | `MarvinBotMini-Velocity-Flat` and `MarvinBotMini-Velocity-Rough` (rough v1 trained, not yet within the torque rule) |
 | `export_policy.py` | Exports a checkpoint to `policy.onnx` plus `policy.json` (joint order, default pose, action scale, observation layout) |
 | `../mujoco/check_policy.py` | The MuJoCo cross-check of an exported policy with the same servo model: walk, turn, stop, fast walk or steps; `--render` saves an animation |
 
@@ -73,12 +73,13 @@ joints, the waist and arm targets jump to random poses every 1-3 s), scaled to t
   plus the servo spread above.
 - **Torque penalty:** the scale of the Isaac Lab humanoid velocity task it is adapted from (tuned
   for joints of about 120 N·m), raised by about the square of the torque ratio (the servos' 4.9 N·m).
-- **Rough ground (not trained yet):** steps of 1.5-6 cm with 12 cm treads, boxes to 4 cm, rough
+- **Rough ground:** steps of 1.5-6 cm with 12 cm treads, boxes to 4 cm, rough
   ground to 2 cm, slopes to 0.25 rad, a 0.6 × 0.3 m terrain map at 5 cm.
 
 ```bash
 uv run --no-sync isaaclab train --rl_library rsl_rl --task MarvinBotMini-Velocity-Flat --num_envs 4096 --max_iterations 3000
 uv run --no-sync python <repo>/sim/isaaclab/export_policy.py --checkpoint logs/rsl_rl/marvin_bot_mini_flat/<run>/model_2999.pt
+# a rough-ground checkpoint needs its task (its network is larger): --task MarvinBotMini-Velocity-Rough
 # then from this repo, in its own venv:
 python sim/mujoco/check_policy.py <IsaacLab>/logs/rsl_rl/marvin_bot_mini_flat/<run>/exported
 ```
@@ -98,6 +99,7 @@ default seed. Trained policies are not committed.
 | flat v6 | 1500 iterations from v5 after the sole-height fix (the rewards had measured the sole from the ankle pitch axis, 2.2 cm too high), the clearance target left at 3.5 cm, now from the sole | lifts 2.5 cm, 3.6 steps/s, 12-14 cm steps; with the shells fails 3 of 5 (a knee above the rule for up to 60 ms, 5% of the time at 0.3 m/s); without them fails 12.6 V / 5 ms on the turn |
 | flat v7 | 1000 iterations from v5, the clearance target set to 5.7 cm from the sole (what v4 and v5 were trained to before the fix) | lifts 3.7 cm, 17 cm steps; fails 7 of 10, a knee above the rule for 52-78 ms |
 | flat v8 | 1000 iterations from v7, torque-rule penalty weight 4 | lifts 4.5-4.7 cm, 2.5 steps/s, 19-21 cm steps; passes 7 of 10; with the shells fails 11.1 V / 10 ms seed 2 (an ankle pitch for 54 ms) and 12.6 V / 5 ms (a knee for 56 ms). Flat v5 stays the walking policy: re-checked on the current model it still passes all five checks with the shells |
+| rough v1 | the rough task from scratch on the model with the shells, staged as flat v4: 3000 iterations without the torque penalties, 2000 with them, 1500 with the broader clearance reward (stage 1 to a 3.5 cm clearance target, the later stages to 5.7 cm), then 1500 with the torque-rule penalty at weight 4 | after stage 3: terrain level 1.7, a fifth of the episodes ending in a fall; in MuJoCo with the shells it climbs and comes down 1.5, 3 and 4 cm stairs, but a knee stays above the torque rule for 58-164 ms, and on flat ground for 58 ms (4.8 cm lift, 2.5 steps/s). After stage 4: terrain level 2.2; passes the 3 cm stairs, fails 1.5 cm (a knee for 58 ms) and no longer climbs 4 cm; on flat ground a knee is above the rule for 52 ms. Not yet a usable policy |
 
 The checkpoint of flat v3 resumed flat v2 (`--checkpoint` with v2's `model_2999.pt`); the task
 config at each stage is in the git history. Flat v4 is staged the same way, but on the command

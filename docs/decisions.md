@@ -2,6 +2,24 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-11-29: the sole height in the walking rewards; flat v5 stays
+
+A code review found that the walking rewards measured the sole from the ankle pitch axis, 5.0 cm
+above it, but the foot link sits on the roll axis, 2.8 cm above it (`robot_cfg.py`
+`SOLE_BELOW_FOOT_FRAME`). The pelvis-height target was 2.2 cm low and the 3.5 cm clearance
+target was in fact 5.7 cm from the sole. Both are fixed; the clearance target is now set to
+5.7 cm, what flat v4 and v5 learned to.
+
+Three fine-tunes of v5 on the fixed rewards were tried (`sim/isaaclab/README.md`): v6 at a 3.5 cm
+target from the sole lifted 2.5 cm and stepped faster, and its knees broke the torque rule with
+the shells on; v7 at 5.7 cm and v8 with the torque-rule penalty at four times its weight passed 3
+and 7 of the 10 MuJoCo checks. Re-checked on the current model, v5 passes all five checks with
+the shells and four of five without, so v5 stays the walking policy. The margins are a few ms on
+a 50 ms allowance either way; measure on the robot before retraining further. Rough v1, the first
+rough-ground policy, was trained on the fixed rewards: it climbs 1.5-4 cm stairs in MuJoCo but
+not within the torque rule. The motion tracker is retrained on the 30 clips retargeted again, on
+the model with the shells (`setup_protomotions.py --covers`).
+
 ## 2026-11-28: the power wiring
 
 The power wiring is drawn up in [electrical/README.md](../electrical/README.md). The e-stop's

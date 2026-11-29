@@ -45,7 +45,8 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] Motion pipeline (`sim/motion/`): one tracker plays 30 skills, five for the wrists and pincers, upright in Newton in all and in the MuJoCo check on the servo model in 29, the hardest-working joint at 48-86% of rated RMS ([skills](skills.md), decisions 2026-11-11)
 - [ ] Two-hand wave: falls in MuJoCo (feet drift together), holds in Newton; try randomising foot friction and servo gains in training
 - [ ] Squat and pick-up to the reference's depth (the tracker stops 12 cm high, knees at stall)
-- [ ] Rough-ground task (configured, not trained), get-up task
+- [x] Flat v6-v8 after the sole-height fix in the walking rewards (decisions 2026-11-29): none passes more checks than v5, which stays the walking policy
+- [ ] Rough ground: rough v1 climbs 1.5-4 cm stairs in MuJoCo but holds a knee above the torque rule for up to 164 ms; get-up task
 - [x] Stress check of the printed parts (`python -m cad.fea`, Marvin Bot's): the frame strengthened until every part but one reaches a safety factor of 2.2 on the strength between layers, the neck servos at a 30% torque limit; 3.59 kg bare, 3.86 kg with the shells (decisions 2026-11-11)
 - [x] Harness: bus chains, lead lengths and service loops (`python -m cad.harness`)
 - [x] Leads routed along the frame in printed clips, slots where they pass a wall (`python -m cad.wiring`; decisions 2026-11-27)

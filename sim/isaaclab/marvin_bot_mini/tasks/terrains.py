@@ -4,8 +4,8 @@
 # SPDX-License-Identifier: Apache-2.0 AND BSD-3-Clause
 """Training terrains for Marvin Bot Mini (0.60 m tall, 0.29 m from hip to sole), Marvin Bot's
 scaled to the mini: steps from 1.5 to 6 cm with 12 cm treads round a 1 m platform, a tenth of the
-tiles steep (4-6 cm) on every row, random boxes, rough ground and gentle slopes. Untrained so
-far: the flat task comes first.
+tiles steep (4-6 cm) on every row, random boxes, rough ground and gentle slopes. Rough v1 is the
+first policy trained on them (sim/isaaclab/README.md).
 """
 
 import isaaclab.terrains as terrain_gen
