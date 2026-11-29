@@ -187,6 +187,41 @@ def torque_over_rule(env, asset_cfg: SceneEntityCfg) -> torch.Tensor:
     return torch.sum(torch.square(excess), dim=1)
 
 
+_burst: dict[int, torch.Tensor] = {}
+
+
+def torque_burst(
+    env, asset_cfg: SceneEntityCfg, allowed_s: float = 0.02, margin: float = 0.95
+) -> torch.Tensor:
+    """Penalize a joint held above the torque rule's peak for longer than ``allowed_s``.
+
+    The rule (robot.yaml, ``moving``) lets a joint saturate for 50 ms at a stretch; the MuJoCo
+    check fails a policy on the longest such burst. ``torque_over_rule`` pays for how far over the
+    limit a joint goes, not for how long: rough v1 held a knee above it for 58-164 ms, and at four
+    times that term's weight it no longer climbed 4 cm stairs. This term counts each joint's
+    unbroken time above ``margin`` of the limit and costs, per step, the control steps by which
+    it outlasts ``allowed_s``, so a short spike is free and a long one costs more each step. The
+    torque is sampled once per control step (20 ms), hence the shorter allowance and the margin.
+    """
+    from ..robot_cfg import joint_rule_peak
+
+    asset = env.scene[asset_cfg.name]
+    ids = asset_cfg.joint_ids
+    torque = asset.data.applied_torque.torch[:, ids]
+    key = id(env)
+    if key not in _rule:
+        idx = ids if not isinstance(ids, slice) else range(len(asset.joint_names))
+        peak = joint_rule_peak()
+        _rule[key] = torch.tensor([peak[asset.joint_names[i]] for i in idx], device=torque.device)
+    if key not in _burst or _burst[key].shape != torque.shape:
+        _burst[key] = torch.zeros_like(torque)
+    t = _burst[key]
+    t[env.episode_length_buf == 0] = 0.0
+    over = torque.abs() > margin * _rule[key]
+    t.copy_((t + env.step_dt) * over)
+    return torch.sum(torch.clamp(t - allowed_s, min=0.0), dim=1) / env.step_dt
+
+
 def pelvis_roll(env, asset_name: str = "robot") -> torch.Tensor:
     """Penalize the pelvis rolling sideways: the squared sine of its roll (gravity's sideways
     component in the pelvis frame).

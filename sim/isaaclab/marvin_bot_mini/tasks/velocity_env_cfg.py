@@ -61,6 +61,7 @@ from .rewards import (
     stand_pose,
     sustained_torque,
     swing_feet_level,
+    torque_burst,
     torque_over_rule,
 )
 from .terminations import base_below_ground
@@ -228,6 +229,13 @@ class MiniRewards(RewardsCfg):
     torque_over_rule = RewTerm(
         func=torque_over_rule,
         weight=-1.0,
+        params={"asset_cfg": SceneEntityCfg("robot", joint_names=LEG_JOINTS)},
+    )
+    # and the rule's time limit: no joint above that peak for more than 50 ms at a stretch. Off
+    # by default; rough v2 is fine-tuned with it at -2.0 (sim/isaaclab/README.md)
+    torque_burst = RewTerm(
+        func=torque_burst,
+        weight=0.0,
         params={"asset_cfg": SceneEntityCfg("robot", joint_names=LEG_JOINTS)},
     )
     # posture: walk and climb upright, stand in the stance pose (Marvin Bot's rough v6 stood with
