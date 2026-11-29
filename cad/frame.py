@@ -539,6 +539,7 @@ COMPUTER = ((-7.0, 30.0), (-40.5, 40.5), (49.0, 150.0))  # on end: 79 across, 10
 # left, +y, 16.9 mm from the holes). Scaled off NVIDIA's carrier board specification
 # (SP-11324-001, figure 4-1), which does not dimension them: measure them on the board.
 COMPUTER_HOLES = ((-36.4, 21.6), (59.4, 145.4))
+PORT_RIM = 3.0  # the rim on the left side frame's strip in front of the ports' cut-out, outside
 
 
 def torso() -> Part:
@@ -578,7 +579,18 @@ def torso() -> Part:
             plate(side_cs ^ rect2(-BIG, BIG, z1, z1 + 1.0), "y", TORSO_SIDE_Y, 3.0),
         ),
     )
-    sides = union(side, side.mirror([0, 1, 0]))
+    # the computer's ports face the left side frame (+y): a cut-out the plugs go through, from
+    # the DC jack at the top to the USB-C at the bottom, past the stacked USB ports' plugs; in
+    # front of the middle plate, whose joints to the side frame carry an arm's torque
+    # (its front corner at the bottom cut back 10 mm: only the USB-C plug, close to the board,
+    # passes there, and the strip's stress peaked in the corner)
+    ports_cs = poly([(-7.0, 50.0), (8.5, 50.0), (18.5, 60.0), (18.5, 150.0), (-7.0, 150.0)])
+    ports = plate(rounded(ports_cs, 4.0), "y", WAIST_SIDE_Y - 1.0, 16.0)
+    # the 9.5 mm strip in front of the cut-out carries an arm's torque down to the floor: a rim
+    # outside thickens it to 6 mm (at 3 mm it read SF 1.3, with the rim 2.1; 7.5 mm or the rim
+    # carried on under the cut-out did no better), short of the chamfered corner
+    rim = span((18.5, 25.0), (WAIST_SIDE_Y + 3.0, WAIST_SIDE_Y + 3.0 + PORT_RIM), (42.0, 150.0))
+    sides = union(union(side, rim) - ports, side.mirror([0, 1, 0]))
     top_cs = poly(
         [(-34.0, -54.0), (8.0, -54.0), (28.0, -34.0), (28.0, 34.0), (8.0, 54.0), (-34.0, 54.0)]
     )

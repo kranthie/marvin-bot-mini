@@ -2,6 +2,24 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-11-28: the power wiring
+
+The power wiring is drawn up in [electrical/README.md](../electrical/README.md). The e-stop's
+normally-closed contact switches a 12 V relay's coil, and the relay's contact (30-40 A) cuts the
+servo rail, so a pressed button or a broken wire stops every servo while the computer, on its
+own 5 A fuse and a boost regulator set to 19 V, stays up. A 20 A blade fuse protects the servo
+rail's wiring. The bus adapters pass the servo power through and are rated 5 A each, but a leg's
+six STS3250s are estimated at 2.5-3.5 A RMS walking and 8-12 A at a step's peaks, so each leg's
+12 V comes from the power board down through the waist and is tapped into its chain's first lead
+past the adapter, which keeps only the data line. That first lead's 5264 contacts (about 3 A)
+still carry the whole leg: measure its temperature on the first powered build and add a tap at
+the knee if it warms. Alternatives: an e-stop in the servo current itself (a switch rated for
+the rail's peaks is large), a bigger adapter (none sold for this bus at the mini's size). The
+BOM's single power-parts line is now one line per part, and the buck-boost line a boost
+regulator (2.9-20 V in), since the computer's 19 V is always above the pack's voltage. The leg
+parts' nylon-carbon may be PA6-CF or PAHT-CF: both print on an enclosed printer with a hardened
+steel nozzle and clear the stress check's 25 MPa between layers.
+
 ## 2026-11-27: the legs wrapped all round, hip pods and heel caps; the computer's holes
 
 The last area of the concept render (L3, chosen from four rendered options): the thigh and shin
@@ -21,8 +39,21 @@ takes 9-20 V, and the kit weighs 0.175 kg (0.25 estimated). Its four mounting ho
 dimensioned there; scaled off figure 4-1 they are 86 x 58 mm apart, 4.1 mm in from two edges, so
 the torso's standoffs move there from 68 x 86 mm (`cad/frame.py` `COMPUTER_HOLES`), the camera
 connectors' edge up towards the head and the ports on the left; to measure on the board. With it
-the robot is 3.56 kg bare and 3.90 kg with the shells; every check passes. The ports still face
-the side frame (roadmap, open items).
+the robot is 3.56 kg bare and 3.90 kg with the shells; every check passes. The ports stand 16.7 mm
+off the board and the DC jack sits at its top corner, past the side frame's window, so the left
+side frame has a cut-out for them instead (x -7 to 18.5 mm, z 50 to 150 mm, past the stacked USB
+plugs' bodies, its bottom front corner cut back 10 mm where only the USB-C plug passes): the plugs
+go in with the abdomen's band off. Right-angle plugs were the alternative. The cut-out leaves a
+9.5 mm strip in front of it that carries an arm's torque down to the floor, and the stress check
+read the torso frame at a safety factor of 1.3 with the strip 3 mm thick. A 3 mm rim on its
+outside (`PORT_RIM`), stopping short of the cut-back corner, brings it to 2.1, short of the 2.2
+target; the left front shell snaps move out onto the rim. Filling the side frame's window, a
+thicker rim (4.5 mm) and a rim carried on under the cut-out each read 2.1 or less. The peak is on
+the strip's inner face just above the cut-back corner, in the shoulder pitch servo's stall case.
+Accepted at 2.1 for now: the torque rule keeps planned motions within 60% of stall, and PETG's
+25 MPa between layers is already conservative; once the board's
+ports are measured the cut-out can be narrowed where no plug passes, and the check run again.
+The frame is 0.157 kg (0.158 before the cut-out), the shells 0.341 kg.
 
 ## 2026-11-27: the leads routed in clips on the frame; black palms and jaws
 

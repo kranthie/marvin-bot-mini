@@ -550,10 +550,11 @@ def torso_shells(frames):
     white = white ^ half("z", 1, 41.0)
     dark = (union(*bo, core_o) - inner - co) ^ half("z", 1, 41.0)
     ws = frame.WAIST_SIDE_Y + 3.0
+    rim = ws + frame.PORT_RIM, 3.0 + frame.PORT_RIM  # the left front snaps go through the rim
     m_chest_f = [
         Mount("torso", (28.0, 20.0, 210.5), (1, 0, 0), "screw"),
         Mount("torso", (28.0, -20.0, 210.5), (1, 0, 0), "screw"),
-        Mount("torso", (24.5, ws, 128.0), (0, 1, 0), "snap", "z"),
+        Mount("torso", (22.0, rim[0], 128.0), (0, 1, 0), "snap", "z", rim[1]),
         Mount("torso", (24.5, -ws, 128.0), (0, -1, 0), "snap", "z"),
     ]
     m_chest_b = [
@@ -564,7 +565,7 @@ def torso_shells(frames):
     ]
     m_belly_f = [
         Mount("torso", (26.0, 0.0, 45.5), (1, 0, 0), "screw"),
-        Mount("torso", (24.5, ws, 60.0), (0, 1, 0), "snap", "z"),
+        Mount("torso", (22.0, rim[0], 60.0), (0, 1, 0), "snap", "z", rim[1]),
         Mount("torso", (24.5, -ws, 60.0), (0, -1, 0), "snap", "z"),
     ]
     m_belly_b = [

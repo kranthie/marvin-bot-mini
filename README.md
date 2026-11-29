@@ -94,13 +94,15 @@ sim/           the servo model; mujoco/: the robot in MuJoCo, the torque, symmet
                checks; isaaclab/: the Isaac Lab package (servo actuator, walking tasks);
                motion/: the motion pipeline (retargeting, tracking, MuJoCo replay, clips)
 tools/         description check, URDF builder, BOM workbook and summary, renders, check_all.sh
+electrical/    the power wiring: pack, BMS, fuses, e-stop and relay, the servo rail and the
+               computer's boost regulator
 tests/         unit tests
 site/          the documentation website (Astro Starlight): 3-D home page, 3-D model page, docs
                synced from this repository's Markdown (site/README.md)
 ```
 
-Still to come, as phases reach them: `bench/` and `robot/` (phase 2), and schematics and the
-power board in `electrical/`.
+Still to come, as phases reach them: `bench/` and `robot/` (phase 2), and the power board's
+layout in `electrical/`.
 
 ## Checks
 

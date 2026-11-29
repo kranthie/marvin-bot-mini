@@ -49,15 +49,16 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] Stress check of the printed parts (`python -m cad.fea`, Marvin Bot's): the frame strengthened until every part but one reaches a safety factor of 2.2 on the strength between layers, the neck servos at a 30% torque limit; 3.59 kg bare, 3.86 kg with the shells (decisions 2026-11-11)
 - [x] Harness: bus chains, lead lengths and service loops (`python -m cad.harness`)
 - [x] Leads routed along the frame in printed clips, slots where they pass a wall (`python -m cad.wiring`; decisions 2026-11-27)
-- [ ] Power wiring and the power board's layout (`electrical/`)
+- [x] Power wiring (`electrical/README.md`): the e-stop on a relay's coil, a 20 A fuse on the servo rail, a 5 A fuse and a 19 V boost regulator for the computer; each leg's 12 V tapped in past its bus adapter, which is rated 5 A (decisions 2026-11-28)
+- [ ] The power board's layout, and the leg leads' current measured on the first powered build
 - [ ] Lights: an LED strip and a diffuser behind the chest's slot and the head's two eye slots, and their wiring (decisions 2026-11-27)
 
 ## Open items to verify before ordering
 
 1. STS3250 and STS3215-C018 figures from the manufacturer: stall current, firmware gains (P, D, I registers), return delay, sync read support by firmware version. The STS3215-C018 figures are from resellers so far.
 2. ~~The Orin Nano Super developer kit's DC input range and mass~~: 9–20 V at the DC jack and 0.175 kg, from NVIDIA's carrier board specification (SP-11324-001 v1.3); the buck-boost to the jack stays (the pack sags below 10 V).
-3. IMU: a BMI088 on a microcontroller (low latency, raw data) or a BNO085 (fused orientation, simpler).
-4. CSI camera model and its driver on the JetPack release the Orin Nano runs.
+3. ~~IMU~~: a BNO085 breakout (fused orientation, simpler) on the computer's I2C header, in the BOM.
+4. CSI camera: a wide-angle IMX219 (in the BOM); its driver on the JetPack release the Orin Nano runs is still to check.
 5. ~~Shoulder torque getting up~~: settled, the shoulder pitch is an STS3250 (decisions 2026-11-09).
 6. The STS3250's 75 rpm no-load speed caps walking speed: flat v3 walks 0.3-0.36 m/s within its ratings; faster is untried.
-7. The computer stands on end in the torso (decisions 2026-11-26). Its standoffs now follow the carrier board's holes, 86 x 58 mm (scaled off NVIDIA's figure, which does not dimension them: measure them on the board). Still open: the ports face the side frame's window (x -24 to 12 mm) but stand 16.7 mm proud of the board, to x 15.8, and the DC jack sits above the window's top; right-angle plugs or a bigger cut-out in the side frame (and a stress check of the torso frame after it). The fan has about 4 mm of air in front of it.
+7. The computer stands on end in the torso (decisions 2026-11-26, 2026-11-27). Its standoffs follow the carrier board's holes, 86 x 58 mm (scaled off NVIDIA's figure, which does not dimension them: measure them on the board), and its ports and DC jack face a cut-out in the left side frame (x -7 to 18.5 mm, z 50 to 150 mm, a 3 mm rim outside the strip in front of it), reached with the abdomen's band off. Measure the ports on the board too: the torso frame reads SF 2.1 with the cut-out (target 2.2), and a cut-out fitted to the real plugs can leave more of the side frame. The fan has about 4 mm of air in front of it.

@@ -1,0 +1,99 @@
+# Power wiring
+
+How the pack feeds the servos and the computer, and where the e-stop cuts in. Not yet built or
+tested: every rating here is from a datasheet or a listing, and the currents are estimates from
+the simulation, to measure on the bench (phase 2) and in the first powered build (phase 3).
+
+```mermaid
+flowchart LR
+  pack["3S Li-ion pack<br/>10.5-12.6 V"] --- bms["3S BMS<br/>(in the pack's negative)"]
+  bms -- "XT60" --> f20["20 A fuse"]
+  bms -- "XT60" --> f5["5 A fuse"]
+  f20 --> relay["relay contact<br/>(normally open)"]
+  relay --> rail["servo rail, 12 V<br/>(power board)"]
+  f20 --> estop["e-stop<br/>(normally closed)"] --> coil["relay coil"]
+  rail --> upper["upper bus adapter<br/>arms, neck, waist"]
+  rail -- "18 AWG through the waist" --> legs["left and right leg chains<br/>(12 V tapped in past the adapters)"]
+  f5 --> boost["boost regulator<br/>set to 19 V"] -- "5.5 x 2.5 mm plug" --> orin["Orin Nano dev kit"]
+```
+
+## The servo rail
+
+- The servos run straight off the pack (`description/robot.yaml`, `power.servo_rail`): 10.5 V
+  empty to 12.6 V full, within both servos' ranges (STS3250 9-12.6 V, STS3215-C018 4-14 V).
+- **Fuse:** 20 A blade fuse in an inline holder, first thing after the pack's XT60. It protects
+  the wiring, not the servos: a slow-blow blade fuse rides through a stall or a fall's spike of
+  a second or two.
+- **E-stop:** the e-stop switches the relay's coil, not the servo current. Its normally-closed
+  contact sits between the fused 12 V and the coil, so pressing it, or a broken wire, drops the
+  relay and cuts every servo. The computer stays powered (`docs/safety.md`).
+- **Relay:** a 12 V automotive relay, normally open, contacts rated 30-40 A DC. Its coil must
+  pull in at the pack's empty voltage (10.5 V; most 12 V relays pull in at about 8 V). Put a
+  diode across the coil (cathode to +) unless the relay has a resistor or diode built in.
+- **Power board:** high in the torso's back (`cad/harness.py` `POWER_BOARD`). It carries the
+  fuse holders, the relay, a terminal strip splitting the servo rail, the upper bus adapter and
+  the USB hub. It has no layout drawn yet: a small perfboard or a screw terminal block on the
+  back plate is enough.
+
+### Feeding the legs around their adapters
+
+Each bus adapter (Waveshare Bus Servo Adapter (A)) passes the servo power through, and its
+maker rates it at 5 A in all. A leg's chain draws more than that at its peaks. Estimated from
+the simulation (current about in proportion to torque, STS3250 4.2 A at its 4.9 N·m stall):
+
+| | knee | whole leg (6 x STS3250) |
+|---|---|---|
+| walking, RMS | about 1 A | about 2.5-3.5 A |
+| peaks (a step's push, a fall) | up to 4 A | 8-12 A for tens of ms |
+
+So each leg takes its 12 V and ground from the power board's run down through the waist, and
+taps it into the chain's first lead (cut the lead's V wire between the adapter and the first
+servo and splice the feed onto the servo side; the ground stays common). The adapter then
+carries only the data line and the ground reference. The arms, neck and waist stay on the upper
+adapter: their servos are STS3215s and the arms rarely load more than two at a time.
+
+The first lead of each leg chain still carries the whole leg's current through its 5264-type
+contacts (about 3 A each). Check the lead's temperature after a few minutes of walking; if it
+warms, add a second tap at the knee servo.
+
+## The computer's rail
+
+- **Fuse:** 5 A blade fuse (the same blade size as the servo fuse, so one assortment covers
+  both), on its own branch from the pack, before the relay, so the e-stop leaves it powered.
+- **Regulator:** a boost regulator, 2.9-20 V in, set to 19 V (Pololu U3V70A or similar). The
+  Orin Nano dev kit's jack takes 9-20 V, but the pack sags below 10 V under load, so a boost
+  keeps it steady. Set the output on the bench, with a meter, **before** connecting the computer.
+  The U3V70A has no reverse-polarity or output short protection: hence the fuse.
+- **Plug:** a 5.5 x 2.5 mm right-angle pigtail, 16 AWG, cut to about 15-20 cm. Check with a
+  meter that the centre pin is positive.
+- The Orin draws up to about 25 W, so about 2.5-3 A from the pack at 10 V.
+
+## Wire and connectors
+
+| run | wire | connector |
+|---|---|---|
+| pack to fuses, fuse to relay, relay to the terminal strip | 16 AWG silicone | XT60 at the pack |
+| the leg feeds, power board through the waist to each leg's first lead | 18 AWG silicone, twisted pair | spliced, heat-shrunk |
+| to the upper adapter | 18 AWG | its screw terminal |
+| relay coil and e-stop | 22-24 AWG | — |
+| computer branch | 16-18 AWG | 5.5 x 2.5 mm plug |
+| BMS sensing | the pack's balance lead | JST-XH 4-pin |
+
+## Battery and BMS
+
+- The pack (3S1P, about 3.3 Ah, 10 A continuous) has no protection board of its own: a 3S BMS
+  (15-20 A continuous) sits in its negative lead and senses the cells through the balance lead.
+  Its over-current trip must sit above the servo peaks (most 20 A boards trip at 30-40 A); check
+  the board's figure.
+- Charge with a balance charger in Li-ion mode at 12.6 V, through the XT60 and the balance lead,
+  attended (`docs/safety.md`).
+- The control loop reads the pack voltage from the servos (each reports its supply voltage) and
+  sits the robot down below the empty voltage.
+
+## Bench and first power-up
+
+1. On a bench supply at 12 V with a 2 A current limit, no servos: check the relay pulls in, the
+   e-stop drops it, and the boost regulator gives 19 V. Then connect the computer.
+2. One servo per bus, then the whole bus, raising the supply's limit (10 A at most).
+3. On the pack, with the robot hung on its stand: a few minutes of the replayed trajectories,
+   then feel the leg leads, the relay and the fuse holders for heat.
