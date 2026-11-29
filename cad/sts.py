@@ -13,8 +13,8 @@ end), y = z x x. The case is two blocks: beside the shaft 29 mm deep (z -29..0);
 past the shaft on, outside 11 mm round it, 32 mm (z -30.3..1.75), with label covers standing
 higher still on both faces. Its eight mounting holes are tapped M2 (the STS3250) or take PA2.0
 self-tappers (the STS3215): four in each face, 20.5 mm apart across it. Its two bus sockets
-(5264-type, three pins) face out of the bottom face side by side, 12.5-16.5 mm from the shaft;
-the plugs stand about 6 mm proud of it.
+(5264-type, three pins) face out of the bottom face side by side, 11.5-16.5 mm from the shaft;
+the plugs stand 4.7 mm proud of it (PLUG).
 
 The drive horn (25 teeth) carries four M3 tapped holes on a 14 mm circle, its face 4.86 mm above
 the top face. On the bottom face the follower horn turns freely on a 6 mm boss on the shaft

@@ -38,6 +38,7 @@ USD_PATH = USD_DIR / "marvin_bot_mini" / "marvin_bot_mini" / "marvin_bot_mini.us
 
 _robot = yaml.safe_load((DESC / "robot.yaml").read_text())
 _acts = yaml.safe_load((DESC / "actuators.yaml").read_text())
+_skeleton = yaml.safe_load((DESC / "skeleton.yaml").read_text())
 SIDES = ("left", "right")
 PACK = _robot["power"]["pack"]
 
@@ -51,7 +52,10 @@ def _expand(name: str) -> list[str]:
 JOINT_ORDER = tuple(n for j in _robot["joints"] for n in _expand(j["name"]))
 STANCE_DEG = _robot["stance"]
 STANCE_PELVIS_Z = _robot["stance_pelvis_height"]
-SOLE_BELOW_FOOT_FRAME = _robot["dimensions"]["ankle_height"]
+# the foot links sit on the ankle roll axis, below the pitch axis that ankle_height is measured from
+SOLE_BELOW_FOOT_FRAME = (
+    _robot["dimensions"]["ankle_height"] + _skeleton["joints"]["left_ankle_roll"]["xyz"][2]
+)
 
 LEG_JOINTS = [
     ".*_hip_pitch",

@@ -29,7 +29,7 @@ for everything else. Sign off your commits (`git commit -s`) to certify the
 
 ```bash
 python3.12 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev,sim,cad]"
 tools/check_all.sh                                 # every CI check, in CI's order
 ```
 

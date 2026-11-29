@@ -76,7 +76,7 @@ coupled_limits:
 # body, so each bus's sync write and sync read fit well inside the control period.
 motors:
   # output: the side the horn faces, along the shaft; length: the way the case runs from the
-  # shaft (the shaft is 11.5 mm off the case's centre); both in the mount link's frame, left side
+  # shaft (the shaft is 12.5 mm off the case's centre, actuators.yaml shape); both in the mount link's frame, left side
   # torque_limit: the share of stall the servo's torque-limit register is set to at setup (the
   # neck holds a 0.2 kg head: it needs under 10%, and its yoke is sized for 30%, cad/fea.py)
   - {name: "{side}_hip_pitch",      model: STS3250,      bus: "{side}_leg", drives: ["{side}_hip_pitch"],      output: [0, 1, 0],  length: [1, 0, 0]}
@@ -121,6 +121,6 @@ servo_bus:
 torque_rule: {peak_share_of_stall: 0.6, at: v_empty, rms_within_rated: true, moving: {max_burst_s: 0.05, max_share: 0.05}}
 
 power:
-  pack: {cells: 3, chemistry: li-ion, capacity_ah: 3.0, v_full: 12.6, v_nominal: 11.1, v_empty: 10.5}
+  pack: {cells: 3, chemistry: li-ion, capacity_ah: 3.3, v_full: 12.6, v_nominal: 11.1, v_empty: 10.5}
   servo_rail: battery        # the 12 V servos run straight off the pack, through a fuse and the e-stop
-  compute_rail: {regulated: true, note: "buck-boost to the Orin Nano dev kit's DC jack (9-20 V); the pack sags below 10 V under load"}
+  compute_rail: {regulated: true, note: "a boost regulator set to 19 V for the Orin Nano dev kit's DC jack (9-20 V): the pack sags below 10 V under load (electrical/README.md)"}

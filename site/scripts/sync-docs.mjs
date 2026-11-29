@@ -33,6 +33,7 @@ const PAGES = {
   'bom/README.md': { slug: 'build/bom', title: 'Bill of materials' },
   'docs/safety.md': { slug: 'build/safety' },
   'docs/assembly.md': { slug: 'build/assembly' },
+  'electrical/README.md': { slug: 'build/power', title: 'Power wiring' },
   'CONTRIBUTING.md': { slug: 'project/contributing' },
   'ACKNOWLEDGMENTS.md': { slug: 'project/acknowledgments' },
   'SECURITY.md': { slug: 'project/security' },

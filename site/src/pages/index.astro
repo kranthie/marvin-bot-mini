@@ -11,7 +11,7 @@ const builtOn = [
   ['BAM', 'https://github.com/Rhoban/bam', 'the servo model'],
   ['ProtoMotions', 'https://github.com/NVlabs/ProtoMotions', 'motion tracking'],
   ['Kimodo', 'https://github.com/nv-tlabs/kimodo', 'generated human motion'],
-  ['build123d', 'https://github.com/gumyr/build123d', 'the code-CAD'],
+  ['manifold3d', 'https://github.com/elalish/manifold', 'the code-CAD'],
   ['Starlight', 'https://github.com/withastro/starlight', 'this site'],
 ];
 const phases = [
@@ -68,21 +68,21 @@ const phases = [
   <a class="explore" href={u('model/')}>Explore every part, the assembly order and the skills in 3-D →</a>
   <dl class="stats" id="stats-max">
     <div><dt>height</dt><dd>0.60 m</dd></div><div><dt>with shells</dt><dd>3.9 kg</dd></div><div><dt>powered joints</dt><dd>27</dd></div>
-    <div><dt>Feetech servos</dt><dd>14 + 13</dd></div><div><dt>3S battery</dt><dd>39 Wh</dd></div><div><dt>to replicate</dt><dd>≈ $1.6k</dd></div>
+    <div><dt>Feetech servos</dt><dd>14 + 13</dd></div><div><dt>3S battery</dt><dd>37 Wh</dd></div><div><dt>to replicate</dt><dd>≈ $1.7k</dd></div>
   </dl>
 </header>
 
 <main>
   <section>
     <h2>Built in the open, one stage at a time</h2>
-    <p class="lead">Simulation first, then the servos on the bench, then the printed robot, walking and skills. Each stage ends with a test that decides whether to move on; the parts were ordered only once simulation had checked the servo choice.</p>
+    <p class="lead">Simulation first, then the servos on the bench, then the printed robot, walking and skills. Each stage ends with a test that decides whether to move on; the parts are ordered only once simulation has checked the servo choice.</p>
     <ol class="phases">{phases.map(([n, t, s]) => <li class={s}><b>{n}</b><span>{t}</span>{s === 'now' && <em>in progress</em>}</li>)}</ol>
   </section>
   <section class="cards">
     <a class="card" href={u('overview/')}><h3>Design</h3><p>Code-CAD of printed parts, one description file for every joint and servo, and a decision log with the reasons and the alternatives considered.</p><span>Read the docs →</span></a>
     <a class="card" href={u('simulation/isaac-lab/')}><h3>Simulation</h3><p>Walking trained in Isaac Lab on a model of the servos' own firmware loop, and cross-checked in MuJoCo on an empty and a full battery.</p><span>See the results →</span></a>
     <a class="card" href={u('simulation/skills/')}><h3>Skills</h3><p>Generated human motion retargeted to the mini and played by one tracking policy: walking, turning, squats, a kick, a bow, gestures.</p><span>See the skills →</span></a>
-    <a class="card" href={u('build/bom/')}><h3>Build</h3><p>About $1.6k in parts: Feetech servos, a Jetson Orin Nano Super, a 3S pack and a desktop 3D printer. No machining.</p><span>See the parts →</span></a>
+    <a class="card" href={u('build/bom/')}><h3>Build</h3><p>About $1.7k in parts: Feetech servos, a Jetson Orin Nano Super, a 3S pack and a desktop 3D printer. No machining.</p><span>See the parts →</span></a>
   </section>
   <section>
     <h2>Built on open source</h2>

@@ -1,8 +1,8 @@
 """Render the build order (docs/assembly.md) from the code-CAD: one picture per step, on one sheet.
 
 Each picture shows the robot as built up to that step at its zero pose: the step's own parts in
-orange, the earlier steps' in light grey, the servos dark and the screws, inserts, shims and
-bearings it fits in steel blue (cad/hardware.py draws them where the parts' holes are). The camera
+orange, the earlier steps' in light grey, the servos dark and the screws and inserts it fits in
+steel blue (cad/hardware.py draws them where the parts' holes are). The camera
 frames the step's parts. Writes docs/media/assembly_steps.png.
 
 Usage:

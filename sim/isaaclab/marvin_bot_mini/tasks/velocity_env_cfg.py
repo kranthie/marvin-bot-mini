@@ -70,7 +70,7 @@ BODIES = "Geometry"
 UPPER_BODY = [*ARM_JOINTS, "waist_yaw"]
 PELVIS_HEIGHT = STANCE_PELVIS_Z  # m, default stance
 SCAN_AHEAD = 0.10  # m, height map centre ahead of the pelvis
-FOOT_FRAME_ABOVE_SOLE = SOLE_BELOW_FOOT_FRAME  # m (robot.yaml ankle_height)
+FOOT_FRAME_ABOVE_SOLE = SOLE_BELOW_FOOT_FRAME  # m, the foot link (ankle roll axis) above the sole
 OBS_LAG = {"delay_min_lag": 0, "delay_max_lag": 1}  # control steps, sampled per episode
 
 
@@ -187,7 +187,10 @@ class MiniRewards(RewardsCfg):
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names=FEET),
             "command_name": "base_velocity",
-            "target_height": 0.035,
+            # the sole 5.7 cm up: flat v4 and v5 were trained to 3.5 cm measured from the ankle
+            # pitch axis, 2.2 cm above the foot frame, so 5.7 cm from the sole; flat v6, trained
+            # to 3.5 cm from the sole, lifted 2.5 cm and broke the torque rule with the shells on
+            "target_height": 0.057,
             "std": 0.001,
         },
     )
@@ -227,8 +230,8 @@ class MiniRewards(RewardsCfg):
         weight=-1.0,
         params={"asset_cfg": SceneEntityCfg("robot", joint_names=LEG_JOINTS)},
     )
-    # posture: walk and climb upright, stand in the stance pose (rough v6 stood with its knees
-    # at 95 degrees, its pelvis 19 cm low)
+    # posture: walk and climb upright, stand in the stance pose (Marvin Bot's rough v6 stood with
+    # its knees at 95 degrees, its pelvis 19 cm low)
     pelvis_height = RewTerm(
         func=pelvis_height,
         weight=-10.0,
@@ -246,9 +249,9 @@ class MiniRewards(RewardsCfg):
             "command_name": "base_velocity",
         },
     )
-    # side-to-side sway: flat v6 and rough v8 leaned 7-8 degrees over each stance foot with
-    # their feet ~20 cm apart (docs/decisions.md). Keep the pelvis level, the feet nearer the
-    # centre line, and the hip and ankle roll near their stance angles
+    # side-to-side sway: Marvin Bot's flat v6 and rough v8 leaned 7-8 degrees over each stance
+    # foot with their feet ~20 cm apart (its docs/decisions.md). Keep the pelvis level, the feet
+    # nearer the centre line, and the hip and ankle roll near their stance angles
     pelvis_roll = RewTerm(func=pelvis_roll, weight=-10.0)
     feet_width = RewTerm(
         func=feet_width,

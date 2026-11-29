@@ -3,7 +3,7 @@ Copyright 2026 The Marvin Bot contributors
 https://github.com/kranthie/marvin-bot-mini
 
 Licences by path are listed in README.md ("Licences"). In short: hardware design sources
-(cad/, description/, electrical/, bom/, docs/design/*.svg) are under CERN-OHL-S-2.0
+(cad/, description/, electrical/, bom/) are under CERN-OHL-S-2.0
 (LICENSES/CERN-OHL-S-2.0.txt); everything else is under Apache-2.0 (LICENSE).
 
 Hardware (CERN-OHL-S-2.0): this source describes Open Hardware. You may redistribute and modify

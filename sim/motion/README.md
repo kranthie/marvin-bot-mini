@@ -27,8 +27,8 @@ the contact penalty, the root paths, the head and sole fixes). What changes:
 
 - **Scale.** `retarget_mini.py` scales the human keypoints to the mini: the legs by 0.28 (its
   0.24 m straight leg over the source's 0.853 m), the shoulders 0.37 as wide (its 0.19 m shoulder
-  span over the source's 0.51 m) and 0.39 as high above the hips, the arms by 0.44 about each
-  shoulder (its 0.24 m reach), the shoulders 2.4 cm forward. Scaled down, the human's feet end up
+  span over the source's 0.51 m) and 0.39 as high above the hips, the arms by 0.33 about each
+  shoulder (its 0.18 m reach to the wrist), the shoulders 2.4 cm forward. Scaled down, the human's feet end up
   about 5 cm apart against the mini's 9 cm hips, so the feet move out 2 cm each and the knees 1 cm.
   Marvin Bot's figures are 0.69, 0.62, 0.79 and 6.5 cm. The speeds scale with the size, so a
   1.2 m/s human walk becomes about 0.34 m/s.
@@ -85,7 +85,8 @@ $P data/scripts/convert_soma23_npz_to_proto.py --input-dir $W/npz --output-dir $
 $P protomotions/components/motion_lib.py --motion-path $W/soma --output-file $W/soma.pt
 $P data/scripts/extract_retargeting_input_keypoints_from_packaged_motionlib.py $W/soma.pt \
     --output-path $W/keypoints --skeleton-format soma --start-idx 0 --skip-freq 1
-for f in $W/keypoints/*.npy; do
+for f in $W/keypoints/*.npy; do   # six at a time: each takes several GB
+  while [ "$(jobs -r | wc -l)" -ge 6 ]; do wait -n; done
   d=$W/keypoints_split/$(basename $f .npy); mkdir -p $d; cp $f $d/
   ( $R $M/sim/motion/retarget_mini.py --protomotions . --keypoints-folder-path $d \
       --output-dir $W/retargeted --source-type soma --no-visualize &&
@@ -102,6 +103,7 @@ $P data/scripts/convert_pyroki_retargeted_robot_motions_to_proto.py \
     --contact-labels-dir $W/contacts --apply-motion-filter --force-remake
 $P $M/sim/motion/fix_sole_height.py . $W/proto
 $P protomotions/components/motion_lib.py --motion-path $W/proto --output-file $W/mini_motions.pt
+$P $M/sim/motion/setup_protomotions.py . --covers   # train on the mass with the shells
 $P protomotions/train_agent.py --robot-name marvin_bot_mini --simulator newton \
     --experiment-path examples/experiments/mimic/mlp_bm_marvin_bot_mini.py \
     --experiment-name mini_track --motion-file $W/mini_motions.pt \
@@ -156,7 +158,7 @@ pressing against each other and the joints followed their targets more closely. 
   may be short of what the servos allow; a squat-weighted curriculum is next to try.
 - **Sidesteps and walking back** cover 43-55% of the reference's distance.
 - **Arm gestures** (arms raise, clap) put the hands 12-13 cm off, and the overhead bulb 9 cm: the
-  arms' poses are scaled to a 0.24 m reach.
+  arms' poses are scaled to a 0.18 m reach to the wrist.
 
 ## Data licences
 

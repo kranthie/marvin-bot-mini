@@ -95,18 +95,18 @@ in blue (tools/render_assembly.py)](media/assembly_steps.png)
 | Step | Parts | Hardware |
 |---|---|---|
 | 1 | pelvis, with the waist and both hip roll servos | 20 x M2 x 5 pan head (cases) |
-| 2 | hip roll brackets, with the hip pitch servos | 16 x M2 x 5; 8 x M3 x 6 and 8 x M3 x 8 button head (horns) |
-| 3 | hip pitch brackets | 16 x M3 x 6, 8 x M3 x 8 |
+| 2 | hip roll brackets, with the hip pitch servos | 16 x M2 x 5; 16 x M3 x 8 button head (horns) |
+| 3 | hip pitch brackets | 24 x M3 x 8 |
 | 4 | thighs, with the hip yaw and knee servos | 24 x M2 x 5 |
-| 5 | shins, with the ankle pitch servos | 16 x M2 x 5; 8 x M3 x 6, 8 x M3 x 8 |
-| 6 | ankle brackets, with the ankle roll servos | 16 x M2 x 5; 8 x M3 x 6, 8 x M3 x 8 |
-| 7 | feet and soles | 16 x M3 x 6; soles glued |
-| 8 | torso frame, with the shoulder pitch and neck yaw servos, the computer (on end, its ports to one side) and battery; onto the waist horn | 20 x M2 x 5, 4 x M3 x 6, 4 x M2.5 x 6 (computer), 2 straps (battery) |
+| 5 | shins, with the ankle pitch servos | 16 x M2 x 5; 16 x M3 x 8 |
+| 6 | ankle brackets, with the ankle roll servos | 16 x M2 x 5; 16 x M3 x 8 |
+| 7 | feet and soles | 8 x M3 x 8 (drive horns), 8 x M3 x 6 (follower horns); soles glued |
+| 8 | torso frame, with the shoulder pitch and neck yaw servos, the computer (on end, its ports to one side) and battery; onto the waist horn | 20 x M2 x 5, 4 x M3 x 12 (the waist horn, through the hub), 4 x M2.5 x 6 (computer), 2 hook-and-loop straps (battery) |
 | 9 | shoulder brackets, with the shoulder roll servos | 8 x M2 x 5; 8 x M3 x 6 |
-| 10 | shoulder yokes | 16 x M3 x 6, 8 x M3 x 8 |
+| 10 | shoulder yokes | 8 x M3 x 6, 16 x M3 x 8 |
 | 11 | upper arms, with the shoulder yaw and elbow servos | 32 x M2 x 5 |
 | 12 | forearms, with the wrist servos | 16 x M2 x 5; 8 x M3 x 6, 8 x M3 x 8 |
-| 13 | palms and jaws, with the gripper servos | 16 x M2 x 5; 16 x M3 x 6; finger pads glued |
+| 13 | palms and jaws, with the gripper servos | 16 x M2 x 5; 16 x M3 x 6; 4 TPU finger pads glued |
 | 14 | neck yoke | 12 x M3 x 6 |
 | 15 | head frame, with the neck pitch servo and the camera | 8 x M2 x 5, 2 x M2 x 6 (camera) |
 | — | calibrate: hung from a stand, every joint zeroed and run through its range at low torque | |
@@ -115,8 +115,9 @@ in blue (tools/render_assembly.py)](media/assembly_steps.png)
 | 18 | the head's face (its dark panel glued into the opening, screwed down through the top), back (the side pods glued into their rings) | 3 x M2 x 6 |
 
 In all: 27 servos, 192 M2 x 5 pan head screws (the cases; the STS3215s' can be their own PA2.0
-self-tappers), 120 M3 x 6 and 48 M3 x 8 button head screws (the horns), 35 M2 x 3 heat-set
-inserts and 37 M2 x 6 screws (shells, camera), 4 M2.5 x 6 screws (the BOM's hardware line).
+self-tappers), 60 M3 x 6, 104 M3 x 8 and 4 M3 x 12 button head screws (the horns), 35 M2 x 3
+heat-set inserts and 37 M2 x 6 screws (shells, camera), 4 M2.5 x 6 screws, 2 hook-and-loop
+straps and 4 TPU finger pads (the BOM's hardware line).
 
 ## Wiring
 
@@ -160,8 +161,9 @@ the power board to the pelvis.
 on one foot at three body weights, a sideways fall, a hand catching half the body weight, the head
 dropped, and each servo's stall torque) and reports its peak stress against the printed material's
 strength between layers, for a safety factor of at least 2.2. Every part reaches it; the results
-are in [decisions](decisions.md) (2026-11-26). The thicker plates the check asked for take longer screws
-nowhere: every drive plate is counterbored so its M3 x 6 seats 1.2 mm above the hub.
+are in [decisions](decisions.md) (2026-11-26). The thicker plates the check asked for take longer
+screws: M3 x 8 through the legs' plates and the shoulder yokes, M3 x 12 through the torso's hub on
+the waist horn; the arms' thinner plates keep M3 x 6.
 
 ## Shells
 

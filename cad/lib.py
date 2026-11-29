@@ -135,7 +135,7 @@ def transform(m: mf.Manifold, M: np.ndarray) -> mf.Manifold:
 @dataclass
 class Part:
     """One made part, in its link's frame (mm). `hardware` counts the bought items it takes
-    (screws, inserts, bearings, cable ties); `notes` say how it is made or fitted."""
+    (screws, inserts, straps, finger pads); `notes` say how it is made or fitted."""
 
     name: str
     link: str

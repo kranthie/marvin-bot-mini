@@ -42,14 +42,15 @@ the servo lines list as many of each model as `description/robot.yaml` uses.
 
 ## Cost
 
-At listed prices of 2026-11-10 the robot comes to about **$1,614** (`tools/bom/summary.py`):
-servos $901, compute and sensors $324 (the Jetson Orin Nano Super developer kit is $249 of it),
-power $243, structure and materials $145 (with two spools of white PETG and a little black, and
-the screws the frame takes: no bearings, the servos carry both sides of a joint on their own
-horns). Both servo models are priced at WowRobo's shop, which
-sells them for SO-101 arms: STS3215-C018s at $13.99 in tens and $14.99 in fives, STS3250-C002s (the C001 without its
-bracket, which the printed frame does not use) at $43. Elsewhere STS3250s cost about $46 from a
-supplier listing and $74-97 at retail (a total of about $2,250). The order has one spare
-STS3250 (also the bench unit) and six extra STS3215s: one spare, the rest kept for wrists
-(up to two joints an arm, not designed yet). Not included: a desktop RTX GPU for
+At listed prices of 2026-11-10 (the servos) to 2026-11-28 (the rest, many of them estimates) the
+robot comes to about **$1,731** (`tools/bom/summary.py`): servos $901, compute and sensors $417
+(the Jetson Orin Nano Super developer kit is $249 of it, its SSD about $100), power $267 (two packs
+with their BMS boards, the charger, the boost regulator, the fuses, e-stop, relay and wiring),
+structure and materials $145 (two spools of white PETG and a little black, nylon-carbon and TPU,
+and the screws the frame takes: no bearings, the servos carry both sides of a joint on their own
+horns). Both servo models are priced at WowRobo's shop, which sells them for SO-101 arms:
+STS3215-C018s at $13.99 in tens and $14.99 in fives, STS3250-C002s (the C001 without its bracket,
+which the printed frame does not use) at $43. Elsewhere STS3250s cost about $46 from a supplier
+listing and $74-97 at retail. The order has one spare STS3250 (also the bench unit) and two spare
+STS3215s beside the 13 the arms, wrists, pincers, waist and neck use. Not included: a desktop RTX GPU for
 training, the 3D printer, shipping, import duties, tariffs and taxes.

@@ -20,12 +20,12 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] Description check: joints, servos, bus timing, torque budget, mass, BOM counts (`tools/check_description.py`)
 - [x] Licence check of the open-source references (`ACKNOWLEDGMENTS.md`)
 - [x] v0.1 layout agreed by the owner
-- [x] GitHub repository created (private until the first public release)
+- [x] GitHub repository created (public since the first release)
 
 ## Phase 1
 
 - [x] Skeleton (`description/skeleton.yaml`) and URDF generated from the description files (`tools/build_urdf.py`, adapted from Marvin Bot's)
-- [x] Servo model after BAM, shared by MuJoCo and (to come) Isaac Lab (`sim/servo_model.py`), unit-tested against the datasheet stall torque and no-load speed
+- [x] Servo model after BAM, shared by MuJoCo and Isaac Lab (`sim/servo_model.py`), unit-tested against the datasheet stall torque and no-load speed
 - [x] The robot in MuJoCo driven by the servo model (`sim/mujoco/model.py`)
 - [x] Torque check, the order gate (`sim/mujoco/check_torques.py`): stand, squat, push-up, sit-up, crouch-rise within the rule; shoulder pitch moved to the STS3250 and arms lengthened to 0.24 m (decisions 2026-11-09)
 - [x] Code-CAD first pass of the legs, pelvis and torso: meshes and masses in the URDF; 2.92 kg bare
@@ -36,7 +36,7 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] Hardware drawn and checked with the parts (`cad/hardware.py`, `python -m cad.check`): idler pins reworked to clamp only the bearing's inner race, a hex key's way to every screw, STLs laid for printing, pictures of each build step; the stress check leaves out loaded patches too, and every part now reaches 2.2, the hip pitch bracket 3.0 (decisions 2026-11-22)
 - [x] Every joint redrawn round the servo as built (`cad/sts.py`, from Feetech's STS3250 and STS3215 drawings): sleeves screwed to the case's faces, drive and follower plates on both horns, no bearings; clear through every joint's range with the plugs drawn (decisions 2026-11-26)
 - [x] Renders and animations of the torque check (`tools/render_robot.py`)
-- [x] Priced order list (`bom/bom.xlsx`, listings of 2026-11-10): $1,370 to buy, servos from WowRobo (decisions 2026-11-10)
+- [x] Priced order list (`bom/bom.xlsx`, listings of 2026-11-10): now $1,731 with the computer, servos from WowRobo (decisions 2026-11-10)
 - [ ] Order placed
 - [x] Isaac Lab package (`sim/isaaclab/`): `ServoActuator` (the servo model with a 5-20 ms command delay and per-robot pack voltage and motor-constant spread), Marvin Bot's walking tasks scaled to the mini; robot check passes on Newton and PhysX
 - [x] Mirror rule checked (`sim/mujoco/check_symmetry.py`)
@@ -56,7 +56,7 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 ## Open items to verify before ordering
 
 1. STS3250 and STS3215-C018 figures from the manufacturer: stall current, firmware gains (P, D, I registers), return delay, sync read support by firmware version. The STS3215-C018 figures are from resellers so far.
-2. ~~The Orin Nano Super developer kit's DC input range and mass~~: 9–20 V at the DC jack and 0.175 kg, from NVIDIA's carrier board specification (SP-11324-001 v1.3); the buck-boost to the jack stays (the pack sags below 10 V).
+2. ~~The Orin Nano Super developer kit's DC input range and mass~~: 9–20 V at the DC jack and 0.175 kg, from NVIDIA's carrier board specification (SP-11324-001 v1.3); a boost regulator to the jack, set to 19 V (the pack sags below 10 V; electrical/README.md).
 3. ~~IMU~~: a BNO085 breakout (fused orientation, simpler) on the computer's I2C header, in the BOM.
 4. CSI camera: a wide-angle IMX219 (in the BOM); its driver on the JetPack release the Orin Nano runs is still to check.
 5. ~~Shoulder torque getting up~~: settled, the shoulder pitch is an STS3250 (decisions 2026-11-09).

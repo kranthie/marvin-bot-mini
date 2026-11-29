@@ -8,7 +8,7 @@ ordinary computer; nothing needs hardware. Training the walking and tracking pol
 NVIDIA GPU, Isaac Lab and ProtoMotions, but the checks below do not.
 
 :::caution[Not built or tested on hardware]
-The designs, policies and scripts have only run in simulation. Even a 3 kg robot can pinch, fall
+The designs, policies and scripts have only run in simulation. Even a 4 kg robot can pinch, fall
 onto things or damage its battery. Read the [safety notes](/marvin-bot-mini/build/safety/) before
 powering any part of it.
 :::

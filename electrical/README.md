@@ -4,17 +4,16 @@ How the pack feeds the servos and the computer, and where the e-stop cuts in. No
 tested: every rating here is from a datasheet or a listing, and the currents are estimates from
 the simulation, to measure on the bench (phase 2) and in the first powered build (phase 3).
 
-```mermaid
-flowchart LR
-  pack["3S Li-ion pack<br/>10.5-12.6 V"] --- bms["3S BMS<br/>(in the pack's negative)"]
-  bms -- "XT60" --> f20["20 A fuse"]
-  bms -- "XT60" --> f5["5 A fuse"]
-  f20 --> relay["relay contact<br/>(normally open)"]
-  relay --> rail["servo rail, 12 V<br/>(power board)"]
-  f20 --> estop["e-stop<br/>(normally closed)"] --> coil["relay coil"]
-  rail --> upper["upper bus adapter<br/>arms, neck, waist"]
-  rail -- "18 AWG through the waist" --> legs["left and right leg chains<br/>(12 V tapped in past the adapters)"]
-  f5 --> boost["boost regulator<br/>set to 19 V"] -- "5.5 x 2.5 mm plug" --> orin["Orin Nano dev kit"]
+```text
+pack (3S, 10.5-12.6 V) ── BMS (in its negative) ── XT60
+  │
+  ├─ 20 A fuse ─┬─ relay contact (normally open) ── servo rail, 12 V (power board)
+  │             │                                     ├─ upper bus adapter: arms, neck, waist
+  │             │                                     └─ 18 AWG down through the waist:
+  │             │                                        each leg's 12 V, tapped in past its adapter
+  │             └─ e-stop (normally closed) ── relay coil
+  │
+  └─ 5 A fuse ── boost regulator, 19 V ── 5.5 x 2.5 mm plug ── Orin Nano dev kit
 ```
 
 ## The servo rail
@@ -31,9 +30,9 @@ flowchart LR
   pull in at the pack's empty voltage (10.5 V; most 12 V relays pull in at about 8 V). Put a
   diode across the coil (cathode to +) unless the relay has a resistor or diode built in.
 - **Power board:** high in the torso's back (`cad/harness.py` `POWER_BOARD`). It carries the
-  fuse holders, the relay, a terminal strip splitting the servo rail, the upper bus adapter and
-  the USB hub. It has no layout drawn yet: a small perfboard or a screw terminal block on the
-  back plate is enough.
+  fuse holders, the relay, a terminal strip splitting the servo rail and the upper bus adapter
+  (the computer's four USB ports take the three adapters, so there is no hub). It has no layout
+  drawn yet: a small perfboard or a screw terminal block on the back plate is enough.
 
 ### Feeding the legs around their adapters
 
@@ -81,7 +80,7 @@ warms, add a second tap at the knee servo.
 
 ## Battery and BMS
 
-- The pack (3S1P, about 3.3 Ah, 10 A continuous) has no protection board of its own: a 3S BMS
+- The pack (3S1P, 3.3 Ah, about 37 Wh, 10 A continuous) has no protection board of its own: a 3S BMS
   (15-20 A continuous) sits in its negative lead and senses the cells through the balance lead.
   Its over-current trip must sit above the servo peaks (most 20 A boards trip at 30-40 A); check
   the board's figure.

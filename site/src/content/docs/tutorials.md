@@ -19,6 +19,6 @@ balance to reinforcement learning, motion tracking and sim-to-real. Its numbers 
 | Actuator model in training | a DC motor's torque-speed line, with PD gains | the servo's firmware loop: duty cycle from the position error, torque from the supply voltage and back-EMF (BAM) | [Isaac Lab](/marvin-bot-mini/simulation/isaac-lab/), guide [20](https://kranthie.github.io/marvin-bot/guide/20-sim-to-real/) |
 | Torque rule | 70% of peak | 60% of stall at the empty pack for held poses; brief saturation allowed when moving | [requirements](/marvin-bot-mini/requirements/) |
 | Structure | machined aluminium plates | printed PETG and nylon-carbon | [overview](/marvin-bot-mini/overview/) |
-| Power | 48 V, 630 Wh | 3S Li-ion, 39 Wh, straight to the 12 V servos | [safety](/marvin-bot-mini/build/safety/) |
+| Power | 48 V, 630 Wh | 3S Li-ion, 37 Wh, straight to the 12 V servos | [safety](/marvin-bot-mini/build/safety/) |
 | Compute | Jetson AGX Orin 64 GB | Jetson Orin Nano Super 8 GB | [plan](/marvin-bot-mini/plan/) |
-| Cost | about $17.6k | about $1.8k | [bill of materials](/marvin-bot-mini/build/bom/) |
+| Cost | about $17.6k | about $1.7k | [bill of materials](/marvin-bot-mini/build/bom/) |

@@ -22,8 +22,8 @@ Marvin Bot Mini is built in stages, like Marvin Bot. Each stage ends with a pass
 
 ## Spend
 
-About $1.37k in parts besides the computer ($1.6k with it), at listed prices of 2026-11-10 with the servos from WowRobo's shop, all in the phase 1 order: `bom/bom.xlsx`, totalled by `tools/bom/summary.py`. Not included: the 3D printer, the desktop GPU, shipping, import duties and taxes.
+About $1.3k in parts besides the computer and its SSD, camera and IMU ($1.7k with them), at listed prices of 2026-11-10 to 2026-11-28 with the servos from WowRobo's shop, all in the phase 1 order: `bom/bom.xlsx`, totalled by `tools/bom/summary.py`. Not included: the 3D printer, the desktop GPU, shipping, import duties and taxes.
 
 ## Repository growth
 
-Still to come, as phases reach them: `cad/`, the generated URDF, `sim/mujoco/`, `sim/isaaclab/`, `sim/motion/` and a harness generator in `electrical/` (phase 1); `bench/` and `robot/` (Feetech driver, control loop, safety; phase 2); build guides in `docs/build/` (phase 3); the website with a 3-D viewer once there is a model to show. Trained policies are not committed.
+Phase 1 added `cad/` (the frame, shells, harness and stress check), the generated URDF, `sim/mujoco/`, `sim/isaaclab/`, `sim/motion/`, `electrical/` (the power wiring) and the website with its 3-D viewer. Still to come, as phases reach them: `bench/` and `robot/` (Feetech driver, control loop, safety; phase 2) and build guides in `docs/build/` (phase 3). Trained policies are not committed.

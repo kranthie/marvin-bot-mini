@@ -55,8 +55,9 @@ MINI_ROUGH_TERRAINS_CFG = TerrainGeneratorCfg(
             border_width=0.5,
             holes=False,
         ),
+        # the boxes must not divide the tile exactly: the generator needs a border round them
         "boxes": terrain_gen.MeshRandomGridTerrainCfg(
-            proportion=0.1, grid_width=0.2, grid_height_range=(0.01, 0.04), platform_width=1.0
+            proportion=0.1, grid_width=0.15, grid_height_range=(0.01, 0.04), platform_width=1.0
         ),
         "random_rough": terrain_gen.HfRandomUniformTerrainCfg(
             proportion=0.15, noise_range=(0.005, 0.02), noise_step=0.005, border_width=0.25

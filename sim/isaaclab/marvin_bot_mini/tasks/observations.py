@@ -16,8 +16,8 @@ def mapped_height_scan(
 ) -> torch.Tensor:
     """Height scan as the robot's terrain map would give it, not as the simulator knows it.
 
-    On the robot, the height map comes from a terrain map that the perception stack (Isaac ROS
-    on the AGX Orin) fuses from the head camera's estimated depth and odometry, so it also
+    On the robot, the height map would come from a terrain map that the perception stack on the
+    Orin Nano fuses from the head camera's estimated depth and odometry (not built yet), so it also
     covers the ground under the feet, which the camera saw on the way in. Its errors are
     modelled here:
 

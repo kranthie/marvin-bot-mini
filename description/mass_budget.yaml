@@ -11,8 +11,8 @@ items:
   head_frame:        {mass: 0.0449, basis: cad, note: "cad/frame.py: the neck yoke and the head frame with the camera mount (PETG)"}
   shells:            {mass: 0.3407, basis: cad, add_on: true, note: "cad/shells.py: chest front and back, the abdomen's bands front and back, hip girdle, thighs and shins (front and back pieces), hip pods, toe and heel caps, shoulder caps, upper arms, forearms, hand caps, head, its face panel and side pods"}
   compute:           {mass: 0.175, basis: datasheet, note: "Jetson Orin Nano Super developer kit (carrier board, module, heatsink and fan): 0.175 kg in NVIDIA's carrier board specification SP-11324-001; its plastic base is left off; to weigh"}
-  battery:           {mass: 0.22, basis: estimate, note: "3S 3 Ah Li-ion pack with its protection board"}
-  electronics:       {mass: 0.12, basis: estimate, note: "three USB servo bus adapters, IMU board, power board (fuse, e-stop relay, buck-boost for the computer), USB hub"}
+  battery:           {mass: 0.22, basis: estimate, note: "3S 3.3 Ah Li-ion pack (three 18650s, no protection board of its own) and its 3S BMS"}
+  electronics:       {mass: 0.12, basis: estimate, note: "three USB servo bus adapters, IMU board, power board (fuses, e-stop relay, boost regulator for the computer); the computer's four USB ports take the three adapters"}
   harness:           {mass: 0.08, basis: estimate, note: "servo daisy-chain cables, power leads, connectors"}
   camera:            {mass: 0.01, basis: estimate, note: "wide-angle CSI camera module and cable"}
-  hardware:          {mass: 0.15, basis: estimate, note: "screws and heat-set inserts (description/cad_model.yaml counts them per part): 192 M2 x 5 pan heads at about 0.28 g, 168 M3 button heads at 0.5-0.6 g, the rest"}
+  hardware:          {mass: 0.15, basis: estimate, note: "screws and heat-set inserts (description/cad_model.yaml counts them per part): 192 M2 x 5 pan heads at about 0.28 g, 168 M3 button heads (x 6, x 8, x 12) at 0.5-0.7 g, the rest"}

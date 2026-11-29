@@ -1,12 +1,12 @@
 """Put the soles of retargeted Marvin Bot Mini motions on the floor (Marvin Bot's fix).
 
 ProtoMotions' converter lifts each motion until its lowest body origin is 4 cm above the floor,
-which suits G1, whose foot origin sits about that high. The foot origin here is the ankle axis, 5 cm
-above the sole (6 cm on Marvin Bot, whose soles ended up to 4.6 cm below the floor with the toe or
-heel down). This lifts each clip, as a whole, until the stance foot is on the floor: in each frame
-the flatter foot's lowest collision-box corner, taking its 5th percentile over the clip. (Lifting
-until the clip's single lowest corner touched the floor left the walks 3-5 cm in the air: that
-corner is a toe or heel tipped 25-45 deg at push-off or heel strike, which the retargeted foot
+which suits G1, whose foot origin sits about that high. The foot origin here is the ankle roll axis,
+2.8 cm above the sole (6 cm on Marvin Bot, whose soles ended up to 4.6 cm below the floor with the
+toe or heel down). This lifts each clip, as a whole, until the stance foot is on the floor: in each
+frame the flatter foot's lowest collision-box corner, taking its 5th percentile over the clip.
+(Lifting until the clip's single lowest corner touched the floor left the walks 3-5 cm in the air:
+that corner is a toe or heel tipped 25-45 deg at push-off or heel strike, which the retargeted foot
 reaches without raising the ankle, and the trackers hopped to follow.) Those tipped toes and heels
 now dip up to 4 cm into the floor for a few frames. Edits the .motion files in place.
 

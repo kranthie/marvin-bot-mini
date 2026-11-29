@@ -5,13 +5,13 @@ few combined poses (a deep squat, arms forward and in, a reach across the chest)
 every part and servo case is compared with those on other links it can reach: within a limb,
 a limb against the body it hangs from, and the pelvis against the upper body (as Marvin Bot's
 cad/covers.py check). A pair fails when their overlap is more than MIN_CM3: mating faces (a
-horn plate on its horn, a bearing on its pin's boss) touch without overlapping. Every part must
+horn plate on its horn, a sleeve on its case's face) touch without overlapping. Every part must
 also be one piece, and no shell may cut into the frame it covers.
 
 The drawn hardware (cad/hardware.py) is checked with them, at HW_CM3: through the poses against
 the parts and servos of other links; at the zero pose against its own link, where it may meet
 only the servo it screws into (a hole not cut, a screw too long or a buried head shows), and
-grown 0.1 mm against other links (a head or race that a turning part rubs). Each part's drawn
+grown 0.1 mm against other links (a screw head that a turning part rubs). Each part's drawn
 items must match its hardware count.
 
 Usage:
@@ -31,7 +31,7 @@ from .layout import JOINTS, RANGES, ROBOT, SERVOS, to_link
 from .lib import Part
 
 MIN_CM3 = 0.05
-HW_CM3 = 0.0003  # 0.3 mm³: a drawn screw, insert or race overlaps only what it screws into
+HW_CM3 = 0.0003  # 0.3 mm³: a drawn screw or insert overlaps only what it screws into
 
 
 def _rot(axis, q: float) -> np.ndarray:
@@ -143,7 +143,7 @@ def solids(parts: list[Part]) -> list[tuple[str, str, object]]:
 
 
 def hardware_items(parts: list[Part]) -> list[tuple[str, object]]:
-    """(label, Item) for every drawn screw, insert and bearing race."""
+    """(label, Item) for every drawn screw and insert."""
     return [(f"{p.name}: {it.name}", it) for p in parts for it in p.extra.get("hardware", [])]
 
 
@@ -160,8 +160,8 @@ def _exempt(it, name: str) -> bool:
 def fasteners(parts: list[Part]) -> list[str]:
     """The drawn hardware at the zero pose: on its own link, it may overlap nothing but the
     servo it screws into (a hole not cut, a screw too long or a head buried in the part shows
-    here); grown 0.1 mm, it may touch nothing on another link (a head or a race that a turning
-    part rubs on)."""
+    here); grown 0.1 mm, it may touch nothing on another link (a screw head that a turning part
+    rubs on)."""
     from .layout import ORIGIN  # noqa: PLC0415
 
     def world(m, link):
@@ -198,13 +198,12 @@ def fasteners(parts: list[Part]) -> list[str]:
 
 
 def counts(parts: list[Part]) -> list[str]:
-    """Every screw, insert and bearing a part counts is drawn, and nothing more."""
+    """Every screw and insert a part counts is drawn, and nothing more."""
     errors = []
     for p in parts:
         drawn: dict = {}
         for it in p.extra.get("hardware", []):
-            if not it.name.endswith(", inner race"):
-                drawn[it.name] = drawn.get(it.name, 0) + 1
+            drawn[it.name] = drawn.get(it.name, 0) + 1
         counted = {k for k in p.hardware if k.split()[0] in DRAWN and not k.endswith(UNDRAWN)}
         for k in set(drawn) | counted:
             if drawn.get(k, 0) != p.hardware.get(k, 0):

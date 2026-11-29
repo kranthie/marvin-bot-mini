@@ -10,7 +10,7 @@ Model:
   mounted on it, as solid boxes with the shaft along the joint axis;
 - joint effort and velocity limits are the servo's stall torque and no-load speed at its rated
   voltage (the simulations derate them with the battery voltage);
-- the code-CAD parts (description/cad_model.yaml, from cad/build.py, once it exists) replace
+- the code-CAD parts (description/cad_model.yaml, from cad/build.py) replace
   skeleton.yaml's estimate boxes for the budget items they cover, with their computed masses
   and inertias and their meshes as visuals;
 - collision geometry is the skeleton's boxes; visuals are the estimate boxes (except the

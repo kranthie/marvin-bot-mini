@@ -7,10 +7,12 @@
 | [requirements.md](requirements.md) | What the robot must and should do |
 | [decisions.md](decisions.md) | Every design decision, newest first, with reasons and alternatives |
 | [skills.md](skills.md) | What the robot does in simulation: walking and the tracked skills, with their clips |
+| [assembly.md](assembly.md) | The build order, materials, hardware and wiring |
 | [safety.md](safety.md) | Safety rules for servos, batteries and walking tests |
 | [../sim/isaaclab/README.md](../sim/isaaclab/README.md) | The servo actuator, the walking tasks and every run's results |
 | [../sim/motion/README.md](../sim/motion/README.md) | The motion-tracking pipeline |
 | [../bom/README.md](../bom/README.md) | Bill of materials and how its prices are sourced |
+| [../electrical/README.md](../electrical/README.md) | The power wiring: pack, BMS, fuses, e-stop, the servo rail and the computer's supply |
 
 ## Glossary
 
@@ -27,7 +29,7 @@
 - **BMS:** battery management system (protection board).
 - **PPO:** the reinforcement-learning algorithm used to train the walking policies.
 - **Policy:** the trained neural network that turns sensor readings into joint targets.
-- **Flat v3:** the 3rd flat-ground training run; each resumed or replaced the one before after a change.
+- **Flat v6, rough v1:** the 6th flat-ground and the 1st rough-ground training run; each run resumed or replaced the one before after a change.
 - **Sim-to-real:** making a policy trained in simulation work on the real robot.
 - **Cross-check:** replaying a policy trained in Isaac Lab in a second simulator (MuJoCo) to catch simulator-specific tricks.
 - **Motion tracking (BeyondMimic):** training a policy to follow a reference motion, such as a retargeted human walk.

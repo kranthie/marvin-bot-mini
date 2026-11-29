@@ -8,7 +8,7 @@ Marvin Bot Mini is designed from scratch, but it learns from open projects, publ
 
 ## Small open humanoids and servo models (ideas and methods)
 
-- **SO-ARM100** (The Robot Studio): https://github.com/TheRobotStudio/SO-ARM100 (Apache-2.0). An open arm on STS3215 servos; its gripper, one jaw fixed and one on the servo's horn, is the arrangement of the mini's pincer (`cad/frame.py`: palm, jaw). Ideas only, no geometry.
+- **SO-ARM100** (The Robot Studio): https://github.com/TheRobotStudio/SO-ARM100 (Apache-2.0). An open arm on STS3215 servos; its gripper, one jaw fixed and one on the servo's horn, is the arrangement of the mini's pincer (`cad/frame.py`: palm, jaw). Its STS3215 model was measured for the heights Feetech's drawings leave out (`cad/sts.py`: the raised end, label covers, horn faces); nothing of it is copied.
 - **ToddlerBot** (Stanford University): https://github.com/hshi74/toddlerbot (MIT). A low-cost open servo humanoid; reference for zero-point calibration, system identification of servos and sim-to-real on a small robot. Ideas only.
 - **Open Duck Mini**: https://github.com/apirrone/Open_Duck_Mini (Apache-2.0). An open small biped on STS3215 servos walking with a policy trained in simulation; reference for the servo model fitting workflow. Ideas only.
 - **Zeroth bot**: https://github.com/zeroth-robotics/zeroth-bot (MIT). A small open humanoid on STS3215 servos; reference for scale and servo choice. Ideas only.

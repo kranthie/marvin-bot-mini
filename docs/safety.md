@@ -1,6 +1,6 @@
 # Safety
 
-Marvin Bot Mini weighs about 3 kg and runs on a 3S lithium battery. It is far less dangerous than a full-size humanoid, but its servos can pinch fingers, it can fall onto things or off a table, and a damaged or mischarged lithium pack can start a fire. These rules apply from the first servo bench test onward and will grow with each phase.
+Marvin Bot Mini weighs about 3.9 kg and runs on a 3S lithium battery. It is far less dangerous than a full-size humanoid, but its servos can pinch fingers, it can fall onto things or off a table, and a damaged or mischarged lithium pack can start a fire. These rules apply from the first servo bench test onward and will grow with each phase.
 
 > [!WARNING]
 > Nothing described below has been built or tested yet. These notes are a starting point, not a
@@ -19,7 +19,7 @@ Marvin Bot Mini weighs about 3 kg and runs on a 3S lithium battery. It is far le
 
 - The e-stop cuts power to every servo; the computer stays powered so logs and state survive.
 - The servo rail has its own fuse.
-- A watchdog in the control loop disables servo torque if commands stop arriving.
+- A watchdog in the control loop holds the pose if commands stop arriving, and disables servo torque if the control loop itself stops.
 - On a bench supply, set a current limit.
 
 ## Battery

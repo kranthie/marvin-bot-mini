@@ -71,8 +71,8 @@ joints, the waist and arm targets jump to random poses every 1-3 s), scaled to t
   fall below 0.15 m pelvis height or past 1 rad of tilt.
 - **Randomization:** pushes up to 0.3 m/s, torso mass ±15% and CoM ±1.5 cm, friction 0.4-1.0,
   plus the servo spread above.
-- **Torque penalty:** G1's scale raised by about the square of the torque ratio (servo torques up
-  to 4.9 N·m against G1's 120 N·m).
+- **Torque penalty:** the scale of the Isaac Lab humanoid velocity task it is adapted from (tuned
+  for joints of about 120 N·m), raised by about the square of the torque ratio (the servos' 4.9 N·m).
 - **Rough ground (not trained yet):** steps of 1.5-6 cm with 12 cm treads, boxes to 4 cm, rough
   ground to 2 cm, slopes to 0.25 rad, a 0.6 × 0.3 m terrain map at 5 cm.
 
@@ -93,7 +93,6 @@ default seed. Trained policies are not committed.
 | flat v1 | 3000 iterations, Marvin Bot's reward weights | learned to fall within 0.25 s: the heat penalty outweighed the tracking rewards (decisions 2026-11-09) |
 | flat v2 | 3000 iterations from scratch, rescaled rewards | walks, turns and stops; 4.5 steps/s, 10 cm steps, 1.5 cm lift; knees up to 171% of the torque rule's peak, 109% of rated RMS at 0.3 m/s |
 | flat v3 | 2000 iterations from v2, torque-rule penalty, clearance weight 2 | passes at 11.1 V / 10 ms, 10.5 V / 20 ms, full noise, 0.3 m/s on 10.5 V; 2.3 steps/s, 19 cm steps, 3.4 cm lift, knees 60% of rated RMS at 0.2 m/s and 81% at 0.3 m/s; above the torque rule under 1% of the time, at most 20 ms. Fails on 12.6 V / 5 ms: 0.26 m/s for 0.20, a knee above the rule for 56 ms |
-
 | flat v4 | the 27-joint, 3.51 kg model (wrists and pincers, the redrawn frame): 3000 iterations from scratch without the torque penalties, 2000 more with them, 1500 more with a broader clearance reward | passes at 11.1 V / 10 ms, 10.5 V / 20 ms with 0.3 m/s, and with the shells on (3.81 kg); 3.2 steps/s, 14 cm steps, 2.3 cm lift, knees 64% of rated RMS at 0.2 m/s and 72% at 0.3 m/s; above the torque rule 1.4% of the time, at most 46 ms. Fails on 12.6 V / 5 ms: a knee above the rule for 64 ms. Re-checked on the strengthened frame (3.59 kg, 3.86 kg with the shells): passes the same, except with the shells on an empty pack at 0.3 m/s (an ankle pitch above the rule for 60 ms) |
 | flat v5 | 1000 iterations from v4's `model_6497.pt` on the final model with the shells (3.90 kg; `convert_urdf.py --covers`), v4's last stage's settings | with the shells, passes at 11.1 V / 10 ms, 10.5 V / 20 ms with 0.3 m/s, and 12.6 V / 5 ms, which every earlier policy failed; 2.7-3.3 steps/s, 17-21 cm steps, 3.2-3.9 cm lift, knees 61-79% of rated RMS (74% at 0.3 m/s); above the torque rule 1-3% of the time, at most 50 ms. Without the shells it passes 10.5 V / 20 ms with 0.3 m/s and 12.6 V / 5 ms, and 11.1 V / 10 ms on seeds 1 and 2; on seed 0 a knee stays above the rule for 58 ms (allowed 50) |
 

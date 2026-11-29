@@ -24,12 +24,12 @@ What works and what does not yet:
   start-stop. The sidesteps and walking back cover 43–55% of the reference's distance.
 - **The wrists and pincers:** pouring, handing over and turning a knob put the hand within 3 cm of
   the reference; drinking within 8 cm. Screwing in a bulb overhead is 9 cm off: the arm reaches
-  0.24 m and the hand stays in front of the head rather than above it. The pincer follows its
+  0.18 m to the wrist and the hand stays in front of the head rather than above it. The pincer follows its
   schedule (open on the way to an object, closed on it, open to let go) on the right hand.
 - **The squat and pick-up stop high.** The reference lowers the pelvis to 0.15 m; the robot stops
   at 0.27 m. The deep squat is not learned yet.
 - **The arm-heavy gestures are the weakest** (arms raise, clap: hands 12–13 cm off). The arms'
-  poses are scaled to their 0.24 m reach.
+  poses are scaled to their 0.18 m reach to the wrist.
 - **Servo load.** In MuJoCo the hardest-working joint (a hip roll in nearly every clip) runs at
   48–86% of its servo's rated torque, RMS over the clip.
 

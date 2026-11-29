@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/kranthie/marvin-bot-mini/actions/workflows/ci.yml/badge.svg)](https://github.com/kranthie/marvin-bot-mini/actions/workflows/ci.yml) ![Software: Apache-2.0](https://img.shields.io/badge/software-Apache--2.0-blue) ![Hardware: CERN-OHL-S-2.0](https://img.shields.io/badge/hardware-CERN--OHL--S--2.0-blue) ![Stage: simulation](https://img.shields.io/badge/stage-simulation%20only-orange)
 
-A small, low-cost open humanoid for trying locomotion and skills: about 0.6 m tall and 3.6 kg, with 27 powered joints on Feetech serial-bus servos (wrists and pincer grippers included), a fully printed frame with clip-on shells (a wide chest plate over a dark banded abdomen, smooth box-section limbs), and an NVIDIA Jetson Orin Nano Super 8 GB onboard, for about $1.6k in parts. It is the miniature of [Marvin Bot](https://github.com/kranthie/marvin-bot), the 1.41 m open humanoid, and keeps its architecture: one description drives everything else, the frame is drawn in code, every change is checked in MuJoCo, walking and skills are trained in Isaac Lab and ProtoMotions, and the servos' own firmware loop is modelled in every simulation so the policies are trained on the servo the robot will have.
+A small, low-cost open humanoid for trying locomotion and skills: about 0.6 m tall and 3.6 kg, with 27 powered joints on Feetech serial-bus servos (wrists and pincer grippers included), a fully printed frame with clip-on shells (a wide chest plate over a dark banded abdomen, smooth box-section limbs), and an NVIDIA Jetson Orin Nano Super 8 GB onboard, for about $1.7k in parts. It is the miniature of [Marvin Bot](https://github.com/kranthie/marvin-bot), the 1.41 m open humanoid, and keeps its architecture: one description drives everything else, the frame is drawn in code, every change is checked in MuJoCo, walking and skills are trained in Isaac Lab and ProtoMotions, and the servos' own firmware loop is modelled in every simulation so the policies are trained on the servo the robot will have.
 
 **Status:** phase 1, robot in simulation. Nothing has been built yet; the parts are priced and not yet ordered. The whole frame and its clip-on shells are drawn in code-CAD, ready to assemble: screw holes, snap hooks, cable passages and service-loop gaps, checked clear through every joint's range and stress-checked for landings, falls and the servos' stall torques ([assembly](docs/assembly.md)); the URDF is generated from them. In MuJoCo the simulated servos hold the robot through standing, squatting and the poses of getting up, within their torque limits on an empty battery. A walking policy trained in Isaac Lab on the current model walks, turns and stops in a MuJoCo cross-check on the servo model, with its shells on or off, and one motion-tracking policy plays 30 skills from human motion, five of them for the wrists and pincers (pouring, drinking, a door knob, a light bulb, handing over), upright in 29 of the 30 in MuJoCo on the servo model (see the [skills page](docs/skills.md)). See [docs/roadmap.md](docs/roadmap.md).
 
@@ -13,7 +13,7 @@ A small, low-cost open humanoid for trying locomotion and skills: about 0.6 m ta
 > [!WARNING]
 > **Work in progress, not yet built or tested on hardware.** The designs, policies and scripts
 > here are shared for reference, research and learning, and have only run in simulation. Even a
-> 3 kg robot on a lithium battery can pinch fingers, fall onto things or start a battery fire.
+> 4 kg robot on a lithium battery can pinch fingers, fall onto things or start a battery fire.
 > Build or power any part of it only at your own risk, following [docs/safety.md](docs/safety.md):
 > everything is provided as is, without warranty, under the licences below. Report safety issues
 > privately ([SECURITY.md](SECURITY.md)).
@@ -46,7 +46,7 @@ A separate walking policy (flat v4) is trained in Isaac Lab and replayed in MuJo
 - Play skills learned by tracking human motion (gestures, squats, a kick, a dance), with Marvin Bot's pipeline: text-to-motion with Kimodo, retargeting, a ProtoMotions tracker.
 - See with a head camera: walk to and kick a ball, follow a person or a tag.
 - Run its policies onboard on the Orin Nano at 50 Hz; train on a desktop GPU.
-- Stay cheap and quick to build: about $1.6k in parts (`bom/bom.xlsx`, totalled by `tools/bom/summary.py`), a desktop 3D printer and no machining.
+- Stay cheap and quick to build: about $1.7k in parts (`bom/bom.xlsx`, totalled by `tools/bom/summary.py`), a desktop 3D printer and no machining.
 - Be fully open: CAD, electronics, firmware, simulation and training code.
 
 The full list is in [docs/requirements.md](docs/requirements.md).
@@ -73,7 +73,7 @@ Every source, with its licence and what was used from it, is in [ACKNOWLEDGMENTS
 | Buses | three Feetech serial buses at 1 Mbit/s (each leg, the upper body), 50 Hz control |
 | Compute | Jetson Orin Nano Super 8 GB onboard: control loop, policies, light vision; desktop GPU for training |
 | Sensing | pelvis IMU, wide-angle head camera, the servos' position, load, voltage and temperature |
-| Power | 3S Li-ion, 3.5 Ah (39 Wh), straight to the 12 V servos through a fuse and the e-stop; a buck-boost supply for the computer |
+| Power | 3S Li-ion, 3.3 Ah (37 Wh), straight to the 12 V servos through a fuse and the e-stop relay; a boost regulator for the computer ([electrical/README.md](electrical/README.md)) |
 | Frame | printed (nylon-carbon legs and pelvis, PETG arms, torso and head): every joint a sleeve screwed to its servo's faces and a plate on its horn, the loaded ones also carried on the servo's second (follower) horn on the far side; clip-on PETG shells, hooked and screwed |
 | Software | Isaac Lab for training with the servo model, MuJoCo as a cross-check, ProtoMotions for motion tracking |
 
@@ -144,10 +144,10 @@ Nothing here is ready to build from yet. What exists, and what a builder would s
 
 | Area | Status |
 |---|---|
-| Frame | every part drawn in code-CAD round the servo as built (Feetech's drawings: `cad/sts.py`), with its fasteners, snap hooks and cable slots, and every screw and insert drawn in place; STL per part, laid for printing; clear through every joint's range, the hardware and the servos' plugs included (`python -m cad.check`), and stress-checked (`python -m cad.fea`); the servo's heights off its drawing and its plugs' reach are to measure first |
+| Frame | every part drawn in code-CAD round the servo as built (Feetech's drawings: `cad/sts.py`), with its fasteners, snap hooks and cable slots, and every screw and insert drawn in place; STL per part, laid for printing; each limb clear through every joint's range against itself and the body it hangs from, the hardware and the servos' plugs included (`python -m cad.check`; one leg against the other is left to the simulators' collisions), and stress-checked (`python -m cad.fea`); the servo's heights off its drawing and its plugs' reach are to measure first |
 | Printed parts | STL; materials and print orientation in [assembly](docs/assembly.md); no slicer profiles |
-| Electronics | power topology and bus layout in `description/robot.yaml`; servo bus chains and lead lengths (`python -m cad.harness`); no schematics or power board layout |
-| Battery | parts chosen (a 3S pack with a protection board); not built |
+| Electronics | power topology and bus layout in `description/robot.yaml`; the power wiring in [electrical/README.md](electrical/README.md); servo bus chains and lead lengths (`python -m cad.harness`); no power board layout |
+| Battery | parts chosen (a 3S pack and a separate 3S BMS board); not built |
 | Servo model | from datasheets and BAM's STS3215 figures; to be fitted on the bench (phase 2) |
 | Software on the robot | not written yet (phase 2) |
 
@@ -157,7 +157,7 @@ Copyright 2026 The Marvin Bot contributors.
 
 | Path | Licence |
 |---|---|
-| `cad/` (part generators), `description/` (robot description, URDF), `electrical/`, `bom/`, `docs/design/*.svg` | [CERN-OHL-S-2.0](LICENSES/CERN-OHL-S-2.0.txt) (hardware) |
+| `cad/` (part generators), `description/` (robot description, URDF), `electrical/`, `bom/` | [CERN-OHL-S-2.0](LICENSES/CERN-OHL-S-2.0.txt) (hardware) |
 | Everything else: `tools/`, `sim/`, `robot/`, `bench/`, `tests/`, `site/` (the website), the documentation and media | [Apache-2.0](LICENSE) |
 | The website's 3-D model data (generated from `description/` and `cad/` when the site is built) | [CERN-OHL-S-2.0](LICENSES/CERN-OHL-S-2.0.txt) |
 | Portions of `sim/isaaclab/` marked in their headers | also BSD-3-Clause, © The Isaac Lab Project Developers ([text](LICENSES/BSD-3-Clause-IsaacLab.txt)) |

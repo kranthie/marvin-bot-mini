@@ -24,7 +24,10 @@ damping kt² / R, its torque capped at stall, at the pack's nominal voltage (joi
 sim/motion/replay_mujoco.py checks the tracker on the full servo model.
 
 Usage (in the ProtoMotions environment, which has mujoco and pyyaml):
-  python sim/motion/setup_protomotions.py /path/to/ProtoMotions
+  python sim/motion/setup_protomotions.py /path/to/ProtoMotions [--covers]
+
+--covers builds the MJCF from the URDF with the shells (the same joints and collision boxes, the
+shells' mass added); the retargeting URDF is the same either way.
 """
 
 import argparse
@@ -383,10 +386,10 @@ def experiment(upstream: str, order: list[str]) -> str:
     return head + text
 
 
-def mjcf(specs: dict) -> tuple[str, list[str]]:
+def mjcf(specs: dict, urdf: Path = URDF) -> tuple[str, list[str]]:
     """The URDF as MJCF (collision boxes only, a free base, a motor per joint), and its joint
     order: MuJoCo's depth-first walk of the tree, which is the order of a motion's joint vector."""
-    spec = mujoco.MjSpec.from_string(URDF.read_text())  # visuals are dropped by default
+    spec = mujoco.MjSpec.from_string(urdf.read_text())  # visuals are dropped by default
     spec.modelname = NAME
     spec.body("pelvis").add_freejoint(name="root")
     # a 1 g hand body at each wrist, on the palm so it turns with the wrist: the tracker scores
@@ -478,10 +481,14 @@ def config(specs: dict) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("protomotions", type=Path, help="ProtoMotions checkout")
-    root = ap.parse_args().protomotions
+    ap.add_argument(
+        "--covers", action="store_true", help="simulate the robot with its shells (their mass)"
+    )
+    args = ap.parse_args()
+    root = args.protomotions
     pm = root / "protomotions"
     specs = joint_specs()
-    model, order = mjcf(specs)
+    model, order = mjcf(specs, URDF.with_name(f"{NAME}_covers.urdf") if args.covers else URDF)
     out = {
         pm / f"data/assets/mjcf/{NAME}.xml": model,
         pm / f"data/assets/urdf/for_retargeting/{NAME}.urdf": retargeting_urdf(order),

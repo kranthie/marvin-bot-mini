@@ -81,8 +81,8 @@ LEG = (_DIMS["thigh"] + _DIMS["shin"]) / 0.853
 # Shoulders about the hips: width the robot's shoulder span over the source's (0.51 m, from
 # Marvin Bot's 0.62 for its 0.316 m); height 0.75 for shoulders 0.365 m above the hip axis
 # (0.34-0.39 m across the clips), in proportion for the robot's. Arms: uniform about each
-# shoulder, the robot's straight-arm reach to the hand's end over the source's to the wrist
-# (0.56 m)
+# shoulder, the robot's straight-arm reach to the wrist (its wrist servo's output face, where
+# the hand frame is) over the source's to the wrist (0.56 m)
 _SHOULDER_ABOVE_HIP = _DIMS["shoulder_height"] - _DIMS["hip_axis_height"]
 _W = _SHOULDER_SPAN / 0.51
 TORSO = (_W, _W, 0.75 * _SHOULDER_ABOVE_HIP / 0.365)
@@ -90,7 +90,7 @@ TORSO = (_W, _W, 0.75 * _SHOULDER_ABOVE_HIP / 0.365)
 # and the mini's are over its own; Marvin Bot's 6.5 cm, scaled by the leg
 SHOULDER_FORWARD = 0.065 * 0.24 / 0.64
 _REACH = _ROLL_DROP + _DIMS["upper_arm"] + _DIMS["forearm"]
-ARM = (_REACH + 0.005) / 0.56  # 0.44 for the mini's 0.24 m reach
+ARM = (_REACH + 0.005) / 0.56  # 0.33 for the mini's 0.18 m reach to the wrist
 # The source's pelvis keypoint is 8 cm above its hips; the robot's pelvis origin is on the hip
 # axis, so its target is put midway between the hip targets (as on Marvin Bot).
 # Scaled down, the human's feet end up about 5 cm apart, and the mini's feet are 5.5 cm wide and

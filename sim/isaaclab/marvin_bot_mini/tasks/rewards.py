@@ -8,7 +8,7 @@ import torch
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.utils.math import quat_apply_inverse
 
-from ..robot_cfg import SOLE_BELOW_FOOT_FRAME  # m, ankle axis to the sole (robot.yaml)
+from ..robot_cfg import SOLE_BELOW_FOOT_FRAME  # m, the foot link (ankle roll axis) to the sole
 
 
 def foot_clearance(
@@ -144,8 +144,9 @@ def pelvis_height(
     lower foot, in metres.
 
     Measured from the lower foot so it holds on stairs (the trailing foot going up, the leading
-    one going down). Nothing else rewarded height, and rough v6 stood with its knees at 95 degrees
-    and its pelvis 19 cm below the stance height, and climbed 8 cm low; flat v4 walked 2-3 cm low.
+    one going down). Nothing else rewarded height, and on Marvin Bot (this term is its) rough v6
+    stood with its knees at 95 degrees and its pelvis 19 cm below the stance height, and climbed
+    8 cm low; its flat v4 walked 2-3 cm low.
     ``target`` is the stance height of the pelvis above the foot frames; the tolerance leaves the
     knee room to flex in stance and on a step.
     """
@@ -191,8 +192,9 @@ def pelvis_roll(env, asset_name: str = "robot") -> torch.Tensor:
     component in the pelvis frame).
 
     The waist only turns, so the torso rolls with the pelvis. Under the general flat-orientation
-    term, which costs 0.02 at 8 degrees, flat v6 and rough v8 leaned 7-8 degrees over each stance
-    foot, a waddle of 20 degrees peak to peak (sim/mujoco/check_policy.py's sway readout).
+    term, which costs 0.02 at 8 degrees, Marvin Bot's flat v6 and rough v8 leaned 7-8 degrees
+    over each stance foot, a waddle of 20 degrees peak to peak (sim/mujoco/check_policy.py's sway
+    readout).
     """
     return torch.square(env.scene[asset_name].data.projected_gravity_b.torch[:, 1])
 
@@ -203,8 +205,9 @@ def feet_width(
     """Penalize a step width (feet apart across the pelvis heading) more than ``tolerance`` from
     ``target``, in metres, while walking.
 
-    The hips are 20 cm apart; the waddling policies put their feet 18-22 cm apart walking and
-    28-31 cm at 1 m/s, so the pelvis had to travel 8-10 cm side to side to stay over each foot.
+    From Marvin Bot, whose hips are 20 cm apart: its waddling policies put their feet 18-22 cm
+    apart walking and 28-31 cm at 1 m/s, so the pelvis had to travel 8-10 cm side to side to stay
+    over each foot. The mini's hips are 9 cm apart (the target in velocity_env_cfg.py).
     """
     asset = env.scene[asset_cfg.name]
     feet = asset.data.body_pos_w.torch[:, asset_cfg.body_ids, :2]  # (N, 2, 2)
