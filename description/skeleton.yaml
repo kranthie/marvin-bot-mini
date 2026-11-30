@@ -99,8 +99,8 @@ collisions:
   - {link: left_thigh_link,     xyz: [0, 0, -0.040],      size: [0.045, 0.05, 0.06]}
   - {link: left_shin_link,      xyz: [0, 0, -0.060],      size: [0.045, 0.05, 0.09]}
   - {link: left_foot_link,      xyz: [0.012, 0, -0.023],  size: [0.10, 0.055, 0.010]}
-  - {link: torso_link,          xyz: [0, 0, 0.090],       size: [0.09, 0.14, 0.15]}
-  - {link: torso_link,          xyz: [-0.0665, 0, 0.109], size: [0.043, 0.056, 0.047]}  # the e-stop's pod and guard ears
+  - {link: torso_link,          xyz: [-0.0045, 0, 0.090], size: [0.099, 0.14, 0.15]}   # to the back shell, the e-stop's panel flush in it
+  - {link: torso_link,          xyz: [-0.084, 0, 0.152],  size: [0.060, 0.111, 0.028]}  # the carry handle
   - {link: head_link,           xyz: [0.005, 0, 0.030],   size: [0.075, 0.075, 0.075]}
   - {link: left_upper_arm_link, xyz: [-0.010, 0, -0.025],  size: [0.05, 0.045, 0.07]}
   - {link: left_forearm_link,   xyz: [-0.010, 0, -0.045], size: [0.05, 0.04, 0.07]}

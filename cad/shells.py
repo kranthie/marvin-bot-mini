@@ -338,10 +338,10 @@ def servo_case(j):
 
 def torso_contents(frames):
     """What the torso shell is fitted round: the frame (inside the side walls), the computer,
-    battery and neck servo. The e-stop's pod stands out through the back; the power board sits
+    battery and neck servo. The e-stop's bezel goes through the back; the power board sits
     in the room the chest's bulge leaves (torso_shells checks it)."""
     tor = frames["torso"] ^ span((-BIG, BIG), (-55.0, 55.0), (-BIG, BIG))
-    tor = tor - span((-BIG, -34.0), (-BIG, BIG), _pod_z(0.0))
+    tor = tor - span((-BIG, frame.BACK_X), (-BIG, BIG), _pod_z(0.0))
     return [
         tor,
         span(*[(lo + 0.5, hi - 0.5) for lo, hi in frame.COMPUTER]),  # the computer, on end
@@ -351,7 +351,8 @@ def torso_contents(frames):
 
 
 def _pod_z(gap):
-    return (frame.ESTOP_Z - frame.POD[1] - gap, frame.ESTOP_Z + frame.POD[1] + gap)
+    h = max(frame.POD[1], frame.BEZEL / 2) + gap
+    return (frame.ESTOP_Z - h, frame.ESTOP_Z + h)
 
 
 def _inside(poly, p):
@@ -550,11 +551,20 @@ def torso_shells(frames):
         white = white - rbox_y((34.0, 30.0, 58.0), (0.0, sy * 60.0, 177.5), 8.0)
     fx = co.bounding_box()[3] + PANEL_PROUD
     white = white - rbox3((24.0, 32.0, 5.0), (fx - 8.0, 0.0, 192.0), 2.4)  # the light slot
-    for z in np.arange(181.0, 200.0, 4.5):  # the back's vents, over the e-stop's pod
+    for z in np.arange(181.0, 200.0, 4.5):  # the back's vents, over the e-stop
         white = white - rbox3((20.0, 30.0, 2.2), (-50.0, 0.0, z), 1.0)
-    # the pod through the back, 0.6 mm clear all round
-    white = white - span((-BIG, -30.0), (-frame.EAR[1] - 0.6, frame.EAR[1] + 0.6), _pod_z(0.6))
+    # the e-stop's round bezel through the back, 0.6 mm clear all round
+    assert frame.SHELL_T == SKIN, "the bezel is as deep as the shell"
+    white = white - cyl(frame.BEZEL + 1.2, 20.0, "x", (frame.ESTOP_FACE + 2.0, 0, frame.ESTOP_Z))
+    # and the handle's posts through it, 1 mm clear
+    grip = frames["back_handle"].minkowski_sum(mf.Manifold.sphere(1.0, 12))
+    white = white - (
+        grip ^ span((-BIG, frame.BACK_X - frame.HANDLE_PAD[2] - 0.5), (-BIG, BIG), (-BIG, BIG))
+    )
     white = white ^ half("z", 1, 41.0)
+    # the e-stop's pod trimmed 0.3 mm clear of the shell where the shell curves in under it
+    near = span((-BIG, frame.BACK_X), (-BIG, BIG), _pod_z(2.0))
+    frames["torso"] = frames["torso"] - (white ^ near).minkowski_sum(mf.Manifold.sphere(0.3, 8))
     board = span(*frame.POWER_BOARD)
     assert (board ^ white).volume() < 1e-3 and (board - inner).volume() < 1e-3, "power board"
     dark = (union(*bo, core_o) - inner - co) ^ half("z", 1, 41.0)
@@ -567,10 +577,10 @@ def torso_shells(frames):
         Mount("torso", (24.5, -ws, 128.0), (0, -1, 0), "snap", "z"),
     ]
     m_chest_b = [
-        Mount("torso", (-34.0, 30.0, 207.0), (-1, 0, 0), "screw"),
-        Mount("torso", (-34.0, -30.0, 207.0), (-1, 0, 0), "screw"),
-        Mount("torso", (-30.5, ws, 128.0), (0, 1, 0), "snap", "z"),
-        Mount("torso", (-30.5, -ws, 128.0), (0, -1, 0), "snap", "z"),
+        Mount("torso", (frame.BACK_X, 30.0, 207.0), (-1, 0, 0), "screw"),
+        Mount("torso", (frame.BACK_X, -30.0, 207.0), (-1, 0, 0), "screw"),
+        Mount("torso", (frame.BACK_X + 3.5, ws, 128.0), (0, 1, 0), "snap", "z"),
+        Mount("torso", (frame.BACK_X + 3.5, -ws, 128.0), (0, -1, 0), "snap", "z"),
     ]
     m_belly_f = [
         Mount("torso", (26.0, 0.0, 45.5), (1, 0, 0), "screw"),
@@ -578,8 +588,8 @@ def torso_shells(frames):
         Mount("torso", (24.5, -ws, 60.0), (0, -1, 0), "snap", "z"),
     ]
     m_belly_b = [
-        Mount("torso", (-30.5, ws, 60.0), (0, 1, 0), "snap", "z"),
-        Mount("torso", (-30.5, -ws, 60.0), (0, -1, 0), "snap", "z"),
+        Mount("torso", (frame.BACK_X + 3.5, ws, 60.0), (0, 1, 0), "snap", "z"),
+        Mount("torso", (frame.BACK_X + 3.5, -ws, 60.0), (0, -1, 0), "snap", "z"),
     ]
     out = []
     for name, mat, sh, mounts in (

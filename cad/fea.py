@@ -7,7 +7,9 @@ on the follower horn (a bearing: the horn turns on the case's boss). A
 part is held where it is driven (its parent joint's patches) and loaded where the next link
 hangs on it, with the load cases: a landing (3 x body weight up at the ankle, 0.5 x fore-aft,
 0.3 x sideways), a sideways fall onto the knee (1 x body weight), a hand catch (0.5 x body weight
-up at the hand, 0.25 x fore-aft, 0.15 x sideways), the head dropping (10 g) and each joint's stall
+up at the hand, 0.25 x fore-aft, 0.15 x sideways), the head dropping (10 g), the carry handle
+(held by its pads: 2 x body weight up at its grip, 3 x onto it in a fall on the back, 1 x
+sideways) and each joint's stall
 torque (or its torque limit, robot.yaml), as a force and moment on the loaded patches, tied
 together as one rigid body (the next link); a bearing takes no torque about its own axis. The
 body weight is the robot's with its shells. Linear elastic, quadratic tetrahedra (fTetWild
@@ -398,13 +400,25 @@ def groups(parts) -> dict[str, list]:
     for p in parts:
         if p.material not in YIELD_MPA or p.link.startswith("right_") or not p.extra.get("ifaces"):
             continue
-        out.setdefault(p.link, []).append(p)
+        out.setdefault("back_handle" if p.name == "back_handle" else p.link, []).append(p)
     return out
 
 
 def cases(link: str, group: list, mass: float, peak: dict, joints: dict, origin: dict):
     """(case, held joints, loaded joints, force N, moment N·mm, about mm) for a link."""
     w = mass * 9.81
+    if link == "back_handle":  # held by its pads; carried, fallen on, knocked at its grip
+        from . import frame  # noqa: PLC0415
+
+        o, grip = origin["torso_link"], np.array([frame.HANDLE_X, 0.0, frame.HANDLE_Z])
+        return [
+            (case, ["handle_pads"], ["handle_grip"], f * w, np.zeros(3), grip - o)
+            for case, f in (
+                ("carry (2 x weight)", np.array([0.0, 0.0, 2.0])),
+                ("fall on the back (3 x)", np.array([3.0, 0.0, 0.0])),
+                ("knock sideways (1 x)", np.array([0.0, 1.0, 0.0])),
+            )
+        ]
     o = origin[link]
     child = {v["parent"]: k for k, v in joints.items() if not k.startswith("right_")}
     children = [k for k, v in joints.items() if v["parent"] == link and not k.startswith("right_")]

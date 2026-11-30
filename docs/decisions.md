@@ -2,6 +2,42 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-11-30: tracker v4, level feet, weighted clips, servo spread
+
+The retargeted squat sank the stance feet 3.4 cm into the floor at its bottom; `fix_balance.py`
+now holds them at their standing height as it balances the pose. ProtoMotions draws clips in
+proportion to the packaged file's weights, and its evaluator only re-weights clips that fall, so
+the squat and pick-up, which stay upright but short, are weighted four times and the two-hand wave
+three times (`weight_motions.py`). And each training robot gets its own servos: a Newton simulator
+added by `setup_protomotions.py` spreads each joint's stiffness and damping with the servo model's
+motor constant, resistance and gain (±10%) and the pack voltage, as in Isaac Lab. Tracker v4 is
+v3b warm-started 1,500 epochs with all three. Checked in MuJoCo on the current model (4.06 kg): 29
+of 30 upright as before; the squat down to 0.23 m (0.26 m before; the reference 0.15 m), the
+hardest-working joint at 61% of rated (71%), the wrist clips' hands within 1.1-4.0 cm (1.6-5.2).
+The two-hand wave still falls: the servo spread was the last training-side change suggested for
+it, so it is left as a gap between the simulators for the hardware to settle.
+
+## 2026-11-30: a deeper back with the e-stop flush, and a carry handle that guards it
+
+The e-stop's pod stood 9 mm proud of the back shell with guard ears either side of the head, which
+looked like an afterthought. The torso's back plate moves 12.6 mm further back (its outer face at
+x = -46.6 mm), so the back shell meets the switch's panel: the panel is a round white bezel, 50 mm
+across, flush in a matching hole in the shell, and the pod behind it is hidden. The battery's bay
+is that much deeper behind the battery. Putting the shell itself in front of the switch, as its
+panel, was not taken: the switch would then go in only after the shell, its clamp screws reached
+from deep inside the torso.
+
+The guard ears give way to a carry handle (`back_handle`, printed in PETG like the frame): a round 16 mm
+grip across the back above the switch, on two posts that flare into pads bolted to the back
+plate's edges from inside (two M2 inserts each). It stands 51 mm out from the back, 20 mm past the
+switch's head, with 43 mm behind the grip for the fingers. Lying on its back, the robot rests on
+the grip and its hips and the head stays clear: 18.8 mm off the floor with the legs straight,
+15.2 mm with them raised (measured on the CAD). A loop all round the switch would also guard it
+from an edge underneath, but was bulkier; the handle at 41 mm out left 11 mm, too little on carpet.
+The handle has its own stress cases: held by its pads, twice the robot's weight up at its grip, three
+times onto it in a fall on the back, once sideways. The robot is 3.71 kg bare and 4.06 kg with the
+shells (the limit is 4.1 kg), the handle counted as solid at 57 g; printed with infill it is less.
+
 ## 2026-11-29: the e-stop in a pod on the back, the power board in the chest
 
 The e-stop is a 22 mm mushroom switch (40 mm head, 42 mm behind its panel: a 40 mm square base,

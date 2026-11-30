@@ -1,6 +1,6 @@
 # Safety
 
-Marvin Bot Mini weighs about 3.9 kg and runs on a 3S lithium battery. It is far less dangerous than a full-size humanoid, but its servos can pinch fingers, it can fall onto things or off a table, and a damaged or mischarged lithium pack can start a fire. These rules apply from the first servo bench test onward and will grow with each phase.
+Marvin Bot Mini weighs about 4.1 kg and runs on a 3S lithium battery. It is far less dangerous than a full-size humanoid, but its servos can pinch fingers, it can fall onto things or off a table, and a damaged or mischarged lithium pack can start a fire. These rules apply from the first servo bench test onward and will grow with each phase.
 
 > [!WARNING]
 > Nothing described below has been built or tested yet. These notes are a starting point, not a

@@ -22,8 +22,8 @@ from dataclasses import replace
 import manifold3d as mf
 import numpy as np
 
+from . import hardware, sts
 from . import servo as sv
-from . import sts
 from .hardware import Hw, Item
 from .layout import JOINTS, ORIGIN, RANGES, SERVOS, to_link
 from .lib import (
@@ -533,7 +533,9 @@ def foot_sole() -> Part:
 TORSO_SIDE_Y = 51.0  # inner face of the side frames at the chest, round the shoulder pitch servos
 WAIST_SIDE_Y = 41.5  # inner face of the side frames below the chest: the computer stands on end
 FLARE_Z = (140.0, 166.0)  # the side frames step out from the waist to the chest between these
-MID_X = -11.6  # the middle plate's back face (2 mm thick): the battery's 20 mm bay behind it
+MID_X = -11.6  # the middle plate's back face (2 mm thick): the battery's bay behind it
+BACK_X = -46.6  # the back plate's outer face: 12.6 mm further back than before, so the e-stop fits
+# flush with the back shell (decisions 2026-11-30)
 COMPUTER = ((-7.0, 30.0), (-40.5, 40.5), (49.0, 150.0))  # on end: 79 across, 100 tall
 # The carrier board's four mounting holes (y, z): 86 x 58 mm apart, 4.1 mm in from the camera
 # connectors' edge (up, towards the head) and the edge opposite the ports (the ports' edge on the
@@ -544,20 +546,28 @@ PORT_RIM = 3.0  # the rim on the left side frame's strip in front of the ports' 
 BATTERY = ((-31.5, -11.6), (-30.0, 30.0), (66.0, 136.0))  # behind the middle plate, 4 mm under
 # the e-stop's contact block
 STRAP_W = 14.0  # the battery straps' slots: for 1/2 in (12.7 mm) hook-and-loop ties
-# The e-stop: a 22 mm mushroom switch (latching, twist to release) standing out of the back in a
-# pod. Behind its panel it takes 42 mm: a 40 mm square base, then a 30 x 29 mm contact block. The
-# block runs in over the battery, under the neck servo (39 mm between them), and the base sits
-# in the pod, behind the neck servo, so the pod's face is 9 mm proud of the back shell.
+# The e-stop: a 22 mm mushroom switch (latching, twist to release) out of the back, its panel
+# flush with the back shell. Behind its panel it takes 42 mm: a 40 mm square base, then a 30 x
+# 29 mm contact block. The block runs in over the battery, under the neck servo (39 mm between
+# them); the base sits in a shallow pod on the back plate, behind the neck servo.
 ESTOP_Z = 154.0  # its axis (world z, at y = 0)
-ESTOP_FACE = -54.0  # the pod's face, the switch's 3 mm panel (it takes up to 6)
+ESTOP_FACE = -54.0  # the pod's face, the switch's 3 mm panel (it takes up to 6), in the shell
 ESTOP_HEAD = 30.5  # the head stands this far out of the panel
 ESTOP_BASE = 41.5  # the pod's cavity round the base, open into the torso: the base goes in
 # from inside, then the contact block clips onto it
 POD = (23.25, 23.25)  # the pod's half width and half height: 2.5 mm walls
-# Two guard ears either side of the head, 3.5 mm past it: lying on its back the robot rests on
-# them, not on the head (which would latch it off); a thumb presses between them, and the head
-# twists free from above and below
-EAR = (22.75, 27.75, 11.0, 3.5)  # inner y (in the pod's wall), outer y, half height, past the head
+BEZEL = 50.0  # the pod's face: a round bezel through the back shell, flush with it
+SHELL_T = 1.4  # the back shell, the bezel's depth (cad/shells.py SKIN)
+# The carry handle (back_handle): a grip across the back above the e-stop, on two posts bolted
+# to the back plate's edges from inside. It stands far enough out that the robot lying on its
+# back rests on the grip and its hips, the e-stop's head clear of the floor (decisions
+# 2026-11-30); the grip is round, 16 mm across, with 43 mm behind it for the fingers.
+HANDLE_Z = 196.0  # the grip's and posts' centre line
+HANDLE_Y = 46.0  # the posts' centre lines
+HANDLE_X = -105.0  # the grip's centre line
+HANDLE_SEC = (8.0, 8.0)  # the grip's and posts' half thickness (x or y) and half height (z)
+HANDLE_PAD = ((38.0, 54.0), (183.0, 211.0), 4.5)  # each pad's y and z, and its thickness
+HANDLE_SCREWS = ((48.5, 189.0), (48.5, 205.0))  # (y, z), into inserts in the pads
 # The power board (fuses, relay, terminal strip, the upper bus adapter) on a plate in the chest,
 # above the computer and in front of the shoulder servos, between the side frames
 POWER_PLATE_X = 16.5  # the plate's back face, 2.5 mm thick
@@ -577,13 +587,13 @@ def torso() -> Part:
         hub,
         skirt("waist_yaw", HUB_R, [], 0.6),
         plate(
-            rounded(rect2(-34.0, 28.0, -WAIST_SIDE_Y - 3, WAIST_SIDE_Y + 3), 6.0), "z", 42.0, 3.0
+            rounded(rect2(BACK_X, 28.0, -WAIST_SIDE_Y - 3, WAIST_SIDE_Y + 3), 6.0), "z", 42.0, 3.0
         ),
     )
     floor = floor - plate(rounded(rect2(-26.0, -12.0, -40.0, 40.0), 4.0), "z", 40.0, 10.0)
     # the front edge slants back above the chest, inside the shell's bevelled front corners
     side_cs = rounded(
-        poly([(-34.0, 42.0), (28.0, 42.0), (28.0, 150.0), (8.0, 212.0), (-34.0, 212.0)]), 6.0
+        poly([(BACK_X, 42.0), (28.0, 42.0), (28.0, 150.0), (8.0, 212.0), (BACK_X, 212.0)]), 6.0
     )
     side_cs = side_cs - rounded(
         rect2(-24.0, 12.0, 56.0, 132.0), 4.0
@@ -614,7 +624,7 @@ def torso() -> Part:
     rim = span((18.5, 25.0), (WAIST_SIDE_Y + 3.0, WAIST_SIDE_Y + 3.0 + PORT_RIM), (42.0, 150.0))
     sides = union(union(side, rim) - ports, side.mirror([0, 1, 0]))
     top_cs = poly(
-        [(-34.0, -54.0), (8.0, -54.0), (28.0, -34.0), (28.0, 34.0), (8.0, 54.0), (-34.0, 54.0)]
+        [(BACK_X, -54.0), (8.0, -54.0), (28.0, -34.0), (28.0, 34.0), (8.0, 54.0), (BACK_X, 54.0)]
     )
     top = plate(windowed(rounded(top_cs, 6.0), 9.0), "z", 209.0, 2.5)
     wo, to = WAIST_SIDE_Y + 3, TORSO_SIDE_Y + 3
@@ -631,21 +641,15 @@ def torso() -> Part:
         ]
     )
     back_out = rounded(back_out, 6.0)
-    back = plate(windowed(back_out, 9.0), "x", -34.0, 2.5)
+    back = plate(windowed(back_out, 9.0), "x", BACK_X, 2.5)
     # the e-stop's pod on a band across the back plate's window
     ez, (pw, ph) = ESTOP_Z, POD
     band = back_out ^ rect2(-BIG, BIG, ez - ph, ez + ph)
-    back = union(back, plate(band, "x", -34.0, 2.5))
-    pod = rbox((-33.0 - ESTOP_FACE, 2 * pw, 2 * ph), ((ESTOP_FACE - 33.0) / 2, 0, ez), 3.0, "x")
-    tip = ESTOP_FACE - ESTOP_HEAD - EAR[3]
-    for sy in (1, -1):
-        ear = rbox(
-            (-50.0 - tip, EAR[1] - EAR[0], 2 * EAR[2]),
-            ((tip - 50.0) / 2, sy * (EAR[0] + EAR[1]) / 2, ez),
-            2.5,
-            "y",
-        )
-        pod = union(pod, ear)
+    back = union(back, plate(band, "x", BACK_X, 2.5))
+    # the pod behind the shell, its face a round bezel through it
+    fx = ESTOP_FACE + SHELL_T + 0.1
+    pod = rbox((BACK_X + 1.0 - fx, 2 * pw, 2 * ph), ((fx + BACK_X + 1.0) / 2, 0, ez), 3.0, "x")
+    pod = union(pod, cyl(BEZEL, fx + 0.5 - ESTOP_FACE, "x", ((ESTOP_FACE + fx + 0.5) / 2, 0, ez)))
     # the power board's plate, its ends in the side frames where they flare out to the chest
     fy = WAIST_SIDE_Y + (151.0 - z0) / (z1 - z0) * (TORSO_SIDE_Y - WAIST_SIDE_Y) + 1.0
     ty = TORSO_SIDE_Y + 1.0
@@ -678,13 +682,17 @@ def torso() -> Part:
     m = union(floor, deep, sides, top, back, mid, standoffs, c_n, c_sl, c_sr, pod, power)
     # the pod's cavity round the switch's base, and its panel's 22.3 mm hole with the key notch
     b = ESTOP_BASE / 2
-    m = m - span((ESTOP_FACE + 3.0, -31.0), (-b, b), (ez - b, ez + b))
+    m = m - span((ESTOP_FACE + 3.0, BACK_X + 3.0), (-b, b), (ez - b, ez + b))
     m = m - cyl(22.3, 10.0, "x", (ESTOP_FACE + 2.0, 0, ez))
     m = m - span((ESTOP_FACE - 1.0, ESTOP_FACE + 5.0), (-1.6, 1.6), (ez, ez + 12.1))
+    # the handle's screws through the back plate's edges, into its pads
+    for sy in (1, -1):
+        for yy, zz in HANDLE_SCREWS:
+            m = m - cyl(2.4, 6.0, "x", (BACK_X + 1.25, sy * yy, zz))
     # the waist's outer corners chamfered 3 mm, inside the belly shell's cut corners
     wo = WAIST_SIDE_Y + 3.0
     for sy in (1, -1):
-        for x0, sx in ((28.0, 1), (-34.0, -1)):
+        for x0, sx in ((28.0, 1), (BACK_X, -1)):
             tri = [(x0 - sx * 3.0, wo + 0.1), (x0 + sx * 0.1, wo + 0.1), (x0 + sx * 0.1, wo - 3.0)]
             pts = [(x, sy * y, z) for x, y in tri for z in (30.0, z0)]
             m = m - mf.Manifold.hull_points(np.array(pts))
@@ -869,6 +877,94 @@ def rounded_box(x, y, z):
 # --------------------------------------------------------------------------------- head
 
 
+def back_handle() -> Part:
+    """The carry handle: two posts from pads on the back plate's edges, through the back shell,
+    and the grip across between them, above the e-stop. A round section swept along a path with
+    rounded corners, the posts flaring into their pads; each pad takes two M2 x 3 inserts, the
+    screws driven from inside the torso through the back plate. Its stress check (cad/fea.py)
+    holds the pads' faces and loads the grip's middle."""
+    begin()
+    (py0, py1), (pz0, pz1), pt = HANDLE_PAD
+    a, c = HANDLE_SEC
+    r = 12.0  # the corners' radius
+    path = []  # (x, y, scale): the left post out from its pad, its corner, then half the grip
+    xs = BACK_X - 0.1 - 1.35 * a  # the flared end just short of the back plate
+    for t in np.linspace(0.0, 1.0, 12):
+        x = xs + t * (HANDLE_X + r - xs)
+        path.append((x, HANDLE_Y, 1.0 + 0.35 * max(0.0, 1.0 - t / 0.35) ** 2))
+    for ang in np.linspace(0.0, np.pi / 2, 10)[1:]:
+        path.append((HANDLE_X + r - r * np.sin(ang), HANDLE_Y - r + r * np.cos(ang), 1.0))
+    y_end = HANDLE_Y - r
+    for t in np.linspace(0.0, 1.0, 10)[1:]:
+        y = y_end * (1.0 - t)
+        path.append((HANDLE_X, y, 1.0))
+    path += [(x, -y, k) for x, y, k in reversed(path[:-1])]
+    blob = mf.Manifold.sphere(1.0, 32)
+    beads = [blob.scale([a * k, a * k, c * k]).translate([x, y, HANDLE_Z]) for x, y, k in path]
+    grip = union(*[hull(b0, b1) for b0, b1 in zip(beads[:-1], beads[1:], strict=True)])
+    items, pads = [], []
+    for sy in (1, -1):
+        pads.append(
+            rbox(
+                (pt, py1 - py0, pz1 - pz0),
+                (BACK_X - pt / 2, sy * (py0 + py1) / 2, (pz0 + pz1) / 2),
+                3.0,
+                "x",
+            )
+        )
+    m = union(grip, *pads)
+    for sy in (1, -1):
+        for yy, zz in HANDLE_SCREWS:
+            p = np.array([BACK_X, sy * yy, zz])
+            m = m - cyl(hardware.INSERT_OD[2.0], 4.0, "x", (BACK_X - 2.0, sy * yy, zz))
+            head = p + [2.5, 0.0, 0.0]
+            items += [
+                Item("M2 x 3 heat-set insert", hardware.insert(2.0, 3.0, p, (-1, 0, 0))),
+                Item(
+                    "M2 x 6 screw (handle)",
+                    hardware.screw(2.0, 6.0, head, (-1, 0, 0)),
+                    hardware.screw(2.0, 6.0, head, (-1, 0, 0), 0.1),
+                ),
+            ]
+    _HW[("handle", "")] = items
+    for sy in (1, -1):  # the stress check's patches: the pads' faces held, the grip loaded
+        _IF.append(
+            dict(
+                joint="handle_pads",
+                kind="face",
+                role="case",
+                centre=[BACK_X, sy * (py0 + py1) / 2, (pz0 + pz1) / 2],
+                axis=[1.0, 0.0, 0.0],
+                r0=0.0,
+                r1=7.0,
+                span=[-1.0, 1.0],
+            )
+        )
+    _IF.append(
+        dict(
+            joint="handle_grip",
+            kind="cyl",
+            role="ground",
+            centre=[HANDLE_X, 0.0, HANDLE_Z],
+            axis=[0.0, 1.0, 0.0],
+            r0=0.0,
+            r1=a,
+            span=[-20.0, 20.0],
+        )
+    )
+    hw = {"M2 x 3 heat-set insert": 4, "M2 x 6 screw (handle)": 4}
+    return Part(
+        "back_handle",
+        "torso_link",
+        "petg",
+        to_link(m, "torso_link"),
+        "torso_frame",
+        hardware=hw,
+        notes="printed lying on its back (the pads' faces down), with supports under the grip",
+        step=8,
+    )
+
+
 def neck_yoke() -> Part:
     begin()
     ny, npi = S("neck_yaw"), S("neck_pitch")
@@ -940,6 +1036,7 @@ def parts(wiring: bool = True) -> list[Part]:
         foot,
         foot_sole,
         torso,
+        back_handle,
         shoulder_bracket,
         shoulder_yoke,
         upper_arm,

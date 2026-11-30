@@ -43,8 +43,8 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] Flat walking: v3 passes the MuJoCo cross-check with the servo model (`sim/mujoco/check_policy.py`): walk 0.2 m/s, turn, stop; 0.3 m/s on an empty pack; knees at 60-81% of rated RMS (decisions 2026-11-10)
 - [x] ~~Flat v3 on a full pack with a short delay~~: flat v5 passes 12.6 V / 5 ms, with and without the shells
 - [x] Motion pipeline (`sim/motion/`): one tracker plays 30 skills, five for the wrists and pincers, upright in Newton in all and in the MuJoCo check on the servo model in 29, the hardest-working joint at 27-83% of rated RMS ([skills](skills.md), decisions 2026-11-11); retrained on the model with the shells, then with tolerances scaled to the mini, a command delay and balanced squat references: hardest-working joint at 19-71% (decisions 2026-11-29)
-- [ ] Two-hand wave: falls in MuJoCo (feet drift together), holds in Newton; foot friction (0.3-1.6) and a 0-20 ms command delay are randomised in training and did not close it; add servo-gain randomisation to ProtoMotions
-- [ ] Squat and pick-up to the reference's depth: the references are balanced now (`fix_balance.py`), but the tracker still stops 11 cm high with the legs at 40-43% of rated; try weighting the squat clips
+- [ ] Two-hand wave: falls in MuJoCo (feet drift together), holds in Newton; foot friction (0.3-1.6), a 0-20 ms command delay, servo-gain spread and drawing the clip three times as often did not close it (decisions 2026-11-30)
+- [ ] Squat and pick-up to the reference's depth: balanced references with level feet and the clips weighted four times bring the squat to 0.23 m (reference 0.15 m) (decisions 2026-11-30)
 - [x] Flat v6-v8 after the sole-height fix in the walking rewards (decisions 2026-11-29): none passes more checks than v5, which stays the walking policy
 - [ ] Rough ground: rough v2 (a penalty on torque bursts, `torque_burst`) climbs 1.5 and 3 cm stairs within the torque rule at 11.1 V / 10 ms and 10.5 V / 20 ms, but not on a full pack (a knee 66 ms over), nor 4 cm stairs, and it no longer turns on the flat; get-up task not started
 - [x] Stress check of the printed parts (`python -m cad.fea`, Marvin Bot's): the frame strengthened until every part but one reaches a safety factor of 2.2 on the strength between layers, the neck servos at a 30% torque limit; 3.59 kg bare, 3.86 kg with the shells (decisions 2026-11-11)
@@ -52,8 +52,9 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] Leads routed along the frame in printed clips, slots where they pass a wall (`python -m cad.wiring`; decisions 2026-11-27)
 - [x] Power wiring (`electrical/README.md`): the e-stop on a relay's coil, a 20 A fuse on the servo rail, a 5 A fuse and a 19 V boost regulator for the computer; each leg's 12 V tapped in past its bus adapter, which is rated 5 A (decisions 2026-11-28)
 - [ ] The power board's layout, and the leg leads' current measured on the first powered build
-- [x] The e-stop in the CAD: a 22 mm switch in a pod on the torso's back with guard ears, the power board on a plate in the chest (decisions 2026-11-29)
-- [ ] A carry handle on the back, built onto the e-stop's pod, and the get-up retrained with the pod
+- [x] The e-stop in the CAD: a 22 mm switch flush in a round bezel in the torso's back, the power board on a plate in the chest (decisions 2026-11-29, 2026-11-30)
+- [x] A carry handle across the back that keeps the e-stop off the floor when the robot lies on its back (decisions 2026-11-30)
+- [ ] The get-up retrained on the model with the handle
 - [ ] Lights: an LED strip and a diffuser behind the chest's slot and the head's two eye slots, and their wiring (decisions 2026-11-27)
 
 ## Open items to verify before ordering
