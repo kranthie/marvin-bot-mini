@@ -52,11 +52,11 @@
     <collision><origin xyz="0.012 0 -0.023"/><geometry><box size="0.1 0.055 0.01"/></geometry></collision>
   </link>
   <link name="torso_link">
-    <inertial><origin xyz="-0.00495194 -5.00474e-05 0.090306"/><mass value="1.1107"/><inertia ixx="0.00370332" ixy="-3.24401e-07" ixz="-4.63416e-05" iyy="0.00327181" iyz="6.53746e-07" izz="0.00182426"/></inertial>
+    <inertial><origin xyz="-0.00414164 -5.00474e-05 0.090306"/><mass value="1.1107"/><inertia ixx="0.00369652" ixy="-3.69444e-07" ixz="-6.31662e-05" iyy="0.00318958" iyz="6.53746e-07" izz="0.00174203"/></inertial>
     <visual><origin xyz="0.011 0 0.0545"/><geometry><box size="0.035 0.079 0.1"/></geometry><material name="body"><color rgba="0.19 0.20 0.23 1"/></material></visual>
     <visual><origin xyz="-0.0216 0 0.056"/><geometry><box size="0.02 0.06 0.07"/></geometry><material name="body"><color rgba="0.19 0.20 0.23 1"/></material></visual>
     <visual><origin xyz="0.0295 0 0.124"/><geometry><box size="0.021 0.06 0.034"/></geometry><material name="body"><color rgba="0.19 0.20 0.23 1"/></material></visual>
-    <visual><origin xyz="-0.049 0 0.109"/><geometry><box size="0.07 0.04 0.04"/></geometry><material name="body"><color rgba="0.19 0.20 0.23 1"/></material></visual>
+    <visual><origin xyz="-0.031 0 0.109"/><geometry><box size="0.036 0.028 0.028"/></geometry><material name="body"><color rgba="0.19 0.20 0.23 1"/></material></visual>
     <visual><geometry><mesh filename="../meshes/torso.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>
     <visual><geometry><mesh filename="../meshes/torso_cover_front.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>
     <visual><geometry><mesh filename="../meshes/torso_cover_back.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>

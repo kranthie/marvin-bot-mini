@@ -80,7 +80,7 @@ bodies:
   - {link: torso_link,               budget: battery,     mass: 0.220, xyz: [-0.0216, 0, 0.056],  size: [0.020, 0.06, 0.07]}   # three 18650s side by side, behind the computer
   - {link: pelvis,                   budget: electronics, mass: 0.040, xyz: [0.022, 0, 0.012],   size: [0.012, 0.028, 0.03]}  # IMU and leg bus adapters, stacked on the pelvis's front
   - {link: torso_link,               budget: electronics, mass: 0.080, xyz: [0.0295, 0, 0.124],  size: [0.021, 0.06, 0.034]}  # power board and upper bus adapter, on its plate in the chest
-  - {link: torso_link,               budget: electronics, mass: 0.050, xyz: [-0.049, 0, 0.109],  size: [0.07, 0.04, 0.04]}    # the e-stop switch, in its pod on the back
+  - {link: torso_link,               budget: electronics, mass: 0.050, xyz: [-0.031, 0, 0.109],  size: [0.036, 0.028, 0.028]}  # the e-stop switch, in its pod on the back (its body; the head outside)
   - {link: head_link,                budget: camera,      mass: 0.010, xyz: [0.027, 0, 0.020],   size: [0.006, 0.025, 0.025]}  # on the head frame's camera plate
   # harness and hardware, spread over the links they belong to (left mirrored)
   - {link: torso_link,               budget: harness,     mass: 0.020, xyz: [0, 0, 0.090],       size: [0.08, 0.13, 0.16]}
