@@ -7,7 +7,8 @@ Marvin Bot Mini's Isaac Lab 3.0 package: the articulation config with the servo 
 | `marvin_bot_mini/robot_cfg.py` | `MARVIN_BOT_MINI_CFG`: USD path, `ServoActuator` (the servo model of `sim/servo_model.py` with a 5-20 ms command delay and per-robot supply voltage and motor-constant spread), joint order and default stance from `robot.yaml`, IMU mount |
 | `convert_urdf.py` | Converts `description/urdf/marvin_bot_mini.urdf` to `usd/` (git-ignored) with Isaac Sim's URDF importer |
 | `check_robot.py` | Checks mass, joint order and limits, kinematics against MuJoCo, and that the servos hold the default stance |
-| `marvin_bot_mini/tasks/` | `MarvinBotMini-Velocity-Flat` and `MarvinBotMini-Velocity-Rough` (rough v1 and v2 trained, not yet within the torque rule) |
+| `marvin_bot_mini/tasks/` | `MarvinBotMini-Velocity-Flat`, `MarvinBotMini-Velocity-Rough` (rough v1 and v2 trained, not yet within the torque rule) and `MarvinBotMini-GetUp-Flat` (getting up from the floor; trained, does not get up yet) |
+| `../mujoco/check_getup.py` | The MuJoCo check of an exported get-up policy: dropped face down and face up, does it stand within the torque rule |
 | `export_policy.py` | Exports a checkpoint to `policy.onnx` plus `policy.json` (joint order, default pose, action scale, observation layout) |
 | `../mujoco/check_policy.py` | The MuJoCo cross-check of an exported policy with the same servo model: walk, turn, stop, fast walk or steps; `--render` saves an animation |
 
@@ -87,6 +88,21 @@ python sim/mujoco/check_policy.py <IsaacLab>/logs/rsl_rl/marvin_bot_mini_flat/<r
 A run takes about 0.47 s an iteration on the GPU above (about 25 minutes for 3000), with rsl_rl's
 default seed. Trained policies are not committed.
 
+## Getting up
+
+`MarvinBotMini-GetUp-Flat` (`tasks/getup_env_cfg.py`) starts most episodes with the robot
+dropped on its front or back (`events.reset_lying`; a tenth standing, and `crouch_share` of them
+in a balanced crouch) and pays it for an upright pelvis at standing height, then for the default
+stance, still; the policy drives the legs, the waist and the arms, which push off the floor. The
+servo torque rule is penalised as for walking. No episode ends early: a robot that falls again
+gets up again.
+
+```bash
+uv run --no-sync isaaclab train --rl_library rsl_rl --task MarvinBotMini-GetUp-Flat --num_envs 4096 --max_iterations 1500
+uv run --no-sync python <repo>/sim/isaaclab/export_policy.py --task MarvinBotMini-GetUp-Flat --checkpoint <run>/model_1499.pt
+python sim/mujoco/check_getup.py <run>/exported --covers   # this repo's venv; --render to see a trial
+```
+
 ## Results
 
 | Policy | Training | MuJoCo cross-check (`sim/mujoco/check_policy.py`) |
@@ -99,8 +115,15 @@ default seed. Trained policies are not committed.
 | flat v6 | 1500 iterations from v5 after the sole-height fix (the rewards had measured the sole from the ankle pitch axis, 2.2 cm too high), the clearance target left at 3.5 cm, now from the sole | lifts 2.5 cm, 3.6 steps/s, 12-14 cm steps; with the shells fails 3 of 5 (a knee above the rule for up to 60 ms, 5% of the time at 0.3 m/s); without them fails 12.6 V / 5 ms on the turn |
 | flat v7 | 1000 iterations from v5, the clearance target set to 5.7 cm from the sole (what v4 and v5 were trained to before the fix) | lifts 3.7 cm, 17 cm steps; fails 7 of 10, a knee above the rule for 52-78 ms |
 | flat v8 | 1000 iterations from v7, torque-rule penalty weight 4 | lifts 4.5-4.7 cm, 2.5 steps/s, 19-21 cm steps; passes 7 of 10; with the shells fails 11.1 V / 10 ms seed 2 (an ankle pitch for 54 ms) and 12.6 V / 5 ms (a knee for 56 ms). Flat v5 stays the walking policy: re-checked on the current model it still passes all five checks with the shells |
+| flat v9 | 1000 iterations from v5 on the model with the deeper back, the e-stop and the carry handle (4.06 kg with the shells; the USD converted again), the torque-burst penalty at -2 (`env.rewards.torque_burst.weight=-2.0`) | v5 failed 3 of 5 with the shells on this model (a knee above the rule for 52-68 ms). v9 passes 9 of 10; with the shells on a full pack a knee stays above the rule for 54 ms |
+| flat v9b | 500 iterations from v9, the burst penalty at -4 | passes the full pack; with the shells on an empty pack at 0.3 m/s it turns at 0.21 rad/s for 0.6 |
+| flat v9c | 500 iterations from v9, the burst penalty at -3 | **passes all ten checks** (11.1 V / 10 ms on seeds 0-2, 10.5 V / 20 ms with 0.3 m/s, 12.6 V / 5 ms; with and without the shells), which no earlier policy did; 2.2 steps/s, 19-21 cm steps (26 cm at 0.3 m/s), 4.7-5.4 cm lift, the hip rolls the hardest-working at 39-44% of rated RMS; above the torque rule at most 1.4% of the time, 20 ms at a stretch. The walking policy |
 | rough v1 | the rough task from scratch on the model with the shells, staged as flat v4: 3000 iterations without the torque penalties, 2000 with them, 1500 with the broader clearance reward (stage 1 to a 3.5 cm clearance target, the later stages to 5.7 cm), then 1500 with the torque-rule penalty at weight 4 | after stage 3: terrain level 1.7, a fifth of the episodes ending in a fall; in MuJoCo with the shells it climbs and comes down 1.5, 3 and 4 cm stairs, but a knee stays above the torque rule for 58-164 ms, and on flat ground for 58 ms (4.8 cm lift, 2.5 steps/s). After stage 4: terrain level 2.2; passes the 3 cm stairs, fails 1.5 cm (a knee for 58 ms) and no longer climbs 4 cm; on flat ground a knee is above the rule for 52 ms. Not yet a usable policy |
 | rough v2 | rough v1 after stage 3, 1500 iterations with the torque-burst penalty (`torque_burst`, off by default: `env.rewards.torque_burst.weight=-2.0`), which charges each control step a joint stays above 95% of the rule's peak past 20 ms | terrain level 1.5; in MuJoCo with the shells it climbs and comes down 1.5 and 3 cm stairs within the rule at 11.1 V / 10 ms and 10.5 V / 20 ms, but on a full pack (12.6 V / 5 ms) a knee stays above it for 66 ms on 3 cm; it no longer climbs 4 cm and barely turns on the spot (0.05 of 0.6 rad/s). At weight 0.5 it turns but walks 0.27 m/s for 0.2 and breaks the rule on 3 cm stairs; a further 1000 iterations at 90% of the peak passed the full pack and failed 3 cm at 11.1 V (a hip roll for 76 ms). The bursts land within tens of ms of the 50 ms allowance either way: stair climbing at 3.9 kg sits at the rule's edge. Not yet a usable policy |
+| get-up v1 | `MarvinBotMini-GetUp-Flat` from scratch on the model with the shells, 1500 iterations, the torque penalties off | learned to stand on its head and feet in an inverted V (the pelvis-height reward paid it): that reward is now scaled by how upright the pelvis is |
+| get-up v1b, v1c | 1500 iterations from scratch, then 1500 more with the stood-pose reward widened (std 1.5 rad, weight 4) | gets up to kneeling, upright, in about a second from face down or face up, and stays there; in MuJoCo every trial ends kneeling, its ankle rolls held against their limits (288% of rated): with the torque penalties off nothing stopped it |
+| get-up v2 | 1500 iterations from v1c on the model with the handle, the torque penalties on | the standing reward fell to nothing while the torque penalties stayed high: stopped |
+| get-up v3 | 1500 iterations from v1c, 30% of the episodes starting from a balanced crouch (`crouch_share`, feet flat, knee 90°), the torque penalties off | stands from the crouch in training, but from the floor it still kneels, in Isaac Lab and in MuJoCo. Not yet a usable policy: getting from kneeling to the feet needs more than reward shaping, likely a reference motion to track |
 
 The checkpoint of flat v3 resumed flat v2 (`--checkpoint` with v2's `model_2999.pt`); the task
 config at each stage is in the git history. Flat v4 is staged the same way, but on the command

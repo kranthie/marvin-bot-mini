@@ -23,3 +23,14 @@ gym.register(
         "default_agent": "rsl_rl",
     },
 )
+
+gym.register(
+    id="MarvinBotMini-GetUp-Flat",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.getup_env_cfg:MiniGetUpEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{__name__}.agents:MiniGetUpPPORunnerCfg",
+        "default_agent": "rsl_rl",
+    },
+)

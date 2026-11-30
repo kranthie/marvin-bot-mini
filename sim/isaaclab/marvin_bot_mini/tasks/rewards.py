@@ -251,3 +251,44 @@ def feet_width(
     width = torch.abs(torch.sum((feet[:, 0] - feet[:, 1]) * side, dim=1))
     moving = torch.linalg.norm(env.command_manager.get_command(command_name), dim=1) > 0.1
     return torch.clamp(torch.abs(width - target) - tolerance, min=0.0) * moving
+
+
+def upright(env, asset_name: str = "robot") -> torch.Tensor:
+    """The pelvis's uprightness, 0 lying or upside down to 1 upright: minus gravity's z in the
+    pelvis frame, clamped at 0 (get-up task)."""
+    g = env.scene[asset_name].data.projected_gravity_b.torch
+    return torch.clamp(-g[:, 2], min=0.0)
+
+
+def pelvis_up(env, target: float, asset_name: str = "robot") -> torch.Tensor:
+    """The pelvis's height above the floor as a fraction of ``target``, 0 to 1, times its
+    uprightness (get-up task). Paid for height alone, a first policy propped its pelvis up at
+    standing height head down on its arms."""
+    asset = env.scene[asset_name]
+    z = asset.data.root_pos_w.torch[:, 2] - env.scene.env_origins[:, 2]
+    up = torch.clamp(-asset.data.projected_gravity_b.torch[:, 2], min=0.0)
+    return torch.clamp(z / target, 0.0, 1.0) * up
+
+
+def _stood(env, target: float, asset_name: str) -> torch.Tensor:
+    asset = env.scene[asset_name]
+    z = asset.data.root_pos_w.torch[:, 2] - env.scene.env_origins[:, 2]
+    return (z > 0.9 * target) & (-asset.data.projected_gravity_b.torch[:, 2] > 0.95)
+
+
+def stood_pose(env, asset_cfg: SceneEntityCfg, target: float, std: float = 0.5) -> torch.Tensor:
+    """Once up (pelvis above 90% of ``target``, within 18 degrees of upright), how close the
+    joints are to the default stance: exp(-sum of squared errors / std^2), else 0 (get-up)."""
+    asset = env.scene[asset_cfg.name]
+    q = asset.data.joint_pos.torch[:, asset_cfg.joint_ids]
+    q0 = asset.data.default_joint_pos.torch[:, asset_cfg.joint_ids]
+    near = torch.exp(-torch.sum(torch.square(q - q0), dim=1) / std**2)
+    return near * _stood(env, target, asset_cfg.name)
+
+
+def stood_still(env, target: float, asset_name: str = "robot") -> torch.Tensor:
+    """Once up, the pelvis's squared speed and angular speed: stand still (get-up task)."""
+    asset = env.scene[asset_name]
+    v = torch.sum(torch.square(asset.data.root_lin_vel_b.torch), dim=1)
+    w = torch.sum(torch.square(asset.data.root_ang_vel_b.torch), dim=1)
+    return (v + 0.1 * w) * _stood(env, target, asset_name)

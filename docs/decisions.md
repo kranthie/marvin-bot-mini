@@ -2,6 +2,23 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-11-30: walking v9c on the model with the handle; the get-up not solved yet
+
+On the model with the deeper back, the e-stop and the carry handle (4.06 kg with the shells, the
+mass further back), flat v5 failed three of its five MuJoCo checks: a knee over the torque rule
+for 52-68 ms at a stretch (50 allowed). Fine-tuned from v5 with the torque-burst penalty, 1000
+iterations at -2 and 500 more at -3, flat v9c passes all ten checks, with and without the shells,
+which no earlier policy did, and becomes the walking policy. At -4 the policy kept the rule but
+turned too slowly on an empty pack.
+
+The get-up task (`MarvinBotMini-GetUp-Flat`) learns to get from the floor to kneeling upright in
+about a second, face down or face up, and stops there. Trained without the torque penalties, it
+also learned to hold the ankle rolls against their limits; with them, standing stopped paying.
+Starting a third of the episodes from a balanced crouch taught it to stand from the crouch, but
+not to get from the kneel to the crouch. The next step is to give it a motion to follow (a
+get-up clip for the tracker) rather than more reward terms; the task and its MuJoCo check stay in
+the repo, the policy marked not working.
+
 ## 2026-11-30: tracker v4, level feet, weighted clips, servo spread
 
 The retargeted squat sank the stance feet 3.4 cm into the floor at its bottom; `fix_balance.py`

@@ -62,3 +62,13 @@ class MiniRoughPPORunnerCfg(MiniFlatPPORunnerCfg):
         self.experiment_name = "marvin_bot_mini_rough"
         self.actor.hidden_dims = [512, 256, 128]
         self.critic.hidden_dims = [512, 256, 128]
+
+
+@configclass
+class MiniGetUpPPORunnerCfg(MiniRoughPPORunnerCfg):
+    def __post_init__(self):
+        super().__post_init__()
+        self.max_iterations = 3000
+        self.experiment_name = "marvin_bot_mini_getup"
+        # the mirror augmentation maps the walking tasks' observations, not these
+        self.algorithm.symmetry_cfg = None
