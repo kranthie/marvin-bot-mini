@@ -4,11 +4,15 @@ The retarget matches the human's keypoints within the mini's joint ranges, not i
 the squat and the pick-up the human folds deeper at the ankle and hip than the mini can (45° and
 120°), and at the bottom of the retargeted pose the centre of mass is 5.2-5.5 cm ahead of the
 middle of the soles, at the toes (5 cm): nothing can hold it, and the trackers stopped those clips
-12 cm high. This moves such frames to the nearest pose that balances. Where both feet are down
-and still and the centre of mass (of the model with the shells) is more than ``MARGIN`` fore or
-aft of the soles' middle, or ``SIDE`` sideways, it shifts and pitches the pelvis and sets the leg
-joints, both feet held where they were, by least squares; the changes are then smoothed over time,
-which fades them in and out. Walking is left as it is. Run it between the retarget and the
+12 cm high. The retargeted feet also sink as the squat goes down, 3.4 cm at the bottom, so the
+bottom is deeper than the robot reaches with its soles on the floor (the clip is lifted as a whole
+later, by fix_sole_height.py). This moves such frames to the nearest pose that balances with the
+feet at their standing height. Where both feet are down and still, and the centre of mass (of the
+model with the shells) is more than ``MARGIN`` fore or aft of the soles' middle, or ``SIDE``
+sideways, or a foot is off its standing height by more than ``LEVEL``, it shifts and pitches the
+pelvis and sets the leg joints, the feet held where they were but at that height, by least
+squares; the changes are then smoothed over time, which fades them in and out. Walking is left as
+it is. Run it between the retarget and the
 conversion to ProtoMotions' format, which computes the bodies from the joint angles. Edits the
 .npz files in place.
 
@@ -33,8 +37,9 @@ LEG = tuple(
 )
 MARGIN = 0.015  # m, the centre of mass from the middle of the feet, fore-aft
 SIDE = 0.025  # m, and sideways from the line between them
-DOWN = 0.025  # m, a foot this close to the clip's lowest foot height is down
+DOWN = 0.025  # m, a foot below its standing height plus this is down
 STILL = 0.1  # m/s, and they and the pelvis moving slower than this: the frame is a stance
+LEVEL = 0.003  # m, a stance foot further than this from its standing height is moved to it
 SMOOTH = 2.0  # frames, the time smoothing of the changes (Gaussian sigma)
 
 
@@ -96,9 +101,9 @@ class Pose:
         return np.array([rel @ fwd, rel @ np.array([-fwd[1], fwd[0]])])
 
 
-def fix(pose: Pose, pos, wxyz, q, fps: float) -> tuple[np.ndarray, np.ndarray, int]:
+def fix(pose: Pose, pos, wxyz, q, fps: float) -> tuple[np.ndarray, np.ndarray, int, np.ndarray]:
     """Per-frame changes [forward, height, pitch, 12 leg joint deltas], the double-support
-    frames, and how many were changed."""
+    frames, how many were changed, and the feet's standing heights."""
     n = len(q)
     feet = []
     for i in range(n):
@@ -109,19 +114,23 @@ def fix(pose: Pose, pos, wxyz, q, fps: float) -> tuple[np.ndarray, np.ndarray, i
     # both feet down and still: a stance the robot holds, where the centre of mass must stay over
     # the feet (in walking it leaves them, as it should)
     pelvis = np.linalg.norm(np.gradient(pos[:, :2], 1.0 / fps, axis=0), axis=-1)
-    down = (
-        (feet[..., 2] < feet[..., 2].min() + DOWN).all(axis=1)
-        & (speed < STILL).all(axis=1)
-        & (pelvis < STILL)
-    )
+    still = (speed < STILL).all(axis=1) & (pelvis < STILL)
+    if not still.any():
+        return np.zeros((n, 15)), still, 0, np.zeros(2)
+    # each foot's standing height: where it is in the still frames with the pelvis highest
+    tall = still & (pos[:, 2] >= np.median(pos[still, 2]))
+    level = np.median(feet[tall, :, 2], axis=0)  # (2,)
+    down = still & (feet[..., 2] < level + DOWN).all(axis=1)
     delta = np.zeros((n, 15))
     changed = 0
     for i in np.flatnonzero(down):
         pose.set(pos[i], wxyz[i], q[i])
         c = pose.com_offset()
-        if abs(c[0]) <= MARGIN and abs(c[1]) <= SIDE:
+        sunk = np.abs(feet[i, :, 2] - level).max()
+        if abs(c[0]) <= MARGIN and abs(c[1]) <= SIDE and sunk <= LEVEL:
             continue
         target = pose.feet_pose()
+        target[[2, 14]] = level  # the feet's heights, in [position, rotation matrix] x 2
         x0 = np.r_[0.0, 0.0, 0.0, q[i, pose.leg]]
 
         def residual(x, i=i, target=target, x0=x0):
@@ -142,7 +151,7 @@ def fix(pose: Pose, pos, wxyz, q, fps: float) -> tuple[np.ndarray, np.ndarray, i
         changed += 1
     # smooth the changes in time, which also fades them in and out
     delta = gaussian_filter1d(delta, SMOOTH, axis=0, mode="nearest")
-    return delta, down, changed
+    return delta, down, changed, level
 
 
 def main() -> None:
@@ -162,30 +171,36 @@ def main() -> None:
         pos = d["base_frame_pos"].astype(float)
         wxyz = d["base_frame_wxyz"].astype(float)
         q = d["joint_angles"].astype(float)
-        before = []
+        before, feet_before = [], []
         for i in range(len(q)):
             pose.set(pos[i], wxyz[i], q[i])
             before.append(pose.com_offset())
-        delta, down, changed = fix(pose, pos, wxyz, q, float(d["fps"]))
+            feet_before.append([pose.d.xpos[b][2] for b in pose.feet])
+        delta, down, changed, level = fix(pose, pos, wxyz, q, float(d["fps"]))
         if not changed:
             continue
-        after = []
+        after, feet_after = [], []
         for i in range(len(q)):
             x = np.r_[delta[i, :3], np.clip(q[i, pose.leg] + delta[i, 3:], pose.lo, pose.hi)]
             pose.set(pos[i], wxyz[i], q[i], x)
             pos[i], wxyz[i] = pose.d.qpos[:3], pose.d.qpos[3:7]
             q[i, pose.leg] = x[3:]
             after.append(pose.com_offset())
+            feet_after.append([pose.d.xpos[b][2] for b in pose.feet])
         d["base_frame_pos"] = pos.astype(np.float32)
         d["base_frame_wxyz"] = wxyz.astype(np.float32)
         d["joint_angles"] = q.astype(np.float32)
         np.savez(path, **d)
         b = np.abs(np.array(before)[down]).max(axis=0)
         f = np.abs(np.array(after)[down]).max(axis=0)
+        sunk_before = np.abs(np.array(feet_before)[down] - level).max()
+        sunk_after = np.abs(np.array(feet_after)[down] - level).max()
         print(
             f"{path.name}: {changed} frames; in double support the centre of mass fore-aft up to "
             f"{b[0] * 100:.1f} -> {f[0] * 100:.1f} cm, sideways {b[1] * 100:.1f} -> "
-            f"{f[1] * 100:.1f} cm; pelvis raised up to {delta[:, 1].max() * 100:.1f} cm"
+            f"{f[1] * 100:.1f} cm; pelvis raised up to {delta[:, 1].max() * 100:.1f} cm, "
+            f"feet off their standing height up to {sunk_before * 100:.1f} -> "
+            f"{sunk_after * 100:.1f} cm"
         )
 
 

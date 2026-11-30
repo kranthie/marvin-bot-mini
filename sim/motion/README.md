@@ -16,7 +16,7 @@ The clips, with the reference as a ghost, are on the [skills page](../../docs/sk
 | Neck | the human's head orientation | `add_head_motion.py` |
 | Wrists, grip | the human's hand twist; a grip schedule per clip | `add_hand_motion.py` |
 | Balance | the centre of mass kept over the feet in still, two-footed frames | `fix_balance.py` |
-| Convert, package | ProtoMotions' `convert_pyroki_retargeted_robot_motions_to_proto.py`, `motion_lib.py` | `fix_sole_height.py` |
+| Convert, package | ProtoMotions' `convert_pyroki_retargeted_robot_motions_to_proto.py`, `motion_lib.py` | `fix_sole_height.py`, `weight_motions.py` (how often each clip is drawn) |
 | Track | [ProtoMotions](https://github.com/NVlabs/ProtoMotions) on Newton, BeyondMimic-style rewards | `setup_protomotions.py`, `check_tracking.py` |
 | Check | the tracker in MuJoCo on the servo model | `replay_mujoco.py` |
 | Clips | renders with the reference as a ghost | `render_tracking.py`, `check_clips.py` |
@@ -49,15 +49,20 @@ the contact penalty, the root paths, the head and sole fixes). What changes:
   and 120°), the retargeted pose had the centre of mass 5.3-5.6 cm ahead of the middle of the
   soles, at the toes, and the trackers stopped those clips 12 cm high. `fix_balance.py` moves the
   pelvis back and tilts it, legs re-posed with the feet held, wherever both feet are down and still
-  and the centre of mass is more than 1.5 cm fore or aft of the soles' middle: the squat's and
-  pick-up's worst frames now 2.8-2.9 cm ahead, at the same depth. Walking is left as it is.
+  and the centre of mass is more than 1.5 cm fore or aft of the soles' middle, and keeps the
+  stance feet at their standing height (the retarget sank them 3.4 cm into the floor at the
+  squat's bottom): the squat's and pick-up's worst frames now 1.6-1.7 cm from the soles' middle,
+  the feet within 0.3 cm of level. Walking is left as it is.
 - **Servos.** ProtoMotions drives joints with its built-in PD. At small errors the servo model
   (`sim/servo_model.py`) is a PD too: stiffness kt × firmware_kp × error_gain × v / R (25 N·m/rad
   for an STS3250, 15 for an STS3215 at 11.1 V), damping kt² / R (0.62 N·m·s/rad), torque capped at
   stall, armature 0.02 kg·m², and that is what `setup_protomotions.py` gives it. BeyondMimic's
   action scale (0.25 × effort / stiffness) would then be 0.046 rad; Marvin Bot softened its gains
   to raise it, but the servo's stiffness is its firmware's, so here the action scale is raised to
-  0.4 rad instead and the gains are left as they are.
+  0.4 rad instead and the gains are left as they are. Each training robot gets its own servos:
+  `setup_protomotions.py` adds a Newton simulator that scales each joint's stiffness and damping
+  by the servo model's motor constant, winding resistance and firmware gain spread (±10% each)
+  and the pack voltage (10.5-12.6 V), as the Isaac Lab tasks do.
 - **Servo load.** A penalty on each joint's torque beyond half its servo's rated torque (the
   joint PD's torque, worked out from the target, since the simulator's built-in PD does not
   report it). Without it the first tracker pressed the legs together, both hip rolls held 10°
@@ -76,7 +81,7 @@ Llama 3 8B Instruct). The pipeline was run on ProtoMotions
 `f69fdcaabff31846b4d2247207417b57dc788828`, PyRoki `388e43e1fc0d0ee382968d3dd72970fd62a0450c`
 and Kimodo `e1c219c99b4b94ba48be1fb6a1cbc64ecee4c954`; the setup commands are in
 [Marvin Bot's README](https://github.com/kranthie/marvin-bot/blob/main/sim/motion/README.md#environments).
-`setup_protomotions.py` edits the ProtoMotions checkout (it adds five generated files and
+`setup_protomotions.py` edits the ProtoMotions checkout (it adds six generated files and
 registers `marvin_bot_mini` in `robot_configs/factory.py`), so rerun it after updating
 ProtoMotions or the description.
 
@@ -113,6 +118,7 @@ $P data/scripts/convert_pyroki_retargeted_robot_motions_to_proto.py \
     --contact-labels-dir $W/contacts --apply-motion-filter --force-remake
 $P $M/sim/motion/fix_sole_height.py . $W/proto
 $P protomotions/components/motion_lib.py --motion-path $W/proto --output-file $W/mini_motions.pt
+$P $M/sim/motion/weight_motions.py $W/mini_motions.pt squat=4 pick_up=4 wave_both=3
 $P protomotions/train_agent.py --robot-name marvin_bot_mini --simulator newton \
     --experiment-path examples/experiments/mimic/mlp_bm_marvin_bot_mini.py \
     --experiment-name mini_track --motion-file $W/mini_motions.pt \
@@ -148,18 +154,21 @@ threshold, the anchor and body-position terms and their reward widths roughly ha
 a 1.5 m robot until then) and a 0-20 ms delay on the commands (ProtoMotions'
 `LatencyDomainRandomizationConfig`): about 620 epochs on the clips as they were (a 1,500-epoch run
 stopped early), then 1,000 on the clips with the squat and pick-up rebalanced (`fix_balance.py`),
-about 5 hours more. Every clip stays upright in Newton; in the MuJoCo check on the servo model,
-with the shells, 29 of 30 do:
+about 5 hours more; and once more, 1,500 epochs, with the stance feet kept level in the squat's
+and pick-up's references, those two clips drawn four times as often and the two-hand wave three
+times (`weight_motions.py`), and the servo gains spread per robot, about 5.5 hours. Every clip
+stays upright in Newton; in the MuJoCo check on the servo model, on the current model with the
+shells, the carry handle and the e-stop (4.06 kg), 29 of 30 do:
 
-| | 25 clips, weight 0.1 then 0.5 | 30 clips, 3.59 kg | 30 clips, 3.90 kg with the shells | the same, scaled tolerances and delay, balanced clips |
-|---|---|---|---|---|
-| Hardest-working joint, worst clip (RMS / rated) | 79% | 86% (arms raise) | 83% (arms raise) | 71% (screw bulb) |
-| Joint error, walk | 8.7° | 16.2° | 7.3° | 6.8° |
-| Hands, feet, walk | 3.6, 3.7 cm | 4.0, 3.5 cm | 3.0, 3.6 cm | 2.9, 3.1 cm |
-| Hands, wrist clips | | 3.0-8.6 cm | 2.3-7.7 cm | 1.6-5.2 cm |
-| Hands, arms raise and clap | | | 12 cm | 4.4, 5.1 cm |
-| Distance, sidesteps and walking back | | | 54-63% | 90-95% |
-| Pelvis lowest, squat (reference 0.15 m) | | | 0.27 m | 0.26 m |
+| | 25 clips, weight 0.1 then 0.5 | 30 clips, 3.59 kg | 30 clips, 3.90 kg with the shells | the same, scaled tolerances and delay, balanced clips | level feet, weighted clips, servo spread (checked at 4.06 kg) |
+|---|---|---|---|---|---|
+| Hardest-working joint, worst clip (RMS / rated) | 79% | 86% (arms raise) | 83% (arms raise) | 71% (screw bulb) | 61% (jog) |
+| Joint error, walk | 8.7° | 16.2° | 7.3° | 6.8° | 7.4° |
+| Hands, feet, walk | 3.6, 3.7 cm | 4.0, 3.5 cm | 3.0, 3.6 cm | 2.9, 3.1 cm | 3.0, 3.0 cm |
+| Hands, wrist clips | | 3.0-8.6 cm | 2.3-7.7 cm | 1.6-5.2 cm | 1.1-4.0 cm |
+| Hands, arms raise and clap | | | 12 cm | 4.4, 5.1 cm | 4.5, 4.0 cm |
+| Distance, sidesteps and walking back | | | 54-63% | 90-95% | 92-103% |
+| Pelvis lowest, squat (reference 0.15 m) | | | 0.27 m | 0.26 m | 0.23 m |
 
 The earlier, 25-clip tracker's development showed what the load penalty does: without it the
 tracker held both hip rolls at 4.4 N·m standing still (280% of rated), and with it the legs stopped
@@ -168,16 +177,16 @@ pressing against each other and the joints followed their targets more closely. 
 - **The two-hand wave falls in MuJoCo** in its first second: the policy lets its feet drift
   together and the soles catch, and the shoulders and elbows go past their stall torque. It holds
   in Newton, and the 25-clip tracker held it in MuJoCo, so this is a gap between the simulators
-  that the five wrist clips opened. The command delay in training did not close it; ProtoMotions
-  has no servo-gain randomisation, which is the next thing to add (the feet's friction is already
-  randomised, 0.3-1.6).
-- **Squat and pick-up** stop with the pelvis at 0.26 m against the reference's 0.15 m. The
+  that the five wrist clips opened. Neither the command delay nor the servo-gain spread in
+  training closed it, nor drawing the clip three times as often (the feet's friction is
+  randomised too, 0.3-1.6).
+- **Squat and pick-up** stop with the pelvis at 0.23 and 0.24 m against the reference's 0.15 m. The
   retargeted references had the centre of mass 5.3-5.6 cm ahead of the soles' middle at the
   bottom, at the toes, which no policy can hold; `fix_balance.py` brings it within 2.9 cm, but the
-  tracker trained on the balanced clips went only 1 cm deeper. The servos are not the limit (the
+  tracker trained on the balanced clips went only 1 cm deeper, and levelling the feet and
+  drawing the clips four times as often 3 cm more. The servos are not the limit (the
   hardest-working joint runs at 40-43% of rated in these clips, and the torque check takes the
-  robot down to a deep squat, knee 120°, within the torque rule); weighting the squat clips in
-  training is next to try. `replay_mujoco.py` counts a pelvis 0.10 m *below* the reference as a
+  robot down to a deep squat, knee 120°, within the torque rule). `replay_mujoco.py` counts a pelvis 0.10 m *below* the reference as a
   fall; it used to count 0.10 m either way and so flagged these two, though the robot stayed up.
 
 ## Data licences
