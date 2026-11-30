@@ -46,7 +46,7 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [ ] Two-hand wave: falls in MuJoCo (feet drift together), holds in Newton; foot friction (0.3-1.6), a 0-20 ms command delay, servo-gain spread and drawing the clip three times as often did not close it (decisions 2026-11-30)
 - [ ] Squat and pick-up to the reference's depth: balanced references with level feet and the clips weighted four times bring the squat to 0.23 m (reference 0.15 m) (decisions 2026-11-30)
 - [x] Flat v6-v8 after the sole-height fix in the walking rewards (decisions 2026-11-29): none passes more checks than v5, which stays the walking policy
-- [ ] Rough ground: rough v2 (a penalty on torque bursts, `torque_burst`) climbs 1.5 and 3 cm stairs within the torque rule at 11.1 V / 10 ms and 10.5 V / 20 ms, but not on a full pack (a knee 66 ms over), nor 4 cm stairs, and it no longer turns on the flat; get-up task not started
+- [ ] Rough ground: rough v2 (a penalty on torque bursts, `torque_burst`) climbs 1.5 and 3 cm stairs within the torque rule at 11.1 V / 10 ms and 10.5 V / 20 ms, but not on a full pack (a knee 66 ms over), nor 4 cm stairs, and it no longer turns on the flat
 - [x] Stress check of the printed parts (`python -m cad.fea`, Marvin Bot's): the frame strengthened until every part but one reaches a safety factor of 2.2 on the strength between layers, the neck servos at a 30% torque limit; 3.59 kg bare, 3.86 kg with the shells (decisions 2026-11-11)
 - [x] Harness: bus chains, lead lengths and service loops (`python -m cad.harness`)
 - [x] Leads routed along the frame in printed clips, slots where they pass a wall (`python -m cad.wiring`; decisions 2026-11-27)
