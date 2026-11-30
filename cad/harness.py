@@ -34,7 +34,7 @@ LOOP_R, LOOP_SLACK = 15.0, 25.0  # mm
 STOCK = (100, 150, 200, 300, 400, 600, 900)  # mm, the common lengths of 5264 three-pin leads
 
 LEG_ADAPTER = np.array([28.0, 0.0, 12.0])  # pelvis front (skeleton.yaml: electronics)
-POWER_BOARD = np.array([-24.0, 0.0, 160.0])  # torso back, high (world, zero pose)
+POWER_BOARD = np.array([30.0, 0.0, 170.0])  # the chest, on its plate (frame.POWER_BOARD), world
 
 CHAINS = {
     "left leg": (

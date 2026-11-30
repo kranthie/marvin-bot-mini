@@ -52,6 +52,8 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] Leads routed along the frame in printed clips, slots where they pass a wall (`python -m cad.wiring`; decisions 2026-11-27)
 - [x] Power wiring (`electrical/README.md`): the e-stop on a relay's coil, a 20 A fuse on the servo rail, a 5 A fuse and a 19 V boost regulator for the computer; each leg's 12 V tapped in past its bus adapter, which is rated 5 A (decisions 2026-11-28)
 - [ ] The power board's layout, and the leg leads' current measured on the first powered build
+- [x] The e-stop in the CAD: a 22 mm switch in a pod on the torso's back with guard ears, the power board on a plate in the chest (decisions 2026-11-29)
+- [ ] A carry handle on the back, built onto the e-stop's pod, and the get-up retrained with the pod
 - [ ] Lights: an LED strip and a diffuser behind the chest's slot and the head's two eye slots, and their wiring (decisions 2026-11-27)
 
 ## Open items to verify before ordering

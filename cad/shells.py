@@ -337,16 +337,21 @@ def servo_case(j):
 
 
 def torso_contents(frames):
-    """What the torso shell holds: the frame (inside the side walls), the computer, battery,
-    power board and neck servo."""
+    """What the torso shell is fitted round: the frame (inside the side walls), the computer,
+    battery and neck servo. The e-stop's pod stands out through the back; the power board sits
+    in the room the chest's bulge leaves (torso_shells checks it)."""
     tor = frames["torso"] ^ span((-BIG, BIG), (-55.0, 55.0), (-BIG, BIG))
+    tor = tor - span((-BIG, -34.0), (-BIG, BIG), _pod_z(0.0))
     return [
         tor,
         span(*[(lo + 0.5, hi - 0.5) for lo, hi in frame.COMPUTER]),  # the computer, on end
-        span((-31.5, -11.6), (-30.0, 30.0), (70.0, 140.0)),  # battery
-        span((-32.5, -15.5), (-26.0, 26.0), (137.0, 182.0)),  # power board
+        span(*frame.BATTERY),
         servo_case("neck_yaw"),
     ]
+
+
+def _pod_z(gap):
+    return (frame.ESTOP_Z - frame.POD[1] - gap, frame.ESTOP_Z + frame.POD[1] + gap)
 
 
 def _inside(poly, p):
@@ -545,9 +550,13 @@ def torso_shells(frames):
         white = white - rbox_y((34.0, 30.0, 58.0), (0.0, sy * 60.0, 177.5), 8.0)
     fx = co.bounding_box()[3] + PANEL_PROUD
     white = white - rbox3((24.0, 32.0, 5.0), (fx - 8.0, 0.0, 192.0), 2.4)  # the light slot
-    for z in np.arange(176.0, 199.0, 4.5):  # the back's vents
+    for z in np.arange(181.0, 200.0, 4.5):  # the back's vents, over the e-stop's pod
         white = white - rbox3((20.0, 30.0, 2.2), (-50.0, 0.0, z), 1.0)
+    # the pod through the back, 0.6 mm clear all round
+    white = white - span((-BIG, -30.0), (-frame.EAR[1] - 0.6, frame.EAR[1] + 0.6), _pod_z(0.6))
     white = white ^ half("z", 1, 41.0)
+    board = span(*frame.POWER_BOARD)
+    assert (board ^ white).volume() < 1e-3 and (board - inner).volume() < 1e-3, "power board"
     dark = (union(*bo, core_o) - inner - co) ^ half("z", 1, 41.0)
     ws = frame.WAIST_SIDE_Y + 3.0
     rim = ws + frame.PORT_RIM, 3.0 + frame.PORT_RIM  # the left front snaps go through the rim

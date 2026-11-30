@@ -25,14 +25,20 @@ pack (3S, 10.5-12.6 V) ── BMS (in its negative) ── XT60
   a second or two.
 - **E-stop:** the e-stop switches the relay's coil, not the servo current. Its normally-closed
   contact sits between the fused 12 V and the coil, so pressing it, or a broken wire, drops the
-  relay and cuts every servo. The computer stays powered (`docs/safety.md`).
+  relay and cuts every servo. The computer stays powered (`docs/safety.md`). It is a 22 mm
+  mushroom switch (latching, twist to release; 40 mm head) in a pod on the torso's back
+  (`cad/frame.py`, `ESTOP_*`), between two guard ears that stand past its head, so the robot can
+  lie on its back without latching it off. A switch with two normally-closed contacts takes both
+  in series. A hand-held switch on a lead (for tethered tests) goes in series with it.
 - **Relay:** a 12 V automotive relay, normally open, contacts rated 30-40 A DC. Its coil must
   pull in at the pack's empty voltage (10.5 V; most 12 V relays pull in at about 8 V). Put a
   diode across the coil (cathode to +) unless the relay has a resistor or diode built in.
-- **Power board:** high in the torso's back (`cad/harness.py` `POWER_BOARD`). It carries the
-  fuse holders, the relay, a terminal strip splitting the servo rail and the upper bus adapter
-  (the computer's four USB ports take the three adapters, so there is no hub). It has no layout
-  drawn yet: a small perfboard or a screw terminal block on the back plate is enough.
+- **Power board:** on a plate in the chest, above the computer and in front of the shoulder
+  servos (`cad/frame.py` `POWER_BOARD`, the room for it; `cad/harness.py` `POWER_BOARD`, where its
+  leads start), under the front chest shell. It carries the fuse holders, the relay, a terminal
+  strip splitting the servo rail and the upper bus adapter (the computer's four USB ports take the
+  three adapters, so there is no hub). The plate has a 10 mm grid of 3.2 mm holes for a perfboard,
+  screw terminal blocks and cable ties; the layout on it is not drawn yet.
 
 ### Feeding the legs around their adapters
 

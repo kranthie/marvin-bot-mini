@@ -77,9 +77,10 @@ bodies:
   - {link: left_palm_link,           budget: arm_frame,   mass: 0.008, xyz: [0, 0, -0.030],      size: [0.03, 0.04, 0.06]}
   - {link: left_jaw_link,            budget: arm_frame,   mass: 0.002, xyz: [0.008, 0, -0.020],  size: [0.01, 0.02, 0.03]}
   - {link: torso_link,               budget: compute,     mass: 0.175, xyz: [0.011, 0, 0.0545],  size: [0.035, 0.079, 0.10]}  # dev kit on end, heatsink forward
-  - {link: torso_link,               budget: battery,     mass: 0.220, xyz: [-0.0216, 0, 0.060],  size: [0.020, 0.06, 0.07]}   # three 18650s side by side, behind the computer
+  - {link: torso_link,               budget: battery,     mass: 0.220, xyz: [-0.0216, 0, 0.056],  size: [0.020, 0.06, 0.07]}   # three 18650s side by side, behind the computer
   - {link: pelvis,                   budget: electronics, mass: 0.040, xyz: [0.022, 0, 0.012],   size: [0.012, 0.028, 0.03]}  # IMU and leg bus adapters, stacked on the pelvis's front
-  - {link: torso_link,               budget: electronics, mass: 0.080, xyz: [-0.024, 0, 0.115],  size: [0.017, 0.052, 0.045]} # power board and upper bus adapter, high at the back
+  - {link: torso_link,               budget: electronics, mass: 0.080, xyz: [0.0295, 0, 0.124],  size: [0.021, 0.06, 0.034]}  # power board and upper bus adapter, on its plate in the chest
+  - {link: torso_link,               budget: electronics, mass: 0.050, xyz: [-0.049, 0, 0.109],  size: [0.07, 0.04, 0.04]}    # the e-stop switch, in its pod on the back
   - {link: head_link,                budget: camera,      mass: 0.010, xyz: [0.027, 0, 0.020],   size: [0.006, 0.025, 0.025]}  # on the head frame's camera plate
   # harness and hardware, spread over the links they belong to (left mirrored)
   - {link: torso_link,               budget: harness,     mass: 0.020, xyz: [0, 0, 0.090],       size: [0.08, 0.13, 0.16]}
@@ -99,6 +100,7 @@ collisions:
   - {link: left_shin_link,      xyz: [0, 0, -0.060],      size: [0.045, 0.05, 0.09]}
   - {link: left_foot_link,      xyz: [0.012, 0, -0.023],  size: [0.10, 0.055, 0.010]}
   - {link: torso_link,          xyz: [0, 0, 0.090],       size: [0.09, 0.14, 0.15]}
+  - {link: torso_link,          xyz: [-0.0665, 0, 0.109], size: [0.043, 0.056, 0.047]}  # the e-stop's pod and guard ears
   - {link: head_link,           xyz: [0.005, 0, 0.030],   size: [0.075, 0.075, 0.075]}
   - {link: left_upper_arm_link, xyz: [-0.010, 0, -0.025],  size: [0.05, 0.045, 0.07]}
   - {link: left_forearm_link,   xyz: [-0.010, 0, -0.045], size: [0.05, 0.04, 0.07]}

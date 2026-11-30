@@ -101,7 +101,7 @@ in blue (tools/render_assembly.py)](media/assembly_steps.png)
 | 5 | shins, with the ankle pitch servos | 16 x M2 x 5; 16 x M3 x 8 |
 | 6 | ankle brackets, with the ankle roll servos | 16 x M2 x 5; 16 x M3 x 8 |
 | 7 | feet and soles | 8 x M3 x 8 (drive horns), 8 x M3 x 6 (follower horns); soles glued |
-| 8 | torso frame, with the shoulder pitch and neck yaw servos, the computer (on end, its ports to one side) and battery; onto the waist horn | 20 x M2 x 5, 4 x M3 x 12 (the waist horn, through the hub), 4 x M2.5 x 6 (computer), 2 hook-and-loop straps (battery) |
+| 8 | torso frame, with the shoulder pitch and neck yaw servos, the computer (on end, its ports to one side), the battery, the e-stop (its head through the pod's face from outside, its base onto it from inside the torso, then the contact block clipped on) and the power board on its plate in the chest; onto the waist horn | 20 x M2 x 5, 4 x M3 x 12 (the waist horn, through the hub), 4 x M2.5 x 6 (computer), 2 hook-and-loop straps, 12.7 x 200 mm (battery) |
 | 9 | shoulder brackets, with the shoulder roll servos | 8 x M2 x 5; 8 x M3 x 6 |
 | 10 | shoulder yokes | 8 x M3 x 6, 16 x M3 x 8 |
 | 11 | upper arms, with the shoulder yaw and elbow servos | 32 x M2 x 5 |
@@ -125,7 +125,7 @@ Each bus is a daisy chain of three-wire leads (ground, 12 V, data) with 5264-typ
 plugs; each servo has two sockets side by side in its case's bottom face, beside the shaft,
 reached through the sleeve's open face. A plugged lead bends along the case's bottom face to
 the sleeve's far end; the follower plates stand off far enough to turn over it. The legs' chains start at their bus adapters on the pelvis's front, the arms' and the
-neck's at the power board high in the torso's back, which also feeds the waist servo and runs
+neck's at the power board in the chest, above the computer, which also feeds the waist servo and runs
 12 V and ground down through the waist to the leg adapters.
 
 Each lead lies along the frame in printed clips: a U-channel standing on the frame, open away

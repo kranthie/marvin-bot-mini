@@ -2,6 +2,30 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-11-29: the e-stop in a pod on the back, the power board in the chest
+
+The e-stop is a 22 mm mushroom switch (40 mm head, 42 mm behind its panel: a 40 mm square base,
+then a 30 x 29 mm contact block). Inside the torso there was no straight 42 mm run for it: the
+battery, the power board and the neck servo fill the back, and the 39 mm between the battery and
+the neck servo is a millimetre short of the base. So the switch's panel is the face of a pod on
+the back plate, 9 mm proud of the back shell: the base sits in the pod, behind the neck servo,
+and the contact block runs in over the battery (lowered 4 mm, its straps with it). Two guard ears
+either side stand 3.5 mm past the head, so the robot lies on its back on them rather than
+latching itself off; a thumb presses the head between them. The pod and ears are part of the
+torso frame, so a fall on them loads the frame, not the shell, and have a collision box in the
+simulation (which the face-up get-up was trained without: it is retrained on the new model).
+
+The power board moved off the back, where the contact block now runs, to a plate in the chest
+above the computer, in front of the shoulder servos, in the room the chest shell's bulge already
+left (an automotive relay, about 28 mm square, did not fit the back's 17 mm anyway). The leads
+from it were rerouted. Alternatives: moving the neck servo (a redesign of the neck), and a
+hand-held switch only (kept as an option in series, for tethered tests).
+
+The battery straps' slots are widened to 14 mm for common 1/2 in hook-and-loop ties. The lead
+lengths round to the same stock lengths as before. With the switch (about 50 g) and the pod, its
+band and the power board's plate (40 g of PETG) the robot is 3.65 kg bare, over the 3.6 kg
+target, and 3.99 kg with the shells, under the 4.1 kg limit.
+
 ## 2026-11-29: rough v2, the tracker's tolerances, balanced squat references
 
 Rough v1 broke the torque rule by holding a knee above its peak for 58-164 ms (the rule allows 50

@@ -37,6 +37,7 @@ from .lib import (
     hull2,
     plate,
     poly,
+    rbox,
     rect2,
     rounded,
     span,
@@ -540,6 +541,27 @@ COMPUTER = ((-7.0, 30.0), (-40.5, 40.5), (49.0, 150.0))  # on end: 79 across, 10
 # (SP-11324-001, figure 4-1), which does not dimension them: measure them on the board.
 COMPUTER_HOLES = ((-36.4, 21.6), (59.4, 145.4))
 PORT_RIM = 3.0  # the rim on the left side frame's strip in front of the ports' cut-out, outside
+BATTERY = ((-31.5, -11.6), (-30.0, 30.0), (66.0, 136.0))  # behind the middle plate, 4 mm under
+# the e-stop's contact block
+STRAP_W = 14.0  # the battery straps' slots: for 1/2 in (12.7 mm) hook-and-loop ties
+# The e-stop: a 22 mm mushroom switch (latching, twist to release) standing out of the back in a
+# pod. Behind its panel it takes 42 mm: a 40 mm square base, then a 30 x 29 mm contact block. The
+# block runs in over the battery, under the neck servo (39 mm between them), and the base sits
+# in the pod, behind the neck servo, so the pod's face is 9 mm proud of the back shell.
+ESTOP_Z = 154.0  # its axis (world z, at y = 0)
+ESTOP_FACE = -54.0  # the pod's face, the switch's 3 mm panel (it takes up to 6)
+ESTOP_HEAD = 30.5  # the head stands this far out of the panel
+ESTOP_BASE = 41.5  # the pod's cavity round the base, open into the torso: the base goes in
+# from inside, then the contact block clips onto it
+POD = (23.25, 23.25)  # the pod's half width and half height: 2.5 mm walls
+# Two guard ears either side of the head, 3.5 mm past it: lying on its back the robot rests on
+# them, not on the head (which would latch it off); a thumb presses between them, and the head
+# twists free from above and below
+EAR = (22.75, 27.75, 11.0, 3.5)  # inner y (in the pod's wall), outer y, half height, past the head
+# The power board (fuses, relay, terminal strip, the upper bus adapter) on a plate in the chest,
+# above the computer and in front of the shoulder servos, between the side frames
+POWER_PLATE_X = 16.5  # the plate's back face, 2.5 mm thick
+POWER_BOARD = ((19.0, 40.0), (-30.0, 30.0), (152.0, 186.0))  # what it carries, in front of it
 
 
 def torso() -> Part:
@@ -596,7 +618,7 @@ def torso() -> Part:
     )
     top = plate(windowed(rounded(top_cs, 6.0), 9.0), "z", 209.0, 2.5)
     wo, to = WAIST_SIDE_Y + 3, TORSO_SIDE_Y + 3
-    back_cs = poly(
+    back_out = poly(
         [
             (-wo, 42.0),
             (wo, 42.0),
@@ -608,8 +630,30 @@ def torso() -> Part:
             (-wo, z0),
         ]
     )
-    back_cs = windowed(rounded(back_cs, 6.0), 9.0)
-    back = plate(back_cs, "x", -34.0, 2.5)
+    back_out = rounded(back_out, 6.0)
+    back = plate(windowed(back_out, 9.0), "x", -34.0, 2.5)
+    # the e-stop's pod on a band across the back plate's window
+    ez, (pw, ph) = ESTOP_Z, POD
+    band = back_out ^ rect2(-BIG, BIG, ez - ph, ez + ph)
+    back = union(back, plate(band, "x", -34.0, 2.5))
+    pod = rbox((-33.0 - ESTOP_FACE, 2 * pw, 2 * ph), ((ESTOP_FACE - 33.0) / 2, 0, ez), 3.0, "x")
+    tip = ESTOP_FACE - ESTOP_HEAD - EAR[3]
+    for sy in (1, -1):
+        ear = rbox(
+            (-50.0 - tip, EAR[1] - EAR[0], 2 * EAR[2]),
+            ((tip - 50.0) / 2, sy * (EAR[0] + EAR[1]) / 2, ez),
+            2.5,
+            "y",
+        )
+        pod = union(pod, ear)
+    # the power board's plate, its ends in the side frames where they flare out to the chest
+    fy = WAIST_SIDE_Y + (151.0 - z0) / (z1 - z0) * (TORSO_SIDE_Y - WAIST_SIDE_Y) + 1.0
+    ty = TORSO_SIDE_Y + 1.0
+    power_cs = poly([(-fy, 151.0), (fy, 151.0), (ty, z1), (ty, 176.0), (-ty, 176.0), (-ty, z1)])
+    for yy in np.arange(-30.0, 31.0, 10.0):  # holes on a 10 mm grid: perfboard, ties, blocks
+        for zz in (157.0, 167.0):
+            power_cs = power_cs - circle2(3.2, (yy, zz))
+    power = plate(power_cs, "x", POWER_PLATE_X, 2.5)
     # the middle plate: the computer stands on end on four standoffs in front of it, the
     # battery is strapped behind it; set back clear of the shoulder pitch sleeves' lower screws'
     # heads
@@ -631,7 +675,12 @@ def torso() -> Part:
     # with the back plate and the middle plate it carries an arm's stall torque from the side
     # frames to the waist hub, bending front to back (python -m cad.fea; ribs left inside corners)
     deep = span((-7.0, 28.0), (-WAIST_SIDE_Y - 1.0, WAIST_SIDE_Y + 1.0), (42.0, 48.5))
-    m = union(floor, deep, sides, top, back, mid, standoffs, c_n, c_sl, c_sr)
+    m = union(floor, deep, sides, top, back, mid, standoffs, c_n, c_sl, c_sr, pod, power)
+    # the pod's cavity round the switch's base, and its panel's 22.3 mm hole with the key notch
+    b = ESTOP_BASE / 2
+    m = m - span((ESTOP_FACE + 3.0, -31.0), (-b, b), (ez - b, ez + b))
+    m = m - cyl(22.3, 10.0, "x", (ESTOP_FACE + 2.0, 0, ez))
+    m = m - span((ESTOP_FACE - 1.0, ESTOP_FACE + 5.0), (-1.6, 1.6), (ez, ez + 12.1))
     # the waist's outer corners chamfered 3 mm, inside the belly shell's cut corners
     wo = WAIST_SIDE_Y + 3.0
     for sy in (1, -1):
@@ -651,12 +700,17 @@ def torso() -> Part:
         keep=[c_n, c_sl, c_sr],
     )
     # strap slots for the battery, inserts for the shell's screws
-    for zz in (80.0, 128.0):
-        m = m - span((MID_X - 1.5, MID_X + 3.5), (-36.0, -30.0), (zz - 1.5, zz + 1.5))
-        m = m - span((MID_X - 1.5, MID_X + 3.5), (30.0, 36.0), (zz - 1.5, zz + 1.5))
+    for zz in (76.0, 120.0):
+        dz = STRAP_W / 2
+        m = m - span((MID_X - 1.5, MID_X + 3.5), (-36.0, -30.0), (zz - dz, zz + dz))
+        m = m - span((MID_X - 1.5, MID_X + 3.5), (30.0, 36.0), (zz - dz, zz + dz))
     m = m - tie_slots((-20, 0, 210.5), "z", "y") - tie_slots((-20, 0, 43.5), "z", "y")
     hw = add_hw(
-        hw1, hw2, hw3, hw3, {"M2.5 x 6 screw (computer)": 4, "hook-and-loop strap (battery)": 2}
+        hw1,
+        hw2,
+        hw3,
+        hw3,
+        {"M2.5 x 6 screw (computer)": 4, "hook-and-loop strap, 12.7 x 200 mm (battery)": 2},
     )
     return Part(
         "torso", "torso_link", "petg", to_link(m, "torso_link"), "torso_frame", hardware=hw, step=8
