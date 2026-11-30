@@ -74,7 +74,7 @@
     <visual><origin xyz="0.00293 0.025 0.0125"/><geometry><box size="0.03386 0.02472 0.04522"/></geometry><material name="STS3215-C018"><color rgba="0.10 0.10 0.11 1"/></material></visual>
   </link>
   <link name="left_shoulder_roll_link">
-    <inertial><origin xyz="-0.0028641 -1.3e-06 -0.0194568"/><mass value="0.01773"/><inertia ixx="4.30077e-06" ixy="-1.13481e-08" ixz="1.705e-07" iyy="1.032e-05" iyz="8.39244e-09" izz="7.82195e-06"/></inertial>
+    <inertial><origin xyz="-0.0028781 -1.03e-05 -0.0197889"/><mass value="0.01844"/><inertia ixx="4.38874e-06" ixy="-1.1762e-08" ixz="1.6869e-07" iyy="1.05538e-05" iyz="6.9888e-09" izz="8.04211e-06"/></inertial>
     <visual><geometry><mesh filename="../meshes/left_shoulder_yoke.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>
   </link>
   <link name="left_upper_arm_link">
@@ -139,7 +139,7 @@
     <visual><origin xyz="0.00293 -0.025 0.0125"/><geometry><box size="0.03386 0.02472 0.04522"/></geometry><material name="STS3215-C018"><color rgba="0.10 0.10 0.11 1"/></material></visual>
   </link>
   <link name="right_shoulder_roll_link">
-    <inertial><origin xyz="-0.0028641 1.3e-06 -0.0194568"/><mass value="0.01773"/><inertia ixx="4.30077e-06" ixy="1.13481e-08" ixz="1.705e-07" iyy="1.032e-05" iyz="-8.39244e-09" izz="7.82195e-06"/></inertial>
+    <inertial><origin xyz="-0.0028781 1.03e-05 -0.0197889"/><mass value="0.01844"/><inertia ixx="4.38874e-06" ixy="1.1762e-08" ixz="1.6869e-07" iyy="1.05538e-05" iyz="-6.9888e-09" izz="8.04211e-06"/></inertial>
     <visual><geometry><mesh filename="../meshes/right_shoulder_yoke.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>
   </link>
   <link name="right_upper_arm_link">

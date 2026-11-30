@@ -54,6 +54,10 @@ from an edge underneath, but was bulkier; the handle at 41 mm out left 11 mm, to
 The handle has its own stress cases: held by its pads, twice the robot's weight up at its grip, three
 times onto it in a fall on the back, once sideways. The robot is 3.71 kg bare and 4.06 kg with the
 shells (the limit is 4.1 kg), the handle counted as solid at 57 g; printed with infill it is less.
+The whole frame's stress check at that weight: every part at a safety factor of 2.2 or more once
+the shoulder yoke's plate on the shoulder yaw horn went from 5 to 5.5 mm (the hand catch read 2.1;
+the screws stay M3 x 8); the torso 3.0, the handle 5.7. One run read the torso at 0.2 from a
+single bad element (a corner stress of 147,000 MPa); run again it read 3.0.
 
 ## 2026-11-29: the e-stop in a pod on the back, the power board in the chest
 

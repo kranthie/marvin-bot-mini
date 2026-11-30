@@ -128,9 +128,9 @@ left_shoulder_yoke:
   material: petg
   process: print
   budget: arm_frame
-  mass: 0.01773
-  com: [-0.0028641, -1.3e-06, -0.0194568]
-  inertia: [4.30077e-06, 1.032e-05, 7.82195e-06, -1.13481e-08, 1.705e-07, 8.39244e-09]
+  mass: 0.01844
+  com: [-0.0028781, -1.03e-05, -0.0197889]
+  inertia: [4.38874e-06, 1.05538e-05, 8.04211e-06, -1.1762e-08, 1.6869e-07, 6.9888e-09]
   size_mm: [60.9, 28.5, 46.9]
   step: 10
   hardware: {M3 x 6 button head screw (drive horn): 4, M3 x 8 button head screw (drive horn): 4, M3 x 8 button head screw (follower horn): 4}
@@ -339,7 +339,7 @@ left_shoulder_cover:
   budget: shells
   mass: 0.0087
   com: [2.97e-05, 0.0274696, 0.0305354]
-  inertia: [2.25597e-06, 5.98304e-06, 5.54343e-06, -3.97059e-09, 2.07349e-10, -4.60612e-08]
+  inertia: [2.25597e-06, 5.98304e-06, 5.54343e-06, -3.97159e-09, 2.07744e-10, -4.60614e-08]
   size_mm: [61.0, 36.0, 42.0]
   step: 16
   hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
@@ -524,9 +524,9 @@ right_shoulder_yoke:
   material: petg
   process: print
   budget: arm_frame
-  mass: 0.01773
-  com: [-0.0028641, 1.3e-06, -0.0194568]
-  inertia: [4.30077e-06, 1.032e-05, 7.82195e-06, 1.13481e-08, 1.705e-07, -8.39244e-09]
+  mass: 0.01844
+  com: [-0.0028781, 1.03e-05, -0.0197889]
+  inertia: [4.38874e-06, 1.05538e-05, 8.04211e-06, 1.1762e-08, 1.6869e-07, -6.9888e-09]
   size_mm: [60.9, 28.5, 46.9]
   step: 10
   hardware: {M3 x 6 button head screw (drive horn): 4, M3 x 8 button head screw (drive horn): 4, M3 x 8 button head screw (follower horn): 4}
@@ -658,7 +658,7 @@ right_shoulder_cover:
   budget: shells
   mass: 0.0087
   com: [2.97e-05, -0.0274696, 0.0305354]
-  inertia: [2.25597e-06, 5.98304e-06, 5.54343e-06, 3.97059e-09, 2.07349e-10, 4.60612e-08]
+  inertia: [2.25597e-06, 5.98304e-06, 5.54343e-06, 3.97159e-09, 2.07744e-10, 4.60614e-08]
   size_mm: [61.0, 36.0, 42.0]
   step: 16
   hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}

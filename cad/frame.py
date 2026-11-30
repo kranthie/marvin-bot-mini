@@ -755,9 +755,10 @@ def shoulder_yoke() -> Part:
     reach = [((0, 95, 165.0), 8.0), ((0, 81.5, 157.0), 1.0), ((0, 108.5, 157.0), 1.0)]
     hn, hw1 = drive("left_shoulder_roll", 12.0, reach)
     idl, hw2 = follower("left_shoulder_roll", 12.0, reach)
-    # 5 mm: a hand catch with the arm out bent it round the shoulder yaw horn at 3 mm
+    # 5.5 mm: a hand catch with the arm out bent it round the shoulder yaw horn at 3 mm, and at
+    # 5 mm read SF 2.1 once the robot reached 4.06 kg
     bottom, hw3 = drive(
-        "left_shoulder_yaw", 13.0, [((17.0, 95, 157), 11.0), ((-20.0, 95, 157), 13.0)], 5.0
+        "left_shoulder_yaw", 13.0, [((17.0, 95, 157), 11.0), ((-20.0, 95, 157), 13.0)], 5.5
     )
     m = union(hn, idl, bottom)
     m = finish(m, [sv.keepout(sr), sv.keepout(sy)])
