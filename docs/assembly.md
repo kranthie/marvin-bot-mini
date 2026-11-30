@@ -89,6 +89,11 @@ another servo's sleeve (the hip roll bracket's, the torso's floor), screw it to 
 that servo goes in: the driver reaches its screws through holes cut for it. A 2 mm hex key
 reaches every M3 button head; a #0 cross-head driver every M2 pan head.
 
+Every M3 button head into a servo horn (the M3 x 6, x 8 and x 12) takes a drop of medium-strength
+(blue, removable) threadlocker: the metal horns shake screws loose. Snug them to about 0.5-0.6
+N·m with the 2 mm key, no more. Keep threadlocker off the M2 case screws and away from the
+plastics: some threadlockers craze some plastics (PC, ABS).
+
 ![Each build step: its parts in orange, the earlier ones grey, the servos dark and the screws
 in blue (tools/render_assembly.py)](media/assembly_steps.png)
 

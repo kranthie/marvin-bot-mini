@@ -36,7 +36,7 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] Hardware drawn and checked with the parts (`cad/hardware.py`, `python -m cad.check`): idler pins reworked to clamp only the bearing's inner race, a hex key's way to every screw, STLs laid for printing, pictures of each build step; the stress check leaves out loaded patches too, and every part now reaches 2.2, the hip pitch bracket 3.0 (decisions 2026-11-22)
 - [x] Every joint redrawn round the servo as built (`cad/sts.py`, from Feetech's STS3250 and STS3215 drawings): sleeves screwed to the case's faces, drive and follower plates on both horns, no bearings; clear through every joint's range with the plugs drawn (decisions 2026-11-26)
 - [x] Renders and animations of the torque check (`tools/render_robot.py`)
-- [x] Priced order list (`bom/bom.xlsx`, listings of 2026-11-10): now $1,731 with the computer, servos from WowRobo (decisions 2026-11-10)
+- [x] Priced order list (`bom/bom.xlsx`, listings of 2026-11-10): now $1,739 with the computer, servos from WowRobo (decisions 2026-11-10)
 - [ ] Order placed
 - [x] Isaac Lab package (`sim/isaaclab/`): `ServoActuator` (the servo model with a 5-20 ms command delay and per-robot pack voltage and motor-constant spread), Marvin Bot's walking tasks scaled to the mini; robot check passes on Newton and PhysX
 - [x] Mirror rule checked (`sim/mujoco/check_symmetry.py`)
