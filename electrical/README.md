@@ -86,12 +86,22 @@ warms, add a second tap at the knee servo.
 
 ## Battery and BMS
 
-- The pack (3S1P, 3.3 Ah, about 37 Wh, 10 A continuous) has no protection board of its own: a 3S BMS
-  (15-20 A continuous) sits in its negative lead and senses the cells through the balance lead.
-  Its over-current trip must sit above the servo peaks (most 20 A boards trip at 30-40 A); check
-  the board's figure.
-- Charge with a balance charger in Li-ion mode at 12.6 V, through the XT60 and the balance lead,
-  attended (`docs/safety.md`).
+- The pack (3S1P, 3.3 Ah, about 37 Wh, 10 A continuous) comes with an XT60 and a JST-XH 4-pin
+  balance lead (black, then three red), and an LED charge-indicator board that plugs into the
+  balance lead. Where that board sits in the torso is not drawn yet; it needs a spot where its
+  LEDs show, or it stays off the robot and goes on the lead only to read the charge.
+- Protection: the pack is taken here to have no protection board of its own, which has not been
+  checked against a real pack. Look under the shrink wrap or on the maker's page. Without one, a
+  3S BMS (15-20 A continuous) goes in the pack's negative lead: the pack's − to the BMS's B-, the
+  BMS's P- to the XT60's −. Its over-current trip must sit above the servo peaks (most 20 A
+  boards trip at 30-40 A); check the board's figure. With one, the external BMS is optional.
+- The BMS senses the cells by tapping its B-, B1, B2 and B+ off the balance lead's wires, not by
+  taking its plug, so the plug stays free for the LED board or the charger. Find each wire by its
+  voltage from the black one (about 0, 4, 8 and 12 V up the stack) and solder B- first.
+- Charging: a balance charger in Li-ion (or LiPo) balance mode at 4.2 V a cell (12.6 V), never
+  LiHV, at about 1.5 A, attended (`docs/safety.md`), through the XT60 and the balance lead. With
+  the pack in the torso, either take it out, or run a 3S JST-XH balance extension (20 AWG,
+  long enough to reach out of the torso) from the balance lead to the charger beside the XT60.
 - The control loop reads the pack voltage from the servos (each reports its supply voltage) and
   sits the robot down below the empty voltage.
 
