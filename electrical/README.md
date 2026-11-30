@@ -97,7 +97,9 @@ warms, add a second tap at the knee servo.
   boards trip at 30-40 A); check the board's figure. With one, the external BMS is optional.
 - The BMS senses the cells by tapping its B-, B1, B2 and B+ off the balance lead's wires, not by
   taking its plug, so the plug stays free for the LED board or the charger. Find each wire by its
-  voltage from the black one (about 0, 4, 8 and 12 V up the stack) and solder B- first.
+  voltage from the black one (about 0, 4, 8 and 12 V up the stack) and solder B- first. A
+  3S balance extension makes a tidy tap: solder the BMS onto its wires, and its far plug goes to
+  the LED board or the charger.
 - Charging: a balance charger in Li-ion (or LiPo) balance mode at 4.2 V a cell (12.6 V), never
   LiHV, at about 1.5 A, attended (`docs/safety.md`), through the XT60 and the balance lead. With
   the pack in the torso, either take it out, or run a 3S JST-XH balance extension (20 AWG,
