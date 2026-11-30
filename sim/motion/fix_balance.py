@@ -167,6 +167,8 @@ def main() -> None:
     ]
     pose = Pose(m, order)
     for path in sorted(a.retargeted.glob("*_retargeted.npz")):
+        if "getup" in path.name:  # lying, the feet are down and still too: left as is
+            continue
         d = dict(np.load(path))
         pos = d["base_frame_pos"].astype(float)
         wxyz = d["base_frame_wxyz"].astype(float)

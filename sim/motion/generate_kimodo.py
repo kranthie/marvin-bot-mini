@@ -25,7 +25,8 @@ Output: one Kimodo NPZ per clip (SOMA skeleton, 30 fps), for ProtoMotions'
 convert_soma23_npz_to_proto.py (see README.md).
 
 Usage (in the Kimodo environment, with CHECKPOINT_DIR set if the models are stored locally):
-  python sim/motion/generate_kimodo.py OUT_DIR [locomotion|skills|wrist|lite|CLIP ...] [--samples N]
+  python sim/motion/generate_kimodo.py OUT_DIR [locomotion|skills|wrist|getup|lite|CLIP ...]
+      [--samples N]
 """
 
 import argparse
@@ -188,6 +189,24 @@ WRIST = {
     ),
 }
 
+# Getting up from the floor (decisions 2026-11-30): the Isaac Lab get-up task learned only to
+# kneel, so the tracker gets the motion to copy. No root path: the hips travel as the body folds
+# up, and a path drawn for them would be a guess
+GETUP = {
+    "getup_back": (
+        "A person lies on their back on the floor, then sits up and stands up.",
+        None,
+        None,
+        None,
+    ),
+    "getup_front": (
+        "A person lies face down on the floor, then pushes up with their hands and stands up.",
+        None,
+        None,
+        None,
+    ),
+}
+
 # Upper bodies for Lite (decisions 2026-11-07): standing prompts only; its base path and column
 # height are written in sim/motion/lite_clips.py, not taken from the hips
 LITE = {
@@ -203,7 +222,7 @@ LITE = {
     # dropped: "beckon" (two wordings; the hand rose once or not at all in 8 s)
 }
 
-CLIPS = {**LOCOMOTION, **SKILLS, **LITE, **WRIST}
+CLIPS = {**LOCOMOTION, **SKILLS, **LITE, **WRIST, **GETUP}
 
 
 def root_path(speed: np.ndarray, rate: np.ndarray, offset: float):
@@ -254,6 +273,7 @@ def main() -> None:
         "skills": list(SKILLS),
         "lite": list(LITE),
         "wrist": list(WRIST),
+        "getup": list(GETUP),
     }
     names = [c for g in args.clips for c in groups.get(g, [g])]
     args.out.mkdir(parents=True, exist_ok=True)

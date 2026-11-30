@@ -189,6 +189,16 @@ pressing against each other and the joints followed their targets more closely. 
   robot down to a deep squat, knee 120°, within the torque rule). `replay_mujoco.py` counts a pelvis 0.10 m *below* the reference as a
   fall; it used to count 0.10 m either way and so flagged these two, though the robot stayed up.
 
+## Getting up (not working)
+
+`generate_kimodo.py getup` makes two get-up clips, from the back and face down, and the pipeline
+takes them as it does the others (`retarget_mini.py` scales their trunk along the body's axes,
+`fix_sole_height.py` puts the lowest body on the floor in every frame, `fix_balance.py` skips
+them); `slow_getup.py` plays their rise slower, after `add_hand_motion.py`. Trackers trained with
+them did not get up, at full or half speed: the retargeted clips hold the robot up on its palms
+with its knees in the air, and stand it with the centre of mass behind its feet (decisions
+2026-11-30). They are not in the tracker's set.
+
 ## Data licences
 
 As for Marvin Bot: motion data is not committed. Kimodo's models are under the NVIDIA Open Model

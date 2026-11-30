@@ -8,7 +8,9 @@ frame the flatter foot's lowest collision-box corner, taking its 5th percentile 
 (Lifting until the clip's single lowest corner touched the floor left the walks 3-5 cm in the air:
 that corner is a toe or heel tipped 25-45 deg at push-off or heel strike, which the retargeted foot
 reaches without raising the ankle, and the trackers hopped to follow.) Those tipped toes and heels
-now dip up to 4 cm into the floor for a few frames. Edits the .motion files in place.
+now dip up to 4 cm into the floor for a few frames. In the get-up clips, which lie on the floor
+before they stand, the lowest corner of any body's box is put on the floor in every frame (the
+scaled-down hips lie lower than the robot's trunk lets it). Edits the .motion files in place.
 
 Usage (in the ProtoMotions environment):
   python sim/motion/fix_sole_height.py /path/to/ProtoMotions <folder of .motion files>
@@ -33,10 +35,9 @@ def main() -> None:
     m = mujoco.MjModel.from_xml_path(
         str(args.protomotions / "protomotions/data/assets/mjcf/marvin_bot_mini.xml")
     )
-    # each foot's box corners in its body frame; motion body index = MuJoCo body id - 1 (world)
+    # each body's box corners in its body frame; motion body index = MuJoCo body id - 1 (world)
     corners = {}
-    for name in FEET:
-        b = m.body(name).id
+    for b in sorted(set(m.geom_bodyid)):
         pts = []
         for g in np.flatnonzero(m.geom_bodyid == b):
             rot = np.zeros(9)
@@ -47,16 +48,28 @@ def main() -> None:
     for path in sorted(args.motions.glob("*.motion")):
         motion = torch.load(path, weights_only=False)
         pos, rot = motion["rigid_body_pos"], motion["rigid_body_rot"]  # rot is xyzw
-        lowest, upright = [], []
+        lowest, upright = {}, {}
         for i, pts in corners.items():
             x, y, z, w = rot[:, i].unbind(-1)
             # z row of each frame's rotation matrix; its z element is the foot's tilt cosine
             row = torch.stack(
                 [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)], -1
             )
-            lowest.append((pos[:, i, 2:3] + row @ pts.T).min(-1).values)
-            upright.append(row[:, 2])
-        flat = torch.where(upright[0] >= upright[1], lowest[0], lowest[1])
+            lowest[i] = (pos[:, i, 2:3] + row @ pts.T).min(-1).values
+            upright[i] = row[:, 2]
+        if "getup" in path.name:
+            # lying, kneeling and standing: whatever is lowest is on the floor, frame by frame,
+            # since the scaled-down hips lie lower than the robot's thicker trunk lets it
+            lift = -torch.stack(list(lowest.values())).min(0).values
+            motion["rigid_body_pos"] = pos + torch.nn.functional.pad(lift[:, None, None], (2, 0))
+            vel = torch.from_numpy(np.gradient(lift.numpy(), 1 / motion["fps"]))
+            motion["rigid_body_vel"][..., 2] += vel[:, None].to(pos.dtype)
+            torch.save(motion, path)
+            print(f"{path.name}: lifted {lift.min() * 100:+.1f} to {lift.max() * 100:+.1f} cm")
+            continue
+        else:
+            left, right = (m.body(n).id - 1 for n in FEET)
+            flat = torch.where(upright[left] >= upright[right], lowest[left], lowest[right])
         lift = -float(torch.quantile(flat, 0.05))
         motion["rigid_body_pos"] = pos + torch.tensor([0.0, 0.0, lift])
         torch.save(motion, path)

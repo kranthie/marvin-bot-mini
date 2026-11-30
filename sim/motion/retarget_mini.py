@@ -178,9 +178,13 @@ def load_retargeter(pm: Path):
     return module
 
 
-def scale_keypoints(kp: onp.ndarray) -> onp.ndarray:
+def scale_keypoints(kp: onp.ndarray, body_frame: bool = False) -> onp.ndarray:
     """The retargeter's SOMA keypoints (T, 18, 3; pelvis, legs 1-8, shoulders, elbows, wrists
-    9-14 with left first, hand and torso aids 15-17), rescaled from G1's size to the mini's."""
+    9-14 with left first, hand and torso aids 15-17), rescaled from G1's size to the mini's.
+
+    The trunk is scaled along the world's axes, which suits a person standing or walking. With
+    body_frame (the get-up clips, lying down for part of the clip) it is scaled along the
+    body's: across the hips, up the spine and forward of both."""
     root = kp[:, :1]
     src = kp.copy()  # the unscaled source
     src[:, 0] = root[:, 0] / G1_SCALE["lower"]
@@ -189,16 +193,33 @@ def scale_keypoints(kp: onp.ndarray) -> onp.ndarray:
     new = src * LEG
     hips_src, hips = src[:, 1:3].mean(1, keepdims=True), new[:, 1:3].mean(1, keepdims=True)
     new[:, 0] = hips[:, 0]
-    side = new[:, 1, :2] - new[:, 2, :2]  # along the hip axis, to the left
-    side /= onp.linalg.norm(side, axis=-1, keepdims=True)
-    forward = onp.stack([side[:, 1], -side[:, 0], onp.zeros(len(side))], -1)[:, None]
-    new[:, 9:11] = hips + (src[:, 9:11] - hips_src) * TORSO + SHOULDER_FORWARD * forward
-    new[:, 17] = hips[:, 0] + (src[:, 17] - hips_src[:, 0]) * TORSO
+    if body_frame:
+        side = new[:, 1] - new[:, 2]  # along the hip axis, to the left
+        side /= onp.linalg.norm(side, axis=-1, keepdims=True)
+        up = src[:, 9:11].mean(1) - hips_src[:, 0]  # up the spine, square to the hips
+        up -= (up * side).sum(-1, keepdims=True) * side
+        up /= onp.linalg.norm(up, axis=-1, keepdims=True)
+        axes = onp.stack([onp.cross(side, up), side, up], -1)  # columns: forward, left, up
+        forward = axes[:, None, :, 0]
+
+        def torso(v):  # v (T, k, 3) from the hips, scaled along the body's axes
+            return onp.einsum("tij,tkj->tki", axes * TORSO, onp.einsum("tji,tkj->tki", axes, v))
+    else:
+        side = new[:, 1, :2] - new[:, 2, :2]
+        side /= onp.linalg.norm(side, axis=-1, keepdims=True)
+        forward = onp.stack([side[:, 1], -side[:, 0], onp.zeros(len(side))], -1)[:, None]
+        side = onp.concatenate([side, onp.zeros((len(side), 1))], -1)
+
+        def torso(v):
+            return v * TORSO
+
+    new[:, 9:11] = hips + torso(src[:, 9:11] - hips_src) + SHOULDER_FORWARD * forward
+    new[:, 17] = hips[:, 0] + torso(src[:, 17:18] - hips_src)[:, 0]
     for arm, shoulder in ((11, 9), (13, 9), (15, 9), (12, 10), (14, 10), (16, 10)):
         new[:, arm] = new[:, shoulder] + (src[:, arm] - src[:, shoulder]) * ARM
     # move the knees and feet outwards along the hip axis (left is +)
     for k, w in WIDEN.items():
-        new[:, k, :2] += onp.sign(k % 2 - 0.5) * w * side
+        new[:, k] += onp.sign(k % 2 - 0.5) * w * side
     return new
 
 
@@ -243,7 +264,7 @@ def main() -> None:
     def load_motion_data(motion_path, source_type, *args, **kwargs):
         out = list(load(motion_path, source_type, *args, **kwargs))
         if source_type == "soma":
-            out[0] = scale_keypoints(out[0])
+            out[0] = scale_keypoints(out[0], body_frame="getup" in Path(motion_path).name)
         return tuple(out)
 
     if converted:

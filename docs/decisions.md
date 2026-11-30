@@ -2,6 +2,28 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-11-30: a recorded get-up for the tracker does not work; parked
+
+Two get-up clips were generated with Kimodo (`generate_kimodo.py`'s getup group: from the back
+and face down; both pass `check_clips.py`'s new checks, lying at the start and standing at the
+end) and run through the pipeline, which needed three changes for clips that lie down:
+`retarget_mini.py` scales the trunk along the body's axes, not the world's (a lying trunk was
+squashed to the shoulders' width scale); `fix_sole_height.py` puts the lowest point of any body
+on the floor in every frame (the scaled-down hips lie lower than the robot's trunk and carry
+handle let it, and the standing end floated 5 cm up); and `fix_balance.py` leaves them alone.
+Tracker v5 (1500 epochs from v4, the two clips drawn four times as often) failed both in every
+evaluation: in MuJoCo it got halfway up from the front and fell back, and never rose from the
+back, the shoulders at 30-40% over rated. Played at half speed (`slow_getup.py`), v6 failed the
+same way by epoch 400 and was stopped.
+
+The clips themselves cannot be followed: face down, for about 7 s only the palms touch the floor
+while the knees and feet hang above it (a person kneels there; on the mini's proportions the
+knees do not reach), and from the back the robot stands on its feet with the centre of mass
+behind them. Like the squat's, but beyond what `fix_balance.py` does. The likely way on is a
+get-up keyframed on the mini's own model, each pose checked for what touches the floor, balance
+and servo torque, for the tracker to learn; parked for now. The clips stay out of the tracker's
+set, and v4 stays the tracker.
+
 ## 2026-11-30: walking v9c on the model with the handle; the get-up not solved yet
 
 On the model with the deeper back, the e-stop and the carry handle (4.06 kg with the shells, the

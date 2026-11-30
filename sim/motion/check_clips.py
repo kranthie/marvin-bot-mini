@@ -157,6 +157,27 @@ def tests(name: str, p: dict, dt: float) -> list[tuple[str, bool, str]]:
                 abs(((ang - np.degrees(spec[3])) + 180) % 360 - 180) < 30,
                 f"{ang:+.0f}° of {np.degrees(spec[3]):+.0f}°",
             )
+    elif name.startswith("getup"):
+        # lying at the start (the pelvis within a tenth of the standing head height of the floor,
+        # the chest up or down) and standing for the last second
+        chest = p["head_fwd"][: int(0.5 / dt), 2].mean()
+        check(
+            "starts lying",
+            (pel_h[: int(0.5 / dt)] < 0.15 * H).all(),
+            f"pelvis {100 * pel_h[0]:.0f} cm up",
+        )
+        face_up = name == "getup_back"
+        check(
+            "on its " + ("back" if face_up else "front"),
+            chest > 0.5 if face_up else chest < -0.5,
+            f"faces {chest:+.2f} up",
+        )
+        head_h = p["head"][:, 2] - floor
+        check(
+            "ends standing",
+            (head_h[-int(1.0 / dt) :] > 0.9 * H).all(),
+            f"head {100 * head_h[-1] / H:.0f}% of standing",
+        )
     elif name != "kick":  # in place
         check(
             "stays in place",

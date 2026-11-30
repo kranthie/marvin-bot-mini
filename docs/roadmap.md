@@ -55,7 +55,7 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] The e-stop in the CAD: a 22 mm switch flush in a round bezel in the torso's back, the power board on a plate in the chest (decisions 2026-11-29, 2026-11-30)
 - [x] A carry handle across the back that keeps the e-stop off the floor when the robot lies on its back (decisions 2026-11-30)
 - [x] Flat v9c, on the model with the handle: passes all ten MuJoCo checks with and without the shells (decisions 2026-11-30)
-- [ ] Getting up from the floor (R13): the task gets to kneeling, not to standing; next, a get-up reference motion for the tracker (decisions 2026-11-30)
+- [ ] Getting up from the floor (R13): the task gets to kneeling, not to standing; recorded get-up clips for the tracker cannot be balanced on the mini and failed (decisions 2026-11-30); next, a get-up keyframed on the robot's own model. Parked
 - [ ] Lights: an LED strip and a diffuser behind the chest's slot and the head's two eye slots, and their wiring (decisions 2026-11-27)
 
 ## Open items to verify before ordering
