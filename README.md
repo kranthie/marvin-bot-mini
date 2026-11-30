@@ -28,11 +28,11 @@ A small, low-cost open humanoid for trying locomotion and skills: about 0.6 m ta
 |---|---|---|
 | ![Walking: the tracker (solid) and its reference motion (blue)](docs/media/skills/walk.webp) | ![Bowing](docs/media/skills/bow.webp) | ![Kicking](docs/media/skills/kick.webp) |
 
-One motion-tracking policy plays the skills: the solid robot is the trained policy, the translucent blue robot the reference motion it follows (human motion generated with Kimodo and retargeted to the mini). It is trained on Newton in ProtoMotions and replayed in MuJoCo on the full servo model, where every clip but the two-hand wave stays upright; the wrists turn with the person's hand and the pincer opens and closes on the object, the squat and pick-up stop about 12 cm higher than the reference, and the arm gestures are the least accurate. All of them, with their tracking errors, are on the [skills page](docs/skills.md), and the pipeline is in [sim/motion/README.md](sim/motion/README.md).
+One motion-tracking policy plays the skills: the solid robot is the trained policy, the translucent blue robot the reference motion it follows (human motion generated with Kimodo and retargeted to the mini). It is trained on Newton in ProtoMotions and replayed in MuJoCo on the full servo model, where every clip but the two-hand wave stays upright; the wrists turn with the person's hand and the pincer opens and closes on the object, the squat and pick-up stop 8-9 cm higher than the reference, and the arm gestures are the least accurate. All of them, with their tracking errors, are on the [skills page](docs/skills.md), and the pipeline is in [sim/motion/README.md](sim/motion/README.md).
 
-![Flat walking v5 in the MuJoCo cross-check, with the shells on (3.9 kg): stand, walk 0.2 m/s, turn, walk while turning, stop](docs/media/flat_walk.webp)
+![Flat walking v9c in the MuJoCo cross-check, with the shells on (4.06 kg): stand, walk 0.2 m/s, turn, walk while turning, stop](docs/media/flat_walk.webp)
 
-A separate walking policy (flat v4) is trained in Isaac Lab and replayed in MuJoCo with the servo model, sensor noise and a command delay: it walks at 0.2-0.3 m/s, turns and stops on an empty or a nominal pack, with the knees at 64-72% of their rated torque. Its training and results are in [sim/isaaclab/README.md](sim/isaaclab/README.md).
+A separate walking policy (flat v9c) is trained in Isaac Lab and replayed in MuJoCo with the servo model, sensor noise and a command delay: it walks at 0.2-0.3 m/s, turns and stops on an empty, a nominal or a full pack, with and without the shells, the hardest-working joints at 39-44% of their rated torque. Its training and results are in [sim/isaaclab/README.md](sim/isaaclab/README.md).
 
 | Squat | Rising from a crouch | Sitting up on the hands |
 |---|---|---|
