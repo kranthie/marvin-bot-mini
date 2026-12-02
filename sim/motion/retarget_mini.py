@@ -10,8 +10,10 @@ except for what is robot-specific:
   (scale_keypoints), with the feet moved apart to the mini's hip spacing (WIDEN);
 - the rest pose the solver starts from and pulls towards, the standing pose instead of the
   middle of each joint's range;
-- self-collision of the arms against the trunk, legs and other arm (COLLISION_EDITS), which
-  upstream leaves off;
+- self-collision of the arms against the trunk, head, legs and other arm, and of the feet and
+  shins against each other (COLLISION_EDITS), which upstream leaves off;
+- each joint's speed held within its servo's (upstream allows 20 rad/s) and its angle a margin
+  inside its range (SPEED_SHARE, MARGIN);
 - the joints held near their rest angle (the neck, the wrists and the pincers; add_head_motion.py
   and add_hand_motion.py set them afterwards).
 
@@ -27,6 +29,7 @@ Usage (in the PyRoki environment), then continue with ProtoMotions' converter:
 """
 
 import ast
+import math
 import re
 import sys
 from pathlib import Path
@@ -109,7 +112,10 @@ HOLD = ["neck_yaw", "neck_pitch"] + [
 # now"), and the retargeted arms passed through the body: hands 4-10 cm into the thighs in
 # 18-92% of walking frames, the palms 9 cm through each other in the clap. These edits to the
 # upstream script (each must match once) turn it on, for the arms against the trunk, the legs
-# and the other arm only: links that already touch in the standing pose are left out
+# and the other arm only: links that already touch in the standing pose are left out. The palms
+# and the head were left out too, and the hands passed through the head in 29-44% of the drink
+# and screw-in-bulb clips and the palms through the thighs in 25-28% of the bow; and the feet
+# overlapped in 21-37% of the side steps and the turn in place (check_feasibility.py)
 SELF_COLLISION = 10.0
 COLLISION_EDITS = [
     (
@@ -137,9 +143,31 @@ COLLISION_EDITS = [
         '            weight=weights["self_collision"],\n'
         "        ),\n",
     ),
+    ("            20.0,  # max velocity in rad/s\n", "            MAX_SPEED[None],  # rad/s\n"),
 ]
-ARM_LINKS = ("upper_arm_link", "forearm_link")
-BODY_LINKS = ("pelvis", "torso_body", "thigh_link", "shin_link")
+ARM_LINKS = ("upper_arm_link", "forearm_link", "palm_link")
+BODY_LINKS = ("pelvis", "torso_body", "head_link", "thigh_link", "shin_link")
+LEG_LINKS = ("shin_link", "foot_link")  # against the other leg's
+# Speeds: the solver keeps each joint under this share of its servo's no-load speed on an empty
+# pack (at that speed the servo has the rest of its stall torque left), where upstream allows
+# 20 rad/s: 3-5 times the servos'. Ranges: the limit cost lets a joint reach its end, and where
+# the person goes further it sat there (the shoulder yaw at 90 deg through 85-100% of the carry
+# walk and the squat), leaving the tracker no room; so the solver's ranges are MARGIN inside
+# (rad; not the pincers', closed at 0)
+SPEED_SHARE = 0.7
+MARGIN = 0.05
+
+
+def servo_speed(joint: str) -> float:
+    """The joint's servo's no-load speed on an empty pack, rad/s."""
+    acts = (DESC / "actuators.yaml").read_text()
+    side = re.sub(r"^(left|right)_", "{side}_", joint)
+    model = re.search(rf'name: "?{re.escape(side)}"?, +model: ([\w-]+)', _ROBOT).group(1)
+    block = acts[acts.index(f"\n{model}:") :]
+    rpm = float(re.search(r"no_load_speed_rpm: ([0-9.]+)", block).group(1))
+    v_rated = float(re.search(r"v_rated: ([0-9.]+)", block).group(1))
+    v_empty = float(re.search(r"v_empty: ([0-9.]+)", _ROBOT).group(1))
+    return rpm * 2 * math.pi / 60 * v_empty / v_rated
 
 
 def marvin_collision_ignore(urdf) -> tuple[tuple[str, str], ...]:
@@ -151,6 +179,8 @@ def marvin_collision_ignore(urdf) -> tuple[tuple[str, str], ...]:
         return n.split("_")[0] if n.endswith(ARM_LINKS) else None
 
     def checked(a, b):
+        if a.endswith(LEG_LINKS) and b.endswith(LEG_LINKS) and a.split("_")[0] != b.split("_")[0]:
+            return True
         for x, y in ((a, b), (b, a)):
             side = arm_side(x)
             if side and (y.endswith(BODY_LINKS) or (arm_side(y) and arm_side(y) != side)):
@@ -253,7 +283,18 @@ def main() -> None:
     stance = ast.literal_eval(re.search(r"DEFAULT_JOINT_POS = (\{.*\})", config).group(1))
     rest = onp.array([stance.get(n, 0.0) for n in mj_order])
     from_urdf = pk.Robot.from_urdf
-    pk.Robot.from_urdf = lambda urdf, **kw: from_urdf(urdf, default_joint_cfg=rest, **kw)
+    narrowed = set()
+
+    def from_urdf_inside(urdf, **kw):
+        if id(urdf) not in narrowed:  # once per URDF
+            narrowed.add(id(urdf))
+            for j in urdf.robot.joints:
+                if j.limit is not None and j.type == "revolute" and "gripper" not in j.name:
+                    j.limit.lower, j.limit.upper = j.limit.lower + MARGIN, j.limit.upper - MARGIN
+        return from_urdf(urdf, default_joint_cfg=rest, **kw)
+
+    pk.Robot.from_urdf = from_urdf_inside
+    r.MAX_SPEED = SPEED_SHARE * onp.array([servo_speed(n) for n in mj_order])
 
     def indices():
         names = [h for h, _ in LINKS]

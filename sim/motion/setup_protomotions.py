@@ -298,6 +298,12 @@ EXPERIMENT_EDITS = [
         '        "action_rate": action_rate_l2_factory(weight=-0.1),\n'
         '        "contact_match": contact_match_rew_factory(weight=-2.0),\n',
     ),
+    # the observations normalised and clipped at 20 standard deviations, not 5: most clips stand
+    # with the arms down, so at 5 the policy could not see a knee past 84 deg, a hip past 55 deg
+    # (in the targets), a shoulder past 111 deg or the neck past 31 deg, and the squat, the
+    # pick-up, the raised arms, the two-hand wave and the look-around each stopped there
+    ("            norm_clamp_value=5,\n", "            norm_clamp_value=20,\n"),
+    ("        norm_clamp_value=5.0,\n", "        norm_clamp_value=20.0,\n"),
     (
         "        anchor_pos_error_term_factory,\n",
         "        anchor_pos_error_term_factory,\n        contact_match_rew_factory,\n"
@@ -433,6 +439,13 @@ EXPERIMENT_EDITS = [
     (
         "anchor_height_error_metric_factory(\n                    threshold=0.25",
         "anchor_height_error_metric_factory(\n                    threshold=0.12",
+    ),
+    # a clip fails its evaluation, and is sampled more, when any body is over 20 cm from the
+    # reference too (upstream's deployed G1 tracker fails at 50 cm; scaled): by the pelvis alone
+    # the two-hand wave passed with its arms 22 cm low, never raised, and was sampled less
+    (
+        '"relative_body_pos": relative_body_pos_metric_factory(),',
+        '"relative_body_pos": relative_body_pos_metric_factory(threshold=0.2),',
     ),
     # the servos take their commands 0-20 ms late, as the walking policies train with (the bus
     # round trip and the firmware loop); the MuJoCo replay runs with a delay

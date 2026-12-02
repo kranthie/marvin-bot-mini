@@ -2,6 +2,30 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-01: tracker clips fitted to what the robot can do; the two-hand wave holds
+
+The two-hand wave fell in MuJoCo, and a check of every reference frame (`check_feasibility.py`:
+joint ranges, self-contact, the floor's balance by inverse dynamics with the contact forces in a
+friction cone, and torque and speed against each servo) showed the clip itself was feasible: the
+policy had never learned it. It started with both arms overhead and the policy dropped them on
+the first step, ending its episodes at once, and the evaluation only watched the pelvis, so the
+clip passed and was drawn less often. The check also found references putting the hands through
+the head and the chest and the feet through each other, the shoulder twist at its end, the neck at
+its look-down end, and the wave's wrist faster than its servo. Following ProtoMotions' and
+mjlab's practice: the retarget now keeps the head, trunk and legs out of the arms' way and the
+legs apart, holds every joint 0.05 rad inside its range and under 70% of its servo's no-load speed
+(empty pack); `fit_servos.py` does the same for the neck, wrists and pincers and starts every clip
+from standing; the policy's inputs are clamped at 20 (5 before); and a clip fails its evaluation
+when any body strays over 20 cm from the reference (ProtoMotions' deployed tracker fails at 50 cm
+on a robot over twice the size).
+
+Tracker v8b (3,000 epochs from v4 on the fitted clips) holds all 30 clips in MuJoCo, the
+two-hand wave's hands 8.8 cm from the reference (41 cm and a fall before), and becomes the
+tracker. The cost: the other clips track 1-3° worse in joint angle, and the squat's and
+pick-up's hips bend about 10° less (pelvis 0.24 against 0.23 m). The second 1,500 epochs won back
+only part of that, so more of the same training is unlikely to close it; the squat's depth,
+which no tracker has reached (reference 0.15 m), needs its own work.
+
 ## 2026-11-30: a recorded get-up for the tracker does not work; parked
 
 Two get-up clips were generated with Kimodo (`generate_kimodo.py`'s getup group: from the back
