@@ -18,7 +18,7 @@ Usage (as a library):
     tau = servo_torque(p, q_target, q, dq, v_supply=11.1)
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import yaml
@@ -89,5 +89,8 @@ def joint_servos() -> dict[str, tuple[str, ServoParams, dict]]:
         for side in ("left", "right") if "{side}" in m["name"] else (None,):
             (j,) = (d.replace("{side}", side) if side else d for d in m["drives"])
             a = acts[m["model"]]
-            out[j] = (m["model"], ServoParams.from_actuator(a), a)
+            p = ServoParams.from_actuator(a)
+            # a servo set to a torque limit: its duty capped at that share (robot.yaml motors)
+            p = replace(p, max_pwm=p.max_pwm * m.get("torque_limit", 1.0))
+            out[j] = (m["model"], p, a)
     return out

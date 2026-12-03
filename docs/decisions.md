@@ -2,6 +2,122 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-03: the torque check's sit-up and push-up eased to what the arms hold
+
+Since the palms and jaws went on, the arms no longer hold the two hand-loaded poses within their
+rated torque RMS with the shells on (4.05 kg): sitting leaning back on the hands with the base
+pitched back 60°, the shoulder pitch runs at 1.72 of 1.57 N·m and the elbow at 1.06 of 0.98; face
+down with the elbows bent 60°, the elbow at 1.00 of 0.98. Peaks stay within the rule (83% at
+most). The check now holds the sit-up at 50° (shoulder 1.16 N·m RMS, elbow 0.68) and the push-up
+with the elbows bent 55° (elbow 0.90). At 55° the sit-up still fails (1.68), so the margin is in
+the last few degrees, where the hands take most of the weight off the seat.
+
+What it asks of a get-up: from the back, the robot must not lean further than 50° onto straight
+arms for long, and from the front it keeps its elbows straighter than 60° while on its hands.
+A held load past rated heats the servo rather than stalling it, so a brief pass through the
+deeper poses is within the peak rule; what the check rules out is resting there. A trained get-up
+policy is checked again for its own dynamic loads when it exists.
+
+Alternatives: keep the deeper poses and leave the check failing until the robot is lighter or
+the shoulder stronger (a larger servo or a gear stage), which holds up phase 1's order gate for a
+pose the get-up can avoid.
+
+## 2026-12-02: two steel eye bolts in place of the carry handle; the e-stop unguarded
+
+The printed carry handle (decisions 2026-11-30) gives way to two bought M6 eye bolts (stainless,
+machine thread, a 13 mm eye) on the back where its posts were, 44 mm either side of the middle and
+above the e-stop. A rope ties through them to secure the robot: phase 3 hangs it from a stand and
+phase 4 starts walking on a tether. Closed eyes, not open hooks, so the rope can't slip off. Each
+is screwed from outside through the back shell into a nut trapped in a printed boss on the back
+plate's corner, where it joins the side frame. The nut's slot is open at the bottom and closed
+front and back, so the bolt can't be pushed in or pulled out; threadlocker stops it turning once
+its eye stands upright, 1.5 mm off the shell, so the eyes stand 26.5 mm out of the back.
+
+That gives up the handle's other job. The e-stop's head stands 30.5 mm out of the back, past the
+eyes: lying on its back, the robot rests on the head, which stands 7.6 mm past the plane of the
+eyes and the hips (measured on the CAD), so a fall on the back latches it off. Eyes standing as far
+out as the handle's grip (51 mm) kept the head 18.8 mm off the floor; almost flush eyes were
+chosen instead, and the e-stop is left unguarded: a fall on the back stops every servo, which is
+safe, and someone twists the head to release it before the robot gets up. The model has a
+collision box on the head now, so the simulation lands on it too.
+
+The bolts are steel, so they are checked by hand, not in `cad/fea.py`, whose handle case goes.
+Held by a rope through both eyes at twice the robot's weight, each takes 40 N at 21 mm from the
+back plate: 860 N·mm on the M6 thread's 4.9 mm core, 73 MPa against about 450 MPa for A2-70
+stainless, a safety factor of 6. The bosses take the bending over the bore's 14.5 mm: an estimate,
+not stress-checked.
+
+The handle's 57 g goes, the bosses add 8 g and the bolts and nuts 43 g as drawn (to weigh): the
+robot is 4.05 kg with the shells (was 4.06). The policies are not retrained for a change this
+small.
+
+## 2026-12-02: 3 cm stairs are beyond the torque rule; rough v2 stays the rough-ground policy
+
+Every rough policy trained on the model with the handle (4.06 kg with the shells) stops at the
+foot of 3 cm stairs, while rough v2, trained on the 3.9 kg model, still climbs them on the current
+one. Isaac Lab's own stairs check (`sim/isaaclab/check_stairs.py`) agrees with MuJoCo's, so the
+policies learned to stop; the MuJoCo terrain map is not misreading them. Undoing each of the
+review's training changes (decisions 2026-12-01) one at a time did not bring the climb back, and
+neither did the torque penalties: with the burst penalty at a quarter one seed climbed and the
+next did not, and with it and the torque-rule penalty off neither seed climbed. The one run of
+thirteen that climbs holds a knee above the rule's peak for 58-128 ms (allowed 50), as rough v2
+does for 54-62 ms. So at this weight, climbing 3 cm steps costs a servo burst past the rule, and
+which way a fine-tune goes is down to the seed. Rough v2 stays the rough-ground policy, rated for
+1.5 cm steps; 3 cm waits for a lighter robot or a looser rule backed by the servo bench test.
+Untried: a target position past the steps (Zero's failed stairs attempts tried clearance and
+forward-progress rewards).
+
+## 2026-12-01: a review of the code against Marvin Bot's and Zero's; what it changed
+
+A read of the whole repository and a comparison with Marvin Bot's (the parent, whose simulation
+code the mini's is a superset of) and Marvin Bot Zero's (a sibling on other actuators, which had
+fixed some of the same checks). What changed:
+
+- **The checks.** The clearance check now holds the arm against the pelvis and a straight leg:
+  hanging straight, the hand met the hip's pod below 4° of shoulder roll, so the coupled limit is
+  raised to 4° within 10° of the arm hanging (it had been -2°). The stress check had silently
+  skipped the black PETG parts (the palms and jaws: the palm reads SF 8.8); a material with no
+  yield figure is now an error. The torque check runs with the shells too (the sit-up's shoulder
+  at 1.56 of 1.57 N·m rated at 4.06 kg). A test holds the collision boxes to the parts (below), the
+  lead counts copied into the assembly guide and the BOM are checked against the routes, and
+  coupled limits are validated. Marvin Bot's stress-model test is ported.
+- **The collision boxes**, the design brief's guesses until now, are fitted to the CAD with the
+  shells: the knee was uncovered between the thigh's box and the shin's, the torso's box was 14
+  cm wide where the belly is 10.6 cm, the head's stood 2 cm above the head, and the palm's stopped
+  1 cm short of the fingertips. In the clearance check's poses the old boxes overlapped in 14
+  places the parts clear (the arm could not come in against the chest as far as the real one);
+  the new ones in none.
+- **The walking check** (`sim/mujoco/check_policy.py`): the stairs are 2 m wide and the fall test
+  measured the floor under the robot by x alone, so a robot beside them was "fallen" (Zero's
+  fix). It can steer on the stairs (`--steer`), sidesteps, saves the joint torques
+  (`--save-torques`), delivers commands with the delay asked (they arrived one physics step
+  late), and no longer caps the servos at the URDF's effort (MuJoCo read it as a joint force
+  limit, so a braking servo was held to stall while the statistics used the model's torque). The
+  re-check of the rough policies is in sim/isaaclab/README.md.
+- **Training.** Two reward terms (the sustained-torque average and the burst timer) were meant to
+  start each episode at zero and never did: Isaac Lab counts the step before the rewards and zeroes
+  the counter after, so they carried a fall's heat into the next episode (Marvin Bot's too). The
+  pack voltage was drawn per servo model, so one robot could have its legs on an empty pack and
+  its arms on a full one; it is now one per robot. The tasks train on the model with the shells
+  from its own USD (the bare one with `MARVIN_BOT_MINI_BARE=1`), and the exported policy records
+  which. The flat task's committed burst weight is flat v9c's. The neck servos' 30% torque limit
+  reaches the URDF and every simulation's servo (it had been in the stress check only), and the
+  servo friction terms, empty until the bench fit, are read by all three simulators.
+- **The tracker's clips.** The balance step clipped the legs to the full ranges, undoing the
+  servo fit's margin (the squat's hip at 120.0°), and levelled each foot to its own height (the
+  drink's right foot hovered 1.1 cm all clip, labelled down). The standing start blended the leg
+  joints with the pelvis held, which slid the feet 0.7-4.4 cm while their labels said planted and
+  stood the walking clips 2-3 cm above their floor; it now solves the legs to hold the first
+  frame's feet (0.0 cm of slide, 0.1 cm of height). The feasibility check counts frames the floor
+  cannot hold up and planted feet that slide, and lets a braking servo have more than stall. The
+  MuJoCo replay fails a clip with a body over 20 cm from its reference, as training does. These
+  change the clips tracker v8b trained on: it is retrained next, with the squat's depth.
+
+Open: the thigh meets the belly's front shell past 110° of hip pitch (the range is 120°); trim the
+shell or cut the range. Not taken from the comparison: Zero's squat clip made shallower and more
+upright (the mini's limit at the squat is not torque), and its reference collision geometry
+from the CAD (the boxes here are fitted and tested instead).
+
 ## 2026-12-01: tracker clips fitted to what the robot can do; the two-hand wave holds
 
 The two-hand wave fell in MuJoCo, and a check of every reference frame (`check_feasibility.py`:

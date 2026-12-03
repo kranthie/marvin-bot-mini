@@ -4,7 +4,7 @@ Each Feetech bus is a daisy chain of three-wire cables (ground, 12 V, data) with
 three-pin plugs, each servo carrying two sockets side by side in the bottom face of its case,
 beside the shaft (cad/sts.py), the plugs standing out of the sleeve's open face. A leg's chain
 starts at its bus adapter on the pelvis's front; the upper body's three chains (each arm, the
-neck) start at the power board high in the torso's back, which also feeds the waist servo and
+neck) start at the power board in the chest, which also feeds the waist servo and
 carries 12 V down through the waist to the leg adapters.
 
 A cable's length is its run between the two connectors (its route through the frame,
@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import math
 import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -157,8 +158,39 @@ def counts(rows) -> dict:
     return dict(sorted(out.items()))
 
 
+def check(rows) -> list[str]:
+    """The lead counts copied into docs/assembly.md and the BOM's servo-cables line, against
+    these (the routes, description/harness_routes.yaml, are committed; routing them takes
+    minutes, so cad.wiring is run by hand after a frame change and this checks what follows)."""
+    import re  # noqa: PLC0415
+
+    from openpyxl import load_workbook  # noqa: PLC0415
+
+    root = Path(__file__).resolve().parents[1]
+    n = counts(rows)
+    errors = []
+    doc = (root / "docs" / "assembly.md").read_text()
+    words = re.search(r"In all (\d+) leads: ([^,]+(?:, [^,]+)*?)(?:,| and) (\d+ x \d+) mm", doc)
+    listed = re.findall(r"(\d+) x (\d+)", doc[words.start() : words.end()]) if words else []
+    if {int(k): int(c) for c, k in listed} != n or int(words.group(1)) != sum(n.values()):
+        errors.append(f"docs/assembly.md lead counts differ from {n}")
+    long = {k: c for k, c in n.items() if k > 215}  # the servos come with 215 mm leads
+    ws = load_workbook(root / "bom" / "bom.xlsx")["Servos"]
+    line = next(str(r[1]) for r in ws.iter_rows(values_only=True) if r[0] == "servo-cables")
+    found = {int(k): int(c) for c, k in re.findall(r"(\d+) x (\d+)", line)}
+    if found != long:
+        errors.append(f"bom.xlsx servo-cables lists {found}, the routes need {long}")
+    return errors
+
+
 def main() -> int:
     rows = table()
+    if "--check" in sys.argv:
+        errors = check(rows)
+        for e in errors:
+            print(e)
+        print("FAIL" if errors else "OK")
+        return 1 if errors else 0
     print(f"{'chain':10} {'from':20} {'to':20} {'mm':>5} {'lead':>5}  joints crossed")
     for r in rows:
         stock = f"{r['stock']}" if r["stock"] else "wire"

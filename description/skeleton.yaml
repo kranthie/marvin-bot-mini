@@ -81,6 +81,8 @@ bodies:
   - {link: pelvis,                   budget: electronics, mass: 0.040, xyz: [0.022, 0, 0.012],   size: [0.012, 0.028, 0.03]}  # IMU and leg bus adapters, stacked on the pelvis's front
   - {link: torso_link,               budget: electronics, mass: 0.080, xyz: [0.0295, 0, 0.124],  size: [0.021, 0.06, 0.034]}  # power board and upper bus adapter, on its plate in the chest
   - {link: torso_link,               budget: electronics, mass: 0.050, xyz: [-0.031, 0, 0.109],  size: [0.036, 0.028, 0.028]}  # the e-stop switch, in its pod on the back (its body; the head outside)
+  - {link: torso_link,               budget: eye_bolts,   mass: 0.0215, xyz: [-0.058, 0.044, 0.151], size: [0.050, 0.006, 0.025]}  # the steel eye bolts out of the back, with their nuts
+  - {link: torso_link,               budget: eye_bolts,   mass: 0.0215, xyz: [-0.058, -0.044, 0.151], size: [0.050, 0.006, 0.025]}
   - {link: head_link,                budget: camera,      mass: 0.010, xyz: [0.027, 0, 0.020],   size: [0.006, 0.025, 0.025]}  # on the head frame's camera plate
   # harness and hardware, spread over the links they belong to (left mirrored)
   - {link: torso_link,               budget: harness,     mass: 0.020, xyz: [0, 0, 0.090],       size: [0.08, 0.13, 0.16]}
@@ -93,15 +95,22 @@ bodies:
   - {link: left_shin_link,           budget: hardware,    mass: 0.020, xyz: [0, 0, -0.060],      size: [0.04, 0.05, 0.10]}
   - {link: left_upper_arm_link,      budget: hardware,    mass: 0.006, xyz: [0, 0, -0.025],      size: [0.03, 0.03, 0.05]}
 
-# Collision shapes (boxes). Only these touch the floor or each other in simulation.
+# Collision shapes (boxes). Only these touch the floor or each other in simulation. Fitted to the
+# CAD's extent with the shells (2026-12-01; they had been the design brief's guesses: the knee
+# uncovered between the thigh's and the shin's, the torso 14 cm wide where the belly is 10.6, the
+# head's 2 cm above the head). Checked in the clearance check's poses: no two that don't share a
+# joint overlap in a pose the parts clear.
 collisions:
   - {link: pelvis,              xyz: [-0.015, 0, 0.010],  size: [0.08, 0.13, 0.05]}
-  - {link: left_thigh_link,     xyz: [0, 0, -0.040],      size: [0.045, 0.05, 0.06]}
-  - {link: left_shin_link,      xyz: [0, 0, -0.060],      size: [0.045, 0.05, 0.09]}
+  - {link: left_thigh_link,     xyz: [0, 0, -0.0465],     size: [0.045, 0.05, 0.083]}  # down to the knee
+  - {link: left_shin_link,      xyz: [0, 0, -0.0625],     size: [0.045, 0.05, 0.115]}  # from the knee
   - {link: left_foot_link,      xyz: [0.012, 0, -0.023],  size: [0.10, 0.055, 0.010]}
-  - {link: torso_link,          xyz: [-0.0045, 0, 0.090], size: [0.099, 0.14, 0.15]}   # to the back shell, the e-stop's panel flush in it
-  - {link: torso_link,          xyz: [-0.084, 0, 0.152],  size: [0.060, 0.111, 0.028]}  # the carry handle
-  - {link: head_link,           xyz: [0.005, 0, 0.030],   size: [0.075, 0.075, 0.075]}
+  - {link: torso_link,          xyz: [-0.008, 0, 0.035],  size: [0.086, 0.108, 0.080]}  # the belly
+  - {link: torso_link,          xyz: [-0.008, 0, 0.126],  size: [0.092, 0.110, 0.102]}  # the chest, inside its rounded front and top corners (the arm reaches in there)
+  - {link: torso_link,          xyz: [-0.0673, 0.044, 0.151], size: [0.0265, 0.006, 0.025]}  # the eye bolts' eyes, just off the shell
+  - {link: torso_link,          xyz: [-0.0673, -0.044, 0.151], size: [0.0265, 0.006, 0.025]}
+  - {link: torso_link,          xyz: [-0.0693, 0, 0.109],     size: [0.0305, 0.040, 0.040]}  # the e-stop's head, 30.5 mm out of the back
+  - {link: head_link,           xyz: [-0.003, 0, 0.015],  size: [0.088, 0.092, 0.062]}
   - {link: left_upper_arm_link, xyz: [-0.010, 0, -0.025],  size: [0.05, 0.045, 0.07]}
   - {link: left_forearm_link,   xyz: [-0.010, 0, -0.045], size: [0.05, 0.04, 0.07]}
-  - {link: left_palm_link,      xyz: [0, 0, -0.035],      size: [0.035, 0.045, 0.07]}
+  - {link: left_palm_link,      xyz: [0, 0, -0.040],      size: [0.035, 0.045, 0.08]}   # to the fingertips

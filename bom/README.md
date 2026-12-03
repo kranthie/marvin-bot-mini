@@ -43,11 +43,11 @@ the servo lines list as many of each model as `description/robot.yaml` uses.
 ## Cost
 
 At listed prices of 2026-11-10 (the servos) to 2026-11-28 (the rest, many of them estimates) the
-robot comes to about **$1,746** (`tools/bom/summary.py`): servos $901, compute and sensors $417
+robot comes to about **$1,751** (`tools/bom/summary.py`): servos $901, compute and sensors $417
 (the Jetson Orin Nano Super developer kit is $249 of it, its SSD about $100), power $274 (two packs
 with their BMS boards, the charger, the boost regulator, the fuses, e-stop, relay and wiring),
-structure and materials $153 (two spools of white PETG and a little black, nylon-carbon and TPU,
-the screws the frame takes and threadlocker for the horn screws: no bearings, the servos carry both sides of a joint on their own
+structure and materials $158 (two spools of white PETG and a little black, nylon-carbon and TPU,
+the screws the frame takes, the two steel eye bolts on the back and threadlocker for the horn screws and the eye bolts: no bearings, the servos carry both sides of a joint on their own
 horns). Both servo models are priced at WowRobo's shop, which sells them for SO-101 arms:
 STS3215-C018s at $13.99 in tens and $14.99 in fives, STS3250-C002s (the C001 without its bracket,
 which the printed frame does not use) at $43. Elsewhere STS3250s cost about $46 from a supplier

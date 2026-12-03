@@ -10,17 +10,19 @@ training model with the shells:
   for more);
 - collision: the collision boxes of different bodies overlapping (the pairs the training model
   collides; the standing pose has none);
-- floor: a body more than 1 cm into the floor, or labelled in contact more than 1 cm above it;
+- floor: a body more than 1 cm into the floor, or labelled in contact more than 1 cm above it,
+  or a foot labelled down moving more than 1 cm from where it was put down;
 - balance: inverse dynamics from the reference's own motion (finite differences) give the wrench
   the floor must supply; it is split over the corners of the bodies labelled in contact, within a
   friction pyramid (mu 0.7), by a bounded least squares that also keeps the joint torques small.
   What the floor cannot supply (pulling, or a centre of pressure outside the soles) is reported
   as the moment left over about the pelvis over the robot's weight: about how far outside the
-  soles the centre of pressure would have to be, in cm;
+  soles the centre of pressure would have to be, in cm; a frame with over a tenth of the weight
+  left unsupported (nothing labelled in contact where the motion needs the floor) counts too;
 - torque and speed: each joint's torque from that split against its servo at the pack's empty
-  voltage: over the torque available at the joint's speed (stall less the back-EMF share) is
-  impossible; over 60% of stall is outside the held-pose rule (brief peaks are allowed moving);
-  the clip's RMS against the rated torque.
+  voltage: over the torque available at the joint's speed (stall less the back-EMF share
+  driving the joint, plus it braking) is impossible; over 60% of stall is outside the held-pose
+  rule (brief peaks are allowed moving); the clip's RMS against the rated torque.
 
 Usage (in the ProtoMotions environment, after setup_protomotions.py --covers):
   python sim/motion/check_feasibility.py <motions.pt>
@@ -49,6 +51,8 @@ AT = 2.0  # deg: at a limit
 SINK, LIFT = 0.01, 0.01  # m: into the floor; a contact label above it
 MU = 0.7
 UNBALANCED = 0.01  # m: the centre of pressure that far outside the contacts
+UNHELD = 0.1  # of the weight: force the floor cannot supply (no contact where one is needed)
+SLIDE = 0.01  # m: a foot labelled down that far from where it was put down
 
 
 def ranges() -> dict[str, tuple[float, float]]:
@@ -159,7 +163,7 @@ def check_clip(mod: Model, pos, rot, q, contacts, dt, rng, verbose=False):
             elif (x < lo + AT or x > hi - AT) and "gripper" not in j:  # closed is at 0
                 at.append(j)
         # floor and contact points
-        sink, lifted, pts, owners = 0.0, [], [], []
+        sink, lifted, pts, owners, planted = 0.0, [], [], [], {}
         for g in mod.boxes:
             body = m.geom_bodyid[g]
             if body == 0:
@@ -168,6 +172,7 @@ def check_clip(mod: Model, pos, rot, q, contacts, dt, rng, verbose=False):
             sink = max(sink, -cz[:, 2].min())
             bi = body - 1
             if contacts[k, bi] > 0.5:
+                planted[bi] = d.xpos[body, :2].copy()
                 low = cz[cz[:, 2] < SINK]
                 if len(low) == 0:
                     lifted.append(mod.bodies[bi])
@@ -197,7 +202,8 @@ def check_clip(mod: Model, pos, rot, q, contacts, dt, rng, verbose=False):
         mod.set(pos[k], rot[k], q[k])
         mujoco.mj_forward(m, d)
         speed = np.abs(qvel[k][jdof])
-        avail = mod.stall * np.clip(1 - speed / mod.speed, 0, 1)
+        # what the servo has at this speed: less than stall driving the joint, more braking it
+        avail = mod.stall * np.clip(1 - np.sign(tau) * qvel[k][jdof] / mod.speed, 0, None)
         rows.append(
             dict(
                 over=over,
@@ -207,6 +213,7 @@ def check_clip(mod: Model, pos, rot, q, contacts, dt, rng, verbose=False):
                 lifted=lifted,
                 unbalanced=unbalanced,
                 unforce=unforce,
+                planted=planted,
                 tau=tau,
                 share=np.abs(tau) / mod.stall,
                 impossible=np.abs(tau) > avail,
@@ -252,12 +259,20 @@ def summarise(name, rows, mod, dt):
     rule = (share > RULE).any(1)
     rms = np.sqrt((tau**2).mean(0)) / mod.rated
     unb = np.array([r["unbalanced"] for r in rows])
+    unheld = np.array([r["unforce"] for r in rows]) > UNHELD * mod.weight
+    # how far a foot labelled down moves from where it was put down
+    slide, anchor = 0.0, {}
+    for r in rows:
+        anchor = {b: anchor.get(b, xy) for b, xy in r["planted"].items()}
+        for b, xy in r["planted"].items():
+            slide = max(slide, float(np.linalg.norm(xy - anchor[b])))
     hot = int(share.max(0).argmax())
     warm = int(rms.argmax())
     return dict(
         name=name,
         seconds=n * dt,
-        unbalanced=frac(unb > UNBALANCED),
+        unbalanced=frac((unb > UNBALANCED) | unheld),
+        slide=slide,
         unb_max=unb.max(),
         impossible=imp.mean(),
         rule=rule.mean(),
@@ -315,6 +330,8 @@ def main() -> None:
             notes.append(f"contact label off the floor {r['lifted']:.0%}")
         if r["fast"] > 0:
             notes.append(f"over no-load speed {r['fast']:.0%}")
+        if r["slide"] > SLIDE:
+            notes.append(f"a foot labelled down slides {100 * r['slide']:.1f}cm")
         print(
             f"{name:15} {r['unbalanced']:6.0%} {100 * r['unb_max']:5.1f} {r['impossible']:6.0%}"
             f" {r['rule']:5.0%} {r['peak'][0]:>19} {r['peak'][1]:4.0%}"
@@ -323,7 +340,8 @@ def main() -> None:
         )
     print(
         "unbal: share of frames the floor cannot balance (the centre of pressure over"
-        f" {100 * UNBALANCED:.0f} cm outside the contacts), max: the largest, cm; >avail: frames a"
+        f" {100 * UNBALANCED:.0f} cm outside the contacts, or over {UNHELD:.0%} of the weight"
+        " unsupported), max: the largest, cm; >avail: frames a"
         " joint needs more torque than its servo has at that speed (empty pack); >60%: frames over"
         " the held-pose rule;"
         " at: share of frames within 2° of a joint limit"

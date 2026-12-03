@@ -1,6 +1,6 @@
 # Skills in simulation
 
-Every skill the motion tracker has learned, on the current model (4.06 kg with the shells, the carry handle and the e-stop). The solid robot is the trained
+Every skill the motion tracker has learned, on the current model (4.05 kg with the shells and the e-stop; trained at 4.06 kg with the carry handle, which two steel eye bolts replaced on 2026-12-02). The solid robot is the trained
 policy; the translucent blue robot is the reference motion it follows (a human motion generated
 with Kimodo and retargeted to the mini). One policy plays all 30 clips, the five newest for the
 wrists and pincers: trained 3,000 epochs on Newton with 16,384 robots at once and the servo-load

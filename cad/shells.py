@@ -556,11 +556,10 @@ def torso_shells(frames):
     # the e-stop's round bezel through the back, 0.6 mm clear all round
     assert frame.SHELL_T == SKIN, "the bezel is as deep as the shell"
     white = white - cyl(frame.BEZEL + 1.2, 20.0, "x", (frame.ESTOP_FACE + 2.0, 0, frame.ESTOP_Z))
-    # and the handle's posts through it, 1 mm clear
-    grip = frames["back_handle"].minkowski_sum(mf.Manifold.sphere(1.0, 12))
-    white = white - (
-        grip ^ span((-BIG, frame.BACK_X - frame.HANDLE_PAD[2] - 0.5), (-BIG, BIG), (-BIG, BIG))
-    )
+    # and the eye bolts' shanks through it, 1 mm clear
+    for sy in (1, -1):
+        at = (frame.BACK_X - 10.0, sy * frame.EYE_Y, frame.EYE_Z)
+        white = white - cyl(frame.EYE_D + 2.0, 30.0, "x", at)
     white = white ^ half("z", 1, 41.0)
     # the e-stop's pod trimmed 0.3 mm clear of the shell where the shell curves in under it
     near = span((-BIG, frame.BACK_X), (-BIG, BIG), _pod_z(2.0))

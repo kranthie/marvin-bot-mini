@@ -19,6 +19,7 @@ Usage (any environment with numpy):
 
 import argparse
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -141,6 +142,8 @@ def main() -> None:
             continue
         s = dict(np.load(src))
         d = dict(np.load(path))
+        if d.get("lead_in_frames", 0):  # fit_servos.py added frames before the clip
+            sys.exit(f"{path.name}: run this before fit_servos.py, which shifts the clip in time")
         q = d["joint_angles"]
         t = np.arange(len(q)) / float(d["fps"])
         ts = np.arange(len(s["posed_joints"])) / FPS

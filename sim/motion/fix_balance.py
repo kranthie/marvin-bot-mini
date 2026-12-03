@@ -22,12 +22,16 @@ Usage (in the ProtoMotions environment, after setup_protomotions.py --covers):
 
 import argparse
 import re
+import sys
 from pathlib import Path
 
 import mujoco
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
 from scipy.optimize import least_squares
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from retarget_mini import MARGIN as RANGE_MARGIN  # noqa: E402
 
 FEET = ("left_foot_link", "right_foot_link")
 LEG = tuple(
@@ -63,8 +67,9 @@ class Pose:
         self.m, self.d = m, mujoco.MjData(m)
         self.adr = [m.joint(n).qposadr[0] for n in order]
         self.leg = [order.index(n) for n in LEG]
-        self.lo = np.array([m.joint(n).range[0] for n in LEG])
-        self.hi = np.array([m.joint(n).range[1] for n in LEG])
+        # inside the ranges by the retarget's margin, which fit_servos.py holds too
+        self.lo = np.array([m.joint(n).range[0] for n in LEG]) + RANGE_MARGIN
+        self.hi = np.array([m.joint(n).range[1] for n in LEG]) - RANGE_MARGIN
         self.feet = [m.body(n).id for n in FEET]
         # the middle of each foot's sole in its frame (the collision box's centre)
         self.sole = [m.geom_pos[np.flatnonzero(m.geom_bodyid == b)[0]] for b in self.feet]
@@ -117,9 +122,11 @@ def fix(pose: Pose, pos, wxyz, q, fps: float) -> tuple[np.ndarray, np.ndarray, i
     still = (speed < STILL).all(axis=1) & (pelvis < STILL)
     if not still.any():
         return np.zeros((n, 15)), still, 0, np.zeros(2)
-    # each foot's standing height: where it is in the still frames with the pelvis highest
+    # the feet's standing height: where they are in the still frames with the pelvis highest,
+    # the lower of the two (each at its own, a foot the retarget left hovering through the clip,
+    # 1.1 cm in the drink, counted as standing)
     tall = still & (pos[:, 2] >= np.median(pos[still, 2]))
-    level = np.median(feet[tall, :, 2], axis=0)  # (2,)
+    level = np.full(2, np.median(feet[tall, :, 2], axis=0).min())
     down = still & (feet[..., 2] < level + DOWN).all(axis=1)
     delta = np.zeros((n, 15))
     changed = 0

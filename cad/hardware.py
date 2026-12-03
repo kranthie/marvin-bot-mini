@@ -23,6 +23,7 @@ HEAD = {2.0: (3.8, 2.0), 2.5: (4.5, 2.5), 3.0: (5.5, 3.0)}  # screw d: head d, h
 BUTTON = {3.0: (5.7, 1.65)}  # ISO 7380 button heads
 PAN = {2.0: (4.0, 1.6)}  # ISO 7045 pan heads (and PA2.0 self-tappers' heads)
 INSERT_OD = {2.0: 3.2, 3.0: 4.0}  # the insert's outside, as its bore in the part
+NUT = {6.0: (10.0, 5.0)}  # ISO 4032 hex nuts: across flats, height
 
 
 @dataclass
@@ -103,3 +104,23 @@ def screw(
 def insert(d: float, length: float, p, n) -> mf.Manifold:
     """A heat-set insert for a d screw: from p, `length` along n."""
     return _along(_tube(INSERT_OD[d], d, 0, length), p, n)
+
+
+def nut(d: float, p, n, grow: float = 0.0) -> mf.Manifold:
+    """A hex nut for a d screw: from p, its height along n (along x, two corners at +-z)."""
+    af, h = NUT[d]
+    r = af / 2 / np.cos(np.pi / 6) + grow
+    hexa = mf.CrossSection.circle(r, 6)  # corners on its x, which along x is +-z
+    m = hexa.extrude(h + 2 * grow).translate([0, 0, -grow])
+    m = m - mf.Manifold.cylinder(h + 4, d / 2, d / 2, SEGMENTS).translate([0, 0, -2])
+    return _along(m, p, n)
+
+
+def rod(d: float, path, grow: float = 0.0) -> mf.Manifold:
+    """A bent rod d across along a polyline of points (an eye bolt, its thread at the start)."""
+    r = d / 2 + grow
+    beads = [mf.Manifold.sphere(r, SEGMENTS).translate(list(map(float, q))) for q in path]
+    return mf.Manifold.batch_boolean(
+        [mf.Manifold.batch_hull([a, b]) for a, b in zip(beads[:-1], beads[1:], strict=True)],
+        mf.OpType.Add,
+    )

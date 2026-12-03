@@ -1,13 +1,15 @@
 """Clearance check: move every joint through its range and report parts that collide.
 
-Each joint is taken to both ends of its range and half of each end (the others at zero), plus a
-few combined poses (a deep squat, arms forward and in, a reach across the chest). In each pose
-every part and servo case is compared with those on other links it can reach: within a limb,
-a limb against the body it hangs from, and the pelvis against the upper body (as Marvin Bot's
-cad/covers.py check). A pair fails when their overlap is more than MIN_CM3: mating faces (a
-horn plate on its horn, a sleeve on its case's face) touch without overlapping. Every part must
-also be one piece, and no shell may cut into the frame it covers.
-
+Each joint is taken to both ends of its range and half of each end (the others at zero), plus a few
+combined poses (a deep squat, arms forward and in, a reach across the chest). In each pose every
+part and servo case is compared with those on other links it can reach: within a limb, a limb
+against the body it hangs from, the pelvis against the upper body (as Marvin Bot's cad/covers.py
+check), and the arm against the pelvis and the leg while the leg stands straight (a leg swung out
+meets a hanging arm, which the policies' self-collision handles, not the ranges). A joint that
+another's angle limits (robot.yaml: coupled_limits) is held at its lowest allowed angle where a pose
+leaves it at zero below that. A pair fails when their overlap is more than MIN_CM3: mating faces (a
+horn plate on its horn, a sleeve on its case's face) touch without overlapping. Every part must also
+be one piece, and no shell may cut into the frame it covers.
 The drawn hardware (cad/hardware.py) is checked with them, at HW_CM3: through the poses against
 the parts and servos of other links; at the zero pose against its own link, where it may meet
 only the servo it screws into (a hole not cut, a screw too long or a buried head shows), and
@@ -67,18 +69,16 @@ def group(link: str) -> str:
     return "pelvis" if link == "pelvis" else "upper"
 
 
-def checked(a: str, b: str) -> bool:
+def checked(a: str, b: str, leg_moved: bool = True) -> bool:
+    """Whether links a and b are compared; the arm against the pelvis and the leg only in the
+    poses that leave the leg standing straight."""
     ga, gb = group(a), group(b)
     if ga == gb:
         return True
     pair = {ga, gb}
+    if pair in ({"arm", "leg"}, {"arm", "pelvis"}):
+        return not leg_moved
     return pair in ({"pelvis", "upper"}, {"leg", "pelvis"}, {"arm", "upper"})
-
-
-def adjacent_ok(a: str, b: str) -> bool:
-    """Links joined by a joint: their parts meet at the joint by design (horn and pin), so
-    only overlaps beyond that count; they are still checked."""
-    return True
 
 
 COUPLED = [
@@ -97,8 +97,16 @@ def lowest(joint: str, q: dict) -> float:
     return lo
 
 
+def allowed(q: dict) -> dict:
+    """Pose q with each coupled joint it leaves below its lowest allowed angle raised to it."""
+    out = dict(q)
+    for c in COUPLED:
+        out[c["joint"]] = max(out.get(c["joint"], 0.0), lowest(c["joint"], q))
+    return out
+
+
 def poses() -> list[tuple[str, dict]]:
-    out = [("zero", {})]
+    out = [("zero", {})]  # check() raises the coupled joints to their limits (allowed)
     for name, (lo, hi) in RANGES.items():
         if name not in JOINTS:
             continue
@@ -128,8 +136,8 @@ def poses() -> list[tuple[str, dict]]:
         ("arm out, elbow bent", {"left_shoulder_roll": 90, "left_elbow": 130}),
         ("leg out and twisted", {"left_hip_roll": 45, "left_hip_yaw": 45}),
         ("wrist and grip", {"left_elbow": 90, "left_wrist_yaw": 150, "left_gripper": 60}),
-        ("head down and turned", {"neck_yaw": 80, "neck_pitch": 45}),
-        ("head up and turned", {"neck_yaw": -80, "neck_pitch": -20}),
+        ("head down and turned", {"neck_yaw": 80, "neck_pitch": RANGES["neck_pitch"][1]}),
+        ("head up and turned", {"neck_yaw": -80, "neck_pitch": RANGES["neck_pitch"][0]}),
     ]
     return out
 
@@ -254,7 +262,7 @@ def check(parts: list[Part], verbose: bool = False) -> list[str]:
         for i in range(len(items))
         for k in range(i + 1, len(items))
         if items[i][1] != items[k][1]
-        and checked(items[i][1], items[k][1])
+        and checked(items[i][1], items[k][1], leg_moved=False)
         and not (i in hw and k in hw)  # hardware against hardware: at the zero pose (fasteners)
         and not (i in hw and _exempt(hw[i], items[k][0]))
         and not (k in hw and _exempt(hw[k], items[i][0]))
@@ -262,11 +270,15 @@ def check(parts: list[Part], verbose: bool = False) -> list[str]:
     limit = {(i, k): MIN_CM3 if k < n_solid else HW_CM3 for i, k in pairs}
     errors = []
     seen = set()
+    leg_joints = {n for n, j in JOINTS.items() if group(j["child"]) == "leg"}
     for label, q in poses():
-        T = link_poses(q)
+        T = link_poses(allowed(q))
         placed = [m.transform(T[link][:3, :4].tolist()) for _, link, m in items]
         boxes = [np.array(p.bounding_box()) for p in placed]
+        leg_moved = any(q.get(n) for n in leg_joints)
         for i, k in pairs:
+            if not checked(items[i][1], items[k][1], leg_moved):
+                continue
             a, b = boxes[i], boxes[k]
             if np.any(a[3:] < b[:3]) or np.any(b[3:] < a[:3]):
                 continue

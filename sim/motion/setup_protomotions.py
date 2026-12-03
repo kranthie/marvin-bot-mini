@@ -74,17 +74,19 @@ def joint_specs() -> dict[str, dict]:
     for m in _robot["motors"]:
         a = _acts[m["model"]]
         sm = a["model"]
-        v = V_NOMINAL / a["v_rated"]
+        # a servo set to a torque limit has that share of its stall torque and its speed
+        v = V_NOMINAL / a["v_rated"] * m.get("torque_limit", 1.0)
         for side in SIDES if "{side}" in m["name"] else (None,):
             (j,) = (d.replace("{side}", side) if side else d for d in m["drives"])
             out[j] = dict(
                 kp=round(sm["kt"] * sm["firmware_kp"] * sm["error_gain"] * V_NOMINAL / sm["R"], 3),
-                kd=round(sm["kt"] ** 2 / sm["R"], 4),
+                # the back-EMF, plus the model's viscous friction once the bench fit gives one
+                kd=round(sm["kt"] ** 2 / sm["R"] + sm.get("friction_viscous", 0.0), 4),
                 effort=a["stall_torque"] * v,
                 speed=a["no_load_speed_rpm"] * 2 * math.pi / 60 * v,
                 rated=a["rated_torque"],
                 armature=sm["armature"],
-                friction=0.0,
+                friction=sm.get("friction_coulomb", 0.0),
             )
     return out
 

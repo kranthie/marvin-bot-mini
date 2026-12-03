@@ -119,7 +119,7 @@ def main() -> None:
             )
             data.qpos[qadr] = default
             mujoco.mj_forward(model, data)
-            pending = [default.copy()] * (lag + 1)
+            pending = [default.copy()] * lag
             last_action = np.zeros(len(act_idx))
             steps = round(args.seconds / meta["control_dt"])
             up_since, stood_at = None, None

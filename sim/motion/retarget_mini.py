@@ -159,15 +159,18 @@ MARGIN = 0.05
 
 
 def servo_speed(joint: str) -> float:
-    """The joint's servo's no-load speed on an empty pack, rad/s."""
+    """The joint's servo's no-load speed on an empty pack, rad/s (at its torque limit's share,
+    where robot.yaml sets one)."""
     acts = (DESC / "actuators.yaml").read_text()
     side = re.sub(r"^(left|right)_", "{side}_", joint)
-    model = re.search(rf'name: "?{re.escape(side)}"?, +model: ([\w-]+)', _ROBOT).group(1)
+    line = re.search(rf'name: "?{re.escape(side)}"?, +model: ([\w-]+).*', _ROBOT)
+    model = line.group(1)
+    share = re.search(r"torque_limit: ([0-9.]+)", line.group(0))
     block = acts[acts.index(f"\n{model}:") :]
     rpm = float(re.search(r"no_load_speed_rpm: ([0-9.]+)", block).group(1))
     v_rated = float(re.search(r"v_rated: ([0-9.]+)", block).group(1))
     v_empty = float(re.search(r"v_empty: ([0-9.]+)", _ROBOT).group(1))
-    return rpm * 2 * math.pi / 60 * v_empty / v_rated
+    return rpm * 2 * math.pi / 60 * v_empty / v_rated * (float(share.group(1)) if share else 1.0)
 
 
 def marvin_collision_ignore(urdf) -> tuple[tuple[str, str], ...]:

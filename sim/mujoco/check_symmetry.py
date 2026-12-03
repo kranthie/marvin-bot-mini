@@ -60,11 +60,23 @@ def main() -> int:
             for n, v in pose.items():
                 data.qpos[model.jnt_qposadr[model.joint(n).id]] = v
             mujoco.mj_kinematics(model, data)
-            pos.append({model.body(b).name: data.xpos[b].copy() for b in range(1, model.nbody)})
-        for body, p in pos[0].items():
-            m = pos[1][mirror(body)]
-            worst = max(worst, float(np.linalg.norm(p * [1, -1, 1] - m)))
-    print(f"mirrored poses vs mirrored link positions, 20 random poses: worst {worst:.2e} m")
+            pos.append(
+                {
+                    model.body(b).name: (data.xpos[b].copy(), data.xmat[b].reshape(3, 3).copy())
+                    for b in range(1, model.nbody)
+                }
+            )
+        # positions, and orientations too: a wrong sign on a joint whose child links lie on its
+        # axis (ankle roll, neck pitch, wrist, gripper) moves no link origin
+        flip_y = np.diag([1.0, -1.0, 1.0])
+        for body, (p, r) in pos[0].items():
+            mp, mr = pos[1][mirror(body)]
+            worst = max(worst, float(np.linalg.norm(p * [1, -1, 1] - mp)))
+            worst = max(worst, float(np.abs(flip_y @ r @ flip_y - mr).max()))
+    print(
+        "mirrored poses vs mirrored link positions (m) and orientations, 20 random poses: "
+        f"worst {worst:.2e}"
+    )
     if worst > TOL:
         print("FAIL: the mirror rule in symmetry.py does not match the robot")
         return 1

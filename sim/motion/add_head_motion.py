@@ -14,6 +14,7 @@ Usage (any environment with numpy):
 
 import argparse
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -58,6 +59,8 @@ def main() -> None:
             print(f"{clip}: no source, neck left at rest")
             continue
         d = dict(np.load(path))
+        if d.get("lead_in_frames", 0):  # fit_servos.py added frames before the clip
+            sys.exit(f"{path.name}: run this before fit_servos.py, which shifts the clip in time")
         q = d["joint_angles"]
         yaw, pitch = neck_angles(src)
         # the retarget may be at another frame rate: resample by time

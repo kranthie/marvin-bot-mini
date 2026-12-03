@@ -27,8 +27,8 @@ pack (3S, 10.5-12.6 V) ── BMS (in its negative) ── XT60
   contact sits between the fused 12 V and the coil, so pressing it, or a broken wire, drops the
   relay and cuts every servo. The computer stays powered (`docs/safety.md`). It is a 22 mm
   mushroom switch (latching, twist to release; 40 mm head) flush in a round bezel in the torso's
-  back (`cad/frame.py`, `ESTOP_*`), under the carry handle, which stands past its head so the
-  robot can lie on its back without latching it off. A switch with two normally-closed contacts takes both
+  back (`cad/frame.py`, `ESTOP_*`), between two steel eye bolts. Its head stands past them, so
+  the robot lying on its back latches it off (`docs/decisions.md`, 2026-12-02). A switch with two normally-closed contacts takes both
   in series. A hand-held switch on a lead (for tethered tests) goes in series with it.
 - **Relay:** a 12 V automotive relay, normally open, contacts rated 30-40 A DC. Its coil must
   pull in at the pack's empty voltage (10.5 V; most 12 V relays pull in at about 8 V). Put a

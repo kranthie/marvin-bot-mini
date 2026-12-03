@@ -106,7 +106,7 @@ in blue (tools/render_assembly.py)](media/assembly_steps.png)
 | 5 | shins, with the ankle pitch servos | 16 x M2 x 5; 16 x M3 x 8 |
 | 6 | ankle brackets, with the ankle roll servos | 16 x M2 x 5; 16 x M3 x 8 |
 | 7 | feet and soles | 8 x M3 x 8 (drive horns), 8 x M3 x 6 (follower horns); soles glued |
-| 8 | torso frame, with the shoulder pitch and neck yaw servos, the computer (on end, its ports to one side), the battery, the e-stop (its head through the round bezel in the back from outside, its base onto it from inside the torso, then the contact block clipped on) and the power board on its plate in the chest; the carry handle onto the back plate (its inserts pressed into its pads, the screws from inside); onto the waist horn | 20 x M2 x 5, 4 x M3 x 12 (the waist horn, through the hub), 4 x M2.5 x 6 (computer), 4 x M2 x 3 inserts and 4 x M2 x 6 (handle), 2 hook-and-loop straps, 12.7 x 200 mm (battery) |
+| 8 | torso frame, with the shoulder pitch and neck yaw servos, the computer (on end, its ports to one side), the battery, the e-stop (its head through the round bezel in the back from outside, its base onto it from inside the torso, then the contact block clipped on) and the power board on its plate in the chest; the eye bolts' nuts up into the slots under the bosses on the back plate's corners, and the eye bolts screwed into them from outside until their eyes stand upright, a drop of threadlocker on each; onto the waist horn | 20 x M2 x 5, 4 x M3 x 12 (the waist horn, through the hub), 4 x M2.5 x 6 (computer), 2 M6 eye bolts and 2 M6 nuts, 2 hook-and-loop straps, 12.7 x 200 mm (battery) |
 | 9 | shoulder brackets, with the shoulder roll servos | 8 x M2 x 5; 8 x M3 x 6 |
 | 10 | shoulder yokes | 8 x M3 x 6, 16 x M3 x 8 |
 | 11 | upper arms, with the shoulder yaw and elbow servos | 32 x M2 x 5 |
@@ -114,15 +114,15 @@ in blue (tools/render_assembly.py)](media/assembly_steps.png)
 | 13 | palms and jaws, with the gripper servos | 16 x M2 x 5; 16 x M3 x 6; 4 TPU finger pads glued |
 | 14 | neck yoke | 12 x M3 x 6 |
 | 15 | head frame, with the neck pitch servo and the camera | 8 x M2 x 5, 2 x M2 x 6 (camera) |
-| — | calibrate: hung from a stand, every joint zeroed and run through its range at low torque | |
+| — | calibrate: hung from a stand by a rope through the eye bolts, every joint zeroed and run through its range at low torque | |
 | 16 | the limb shells (shoulder caps, upper-arm bands, forearm guards, hand caps; the thighs and shins, front then back pieces; hip pods, toe and heel caps) and the hip girdle | 27 x M2 x 6 |
-| 17 | the abdomen's bands (front, back), then the chest plate (front, back) | 5 x M2 x 6 |
+| 17 | the abdomen's bands (front, back), then the chest plate (front, back): the eye bolts out first, then back in through the holes in its back, their eyes upright | 5 x M2 x 6 |
 | 18 | the head's face (its dark panel glued into the opening, screwed down through the top), back (the side pods glued into their rings) | 3 x M2 x 6 |
 
 In all: 27 servos, 192 M2 x 5 pan head screws (the cases; the STS3215s' can be their own PA2.0
-self-tappers), 60 M3 x 6, 104 M3 x 8 and 4 M3 x 12 button head screws (the horns), 39 M2 x 3
-heat-set inserts and 41 M2 x 6 screws (shells, camera, carry handle), 4 M2.5 x 6 screws, 2 hook-and-loop
-straps and 4 TPU finger pads (the BOM's hardware line).
+self-tappers), 60 M3 x 6, 104 M3 x 8 and 4 M3 x 12 button head screws (the horns), 35 M2 x 3
+heat-set inserts and 37 M2 x 6 screws (shells, camera), 4 M2.5 x 6 screws, 2 hook-and-loop
+straps and 4 TPU finger pads (the BOM's hardware line), and 2 M6 eye bolts with their nuts.
 
 ## Wiring
 
@@ -137,7 +137,7 @@ Each lead lies along the frame in printed clips: a U-channel standing on the fra
 from it, the lead pressed in flat past two lips (two leads can share one). A lead crosses each
 joint on the joint's axis, where the joint twists it rather than stretching it, and leaves a
 service loop in the gap the shells leave there; the clips at each end of a stretch, next to the
-joint, anchor the loop, and one about every 35 mm holds the stretch between (43 on the left half
+joint, anchor the loop, and one about every 35 mm holds the stretch between (46 on the left half
 and the middle, mirrored on the right). Where a lead must pass a frame wall (the shoulder
 bracket's and the shoulder yoke's) the wall has a slot its plug passes through, so every lead
 goes in after the frame is built: lay each chain from its start out to its last servo, plugging

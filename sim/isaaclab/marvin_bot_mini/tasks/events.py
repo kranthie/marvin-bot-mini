@@ -3,6 +3,43 @@
 import torch
 from isaaclab.managers import SceneEntityCfg
 
+from ..robot_cfg import COUPLED_LIMITS, PACK
+
+
+def randomize_pack_voltage(env, env_ids: torch.Tensor, asset_cfg: SceneEntityCfg) -> None:
+    """One pack voltage per robot, for all its servos.
+
+    Each servo model is its own actuator group and draws its own voltage at reset
+    (robot_cfg.ServoActuator), which would leave a robot's leg servos on an empty pack and its
+    arm servos on a full one. This runs after that reset and gives every group the same draw.
+    """
+    asset = env.scene[asset_cfg.name]
+    n = len(env_ids) if not isinstance(env_ids, slice) else env.scene.num_envs
+    v = PACK["v_empty"] + (PACK["v_full"] - PACK["v_empty"]) * torch.rand(
+        (n, 1), device=asset.device
+    )
+    for actuator in asset.actuators.values():
+        if hasattr(actuator, "_v"):
+            actuator._v[env_ids] = v
+
+
+def _coupled_floor(names: list[str], target: torch.Tensor) -> torch.Tensor:
+    """``target`` (rad, joints ``names``) with robot.yaml's coupled limits kept: a joint's lowest
+    angle, set by another joint's (the shoulder roll by the shoulder pitch)."""
+    for c in COUPLED_LIMITS:
+        for side in ("left", "right"):
+            joint, by = (c[k].replace("{side}", side) for k in ("joint", "by"))
+            if joint not in names or by not in names:
+                continue
+            pts = torch.tensor(c["min"], device=target.device).deg2rad()  # (by, lowest) pairs
+            x = target[:, names.index(by)].clamp(pts[0, 0], pts[-1, 0])
+            k = torch.bucketize(x, pts[1:-1, 0].contiguous())
+            u = (x - pts[k, 0]) / (pts[k + 1, 0] - pts[k, 0])
+            low = pts[k, 1] + u * (pts[k + 1, 1] - pts[k, 1])
+            i = names.index(joint)
+            target[:, i] = torch.maximum(target[:, i], low)
+    return target
+
 
 def randomize_joint_targets(
     env, env_ids: torch.Tensor, asset_cfg: SceneEntityCfg, fraction: float = 0.5
@@ -18,6 +55,8 @@ def randomize_joint_targets(
     default = asset.data.default_joint_pos.torch[env_ids][:, ids]
     sample = limits[..., 0] + torch.rand_like(default) * (limits[..., 1] - limits[..., 0])
     target = default + fraction * (sample - default)
+    names = asset.joint_names if isinstance(ids, slice) else [asset.joint_names[i] for i in ids]
+    target = _coupled_floor(names, target)
     asset.actuators.target_command.set_position_index(value=target, joint_ids=ids, env_ids=env_ids)
 
 

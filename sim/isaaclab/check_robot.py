@@ -51,6 +51,7 @@ from marvin_bot_mini.robot_cfg import (  # noqa: E402
     JOINT_ORDER,
     MARVIN_BOT_MINI_CFG,
     URDF_PATH,
+    joint_groups,
     joint_models,
 )
 
@@ -84,8 +85,9 @@ def guards() -> dict[str, tuple[float, float, float]]:
     v = robot["power"]["pack"][rule["at"]]
     out = {}
     cfgs = MARVIN_BOT_MINI_CFG.actuators
+    groups = joint_groups()
     for j, model in joint_models().items():
-        a = cfgs[model.lower().replace("-", "_")]
+        a = cfgs[groups[j]]
         peak = (
             acts[model]["stall_torque"] * v / acts[model]["v_rated"] * rule["peak_share_of_stall"]
         )

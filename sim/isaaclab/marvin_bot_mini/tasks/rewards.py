@@ -102,7 +102,7 @@ def sustained_torque(
     asset = env.scene[asset_cfg.name]
     ids = asset_cfg.joint_ids
     torque = asset.data.applied_torque.torch[:, ids]
-    key = id(env)
+    key = (id(env), str(ids))
     if key not in _rated:
         names = [
             asset.joint_names[i]
@@ -113,7 +113,9 @@ def sustained_torque(
     if key not in _heat or _heat[key].shape != torque.shape:
         _heat[key] = torch.zeros_like(torque)
     h = _heat[key]
-    h[env.episode_length_buf == 0] = 0.0  # episodes that just started
+    # episodes that just started: Isaac Lab counts the step before it computes the rewards and
+    # zeroes the counter after, so a new episode's first reward sees 1, never 0
+    h[env.episode_length_buf <= 1] = 0.0
     alpha = env.step_dt / time_constant
     h += alpha * (torch.square(torque / _rated[key]) - h)
     return torch.sum(torch.clamp(h - threshold, min=0.0), dim=1)
@@ -178,7 +180,7 @@ def torque_over_rule(env, asset_cfg: SceneEntityCfg) -> torch.Tensor:
     asset = env.scene[asset_cfg.name]
     ids = asset_cfg.joint_ids
     torque = asset.data.applied_torque.torch[:, ids]
-    key = id(env)
+    key = (id(env), str(ids))  # per joint set: two terms may watch different joints
     if key not in _rule:
         idx = ids if not isinstance(ids, slice) else range(len(asset.joint_names))
         peak = joint_rule_peak()
@@ -187,7 +189,7 @@ def torque_over_rule(env, asset_cfg: SceneEntityCfg) -> torch.Tensor:
     return torch.sum(torch.square(excess), dim=1)
 
 
-_burst: dict[int, torch.Tensor] = {}
+_burst: dict[tuple, torch.Tensor] = {}
 
 
 def torque_burst(
@@ -208,7 +210,7 @@ def torque_burst(
     asset = env.scene[asset_cfg.name]
     ids = asset_cfg.joint_ids
     torque = asset.data.applied_torque.torch[:, ids]
-    key = id(env)
+    key = (id(env), str(ids))  # per joint set: two terms may watch different joints
     if key not in _rule:
         idx = ids if not isinstance(ids, slice) else range(len(asset.joint_names))
         peak = joint_rule_peak()
@@ -216,7 +218,7 @@ def torque_burst(
     if key not in _burst or _burst[key].shape != torque.shape:
         _burst[key] = torch.zeros_like(torque)
     t = _burst[key]
-    t[env.episode_length_buf == 0] = 0.0
+    t[env.episode_length_buf <= 1] = 0.0  # a new episode (see sustained_torque)
     over = torque.abs() > margin * _rule[key]
     t.copy_((t + env.step_dt) * over)
     return torch.sum(torch.clamp(t - allowed_s, min=0.0), dim=1) / env.step_dt

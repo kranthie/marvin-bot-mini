@@ -6,10 +6,12 @@ through cases that load the joints hardest short of walking:
 - stand: robot.yaml's stance, held for 3 s;
 - squat: from the stance down to a deep squat (knee 120°) and back up over 8 s, the hips
   chosen at each depth to keep the centre of mass over the feet with the trunk upright;
-- push-up: lying face down on the hands and toes, elbows bent 60°, as when getting up from the
-  front;
-- sit-up: sitting on the floor leaning far back on straight arms, as when getting up from the
-  back;
+- push-up: lying face down on the hands and toes, elbows bent 55°, as when getting up from the
+  front (at 60° the elbows' RMS goes past rated with the shells on, so a get-up keeps them
+  straighter);
+- sit-up: sitting on the floor leaning back on straight arms, as when getting up from the back
+  (base pitched back 50°; at 55° and past it the shoulders' and elbows' RMS goes past rated
+  with the shells on, so a get-up from the back must not lean that far onto its hands);
 - crouch-rise: from a crouch with the hands on the floor (knee 130°, the pose a get-up passes
   through) up to the stance over 3 s.
 
@@ -144,7 +146,7 @@ def quat_pitch(deg: float) -> np.ndarray:
 def case_pushup(r: Robot):
     # face down, the body tilted onto the hands (base pitched forward past horizontal), the arms
     # reaching down to the floor: shoulder pitch 90° is the arm forward, here towards the floor
-    pose = {"shoulder_pitch": 70, "elbow": 60, "shoulder_roll": 10, "ankle_pitch": 30}
+    pose = {"shoulder_pitch": 70, "elbow": 55, "shoulder_roll": 10, "ankle_pitch": 30}
     g = r.set_pose(pose, root_quat=quat_pitch(75))
     r.place_on_floor()
     taus = run(r, lambda t: g, 2.0)
@@ -152,10 +154,10 @@ def case_pushup(r: Robot):
 
 
 def case_situp(r: Robot):
-    # sitting on the floor leaning far back (trunk about 45° from vertical) on the hands, arms
-    # 30° behind the trunk: the hardest of the sitting poses scanned for the arms
+    # sitting on the floor leaning back on the hands, arms 30° behind the trunk: the base
+    # pitched back 50°, the deepest lean the arms hold within rated (decisions, 2026-12-03)
     pose = {"hip_pitch": 30, "shoulder_pitch": -30, "shoulder_roll": 10}
-    g = r.set_pose(pose, root_quat=quat_pitch(-60))
+    g = r.set_pose(pose, root_quat=quat_pitch(-50))
     r.place_on_floor()
     taus = run(r, lambda t: g, 2.0)
     return taus, True

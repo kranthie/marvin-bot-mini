@@ -59,9 +59,12 @@ def main() -> None:
         f"{'clip':32} {'s':>5} {'travel':>7} {'path':>6} {'joint':>6} {'body':>6} {'hands':>6} "
         f"{'feet':>6} {'pelvis':>7}"
     )
-    for i, name in enumerate(ref["motion_files"]):
+    # a rollout of some clips only (replay_mujoco.py --clips) lists the ones it has
+    where = {str(f): i for i, f in enumerate(ref["motion_files"])}
+    for i, name in enumerate(pred.get("motion_files", ref["motion_files"])):
+        name = str(name)
         p, pdt = clip(pred, i)
-        r, rdt = clip(ref, i)
+        r, rdt = clip(ref, where.get(name, i))
         n = p["gts"].shape[0]
         idx = (torch.arange(n) * pdt / rdt).round().long().clamp(max=r["gts"].shape[0] - 1)
         r = {k: v[idx] for k, v in r.items()}
@@ -75,7 +78,7 @@ def main() -> None:
         body = local(p["gts"], yaw(p["grs"][:, 0])) - local(r["gts"], yaw(r["grs"][:, 0]))
         body = body.norm(dim=-1)
         label = name.split("/")[-1].split("__")[0].strip("_")
-        label = re.sub(r"^(soma_)?proto_|_keypoints.*$|_retargeted.*$", "", label)[:32]
+        label = re.sub(r"^(soma_)?(proto_)?|_keypoints.*$|_retargeted.*$", "", label)[:32]
         print(
             f"{label:32} {n * pdt:5.1f} {pt / max(rt, 1e-3):6.0%} {pp / max(rp, 1e-3):6.0%} "
             f"{math.degrees(joint):5.1f}° {body.mean() * 100:4.1f}cm "

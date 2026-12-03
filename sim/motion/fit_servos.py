@@ -10,14 +10,23 @@ retarget_mini.SPEED_SHARE of its servo's no-load speed on an empty pack, forward
 so the motion keeps its timing.
 
 A clip whose first pose is far from the standing pose (any joint but the arms' twists more than
-EASE_FROM away; all 30 clips are, mostly by the elbows) starts from standing instead: STILL of the
-standing pose, then a smooth move over EASE into the clip's first pose, both feet down. The robot
-starts each skill standing; and the two-hand wave, which began with both arms overhead, was never
-learned (the policy dropped the arms on the first step and its episodes ended at once). The shoulder
-and wrist yaw are left out of that test: with the elbow nearly straight no keypoint fixes the upper
-arm's twist, and the retarget leaves it near 90° in most clips' first frames. Run it after
-add_hand_motion.py, before fix_balance.py; edits the retargeted and contact .npz files in place, so
-run it once.
+EASE_FROM away; all 30 clips are, mostly by the elbows) starts from standing instead: STILL of
+standing, then a smooth move over EASE into the clip's first pose. The robot starts each skill
+standing; and the two-hand wave, which began with both arms overhead, was never learned (the policy
+dropped the arms on the first step and its episodes ended at once). The feet stay where the clip's
+first frame has them: the arms, waist and neck move from the standing pose's angles to the first
+frame's, the pelvis from upright to its first tilt, and the legs and the pelvis's position are
+solved in each frame to hold both feet, as near the same blend of the two poses as that allows.
+(Blending the leg joints with the pelvis held slid the feet 0.7-4.4 cm while their labels said
+planted, and stood the robot 2-3 cm above the walking clips' floor.) The shoulder and wrist yaw are
+left out of the test: with the elbow nearly straight no keypoint fixes the upper arm's twist, and
+the retarget leaves it near 90° in most clips' first frames. The get-up clips, which start lying,
+get no standing start.
+
+The shoulder roll is also kept above robot.yaml's coupled limit (its lowest angle depends on the
+shoulder pitch). Run it after add_hand_motion.py, before fix_balance.py; it edits the retargeted and
+contact .npz files in place and marks them (lead_in_frames), so run it once: add_head_motion.py and
+add_hand_motion.py, which read the person's motion from its first frame, refuse a marked clip.
 
 Usage (in the ProtoMotions environment):
   python sim/motion/fit_servos.py /path/to/ProtoMotions <retargeted dir> <contacts dir>
@@ -29,7 +38,10 @@ import re
 import sys
 from pathlib import Path
 
+import mujoco
 import numpy as np
+import yaml
+from scipy.optimize import least_squares
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -38,7 +50,66 @@ from retarget_mini import _ROBOT, MARGIN, SPEED_SHARE, servo_speed  # noqa: E402
 EASE_FROM = np.radians(20)
 TWISTS = ("shoulder_yaw", "wrist_yaw")  # left out of the test for easing in
 STILL, EASE = 0.5, 1.0  # s
-STANCE_Z = float(re.search(r"^stance_pelvis_height: ([0-9.]+)", _ROBOT, re.M).group(1))
+FEET = ("left_foot_link", "right_foot_link")
+LEG = ("hip_roll", "hip_pitch", "hip_yaw", "knee", "ankle_pitch", "ankle_roll")
+COUPLED = yaml.safe_load(_ROBOT).get("coupled_limits", [])
+
+
+class Feet:
+    """The model posed, to hold the feet where a clip's first frame has them."""
+
+    def __init__(self, m: mujoco.MjModel, order: list[str]):
+        self.m, self.d = m, mujoco.MjData(m)
+        self.adr = [m.joint(n).qposadr[0] for n in order]
+        self.leg = [order.index(f"{s}_{j}") for s in ("left", "right") for j in LEG]
+        self.feet = [m.body(n).id for n in FEET]
+
+    def pose(self, pos, wxyz, q) -> np.ndarray:
+        """Both feet's positions and rotation matrices with the model in this pose."""
+        self.d.qpos[:3], self.d.qpos[3:7] = pos, wxyz
+        self.d.qpos[self.adr] = q
+        mujoco.mj_kinematics(self.m, self.d)
+        return np.concatenate([np.r_[self.d.xpos[b], self.d.xmat[b]] for b in self.feet])
+
+
+def lead_in(feet: Feet, pos0, wxyz0, q0, stance, lo, hi, fps: float):
+    """The frames before a clip: standing still, then into its first pose, the feet held.
+
+    Returns the pelvis positions, its orientations and the joint angles. Solved from the first
+    pose back to standing, each frame starting from the one after it.
+    """
+    n_still, n_ease = round(STILL * fps), round(EASE * fps)
+    u = np.arange(1, n_ease + 1) / (n_ease + 1)
+    blend = u * u * (3 - 2 * u)  # smoothstep, short of 1: the clip's first frame follows
+    target = feet.pose(pos0, wxyz0, q0)
+    upright = heading_only(wxyz0)
+    x = np.r_[pos0, q0[feet.leg]]
+    low, high = np.r_[pos0 - 0.2, lo[feet.leg]], np.r_[pos0 + 0.2, hi[feet.leg]]
+    out = []
+    for s in np.r_[blend[::-1], 0.0]:
+        q = stance + s * (q0 - stance)
+        rot = slerp(upright, wxyz0, s)
+        want = q[feet.leg].copy()
+
+        def residual(x, q=q, rot=rot, want=want):
+            q[feet.leg] = x[3:]
+            return np.r_[300.0 * (feet.pose(x[:3], rot, q) - target), 0.1 * (x[3:] - want)]
+
+        x = least_squares(residual, np.clip(x, low, high), bounds=(low, high), x_scale="jac").x
+        q[feet.leg] = x[3:]
+        out.append((x[:3].copy(), rot, q))
+    out = [out[-1]] * n_still + out[-2::-1]  # still, then the ease forward in time
+    return tuple(np.array(c) for c in zip(*out, strict=True))
+
+
+def coupled(q: np.ndarray, order: list[str]) -> np.ndarray:
+    """q with robot.yaml's coupled limits kept (a joint's lowest angle set by another's)."""
+    for c in COUPLED:
+        pts = np.radians(np.array(c["min"], float))
+        for side in ("left", "right"):
+            joint, by = (order.index(c[k].replace("{side}", side)) for k in ("joint", "by"))
+            q[:, joint] = np.maximum(q[:, joint], np.interp(q[:, by], pts[:, 0], pts[:, 1]))
+    return q
 
 
 def rate_limit(q: np.ndarray, vmax: np.ndarray, dt: float) -> np.ndarray:
@@ -74,7 +145,8 @@ def main() -> None:
     ap.add_argument("retargeted", type=Path)
     ap.add_argument("contacts", type=Path)
     a = ap.parse_args()
-    mjcf = (a.protomotions / "protomotions/data/assets/mjcf/marvin_bot_mini.xml").read_text()
+    xml = a.protomotions / "protomotions/data/assets/mjcf/marvin_bot_mini.xml"
+    mjcf = xml.read_text()
     joints = re.findall(r'<joint name="([^"]+)"[^>]*? range="([^"]+)"', mjcf)
     order = [n for n, _ in joints]
     lo = np.array([float(r.split()[0]) for _, r in joints])
@@ -87,37 +159,33 @@ def main() -> None:
     pose = ast.literal_eval(re.search(r"DEFAULT_JOINT_POS = (\{.*\})", config).group(1))
     stance = np.array([pose.get(n, 0.0) for n in order])
     tested = np.array([not n.endswith(TWISTS) for n in order])
+    feet = Feet(mujoco.MjModel.from_xml_path(str(xml)), order)
     for path in sorted(a.retargeted.glob("*_retargeted.npz")):
         d = dict(np.load(path))
+        if "lead_in_frames" in d:
+            sys.exit(f"{path.name}: already fitted (run once, on the retarget's output)")
         cpath = a.contacts / path.name.replace("_retargeted", "_contacts")
         c = dict(np.load(cpath))
         fps = float(d["fps"])
         q = d["joint_angles"].astype(float)
         before = q.copy()
-        q = np.clip(q, lo, hi)
+        q = coupled(np.clip(q, lo, hi), order)
         far = np.abs(q[0] - stance) * tested
-        note = ""
-        if far.max() > EASE_FROM:
-            n_still, n_ease = round(STILL * fps), round(EASE * fps)
-            u = np.arange(1, n_ease + 1) / n_ease
-            s = u * u * (3 - 2 * u)  # smoothstep
-            head = np.concatenate(
-                [np.repeat(stance[None], n_still, 0), stance + s[:, None] * (q[0] - stance)]
-            )
-            q = np.concatenate([head, q])
+        note, n_lead = "", 0
+        if far.max() > EASE_FROM and "getup" not in path.name:
             p0, r0 = d["base_frame_pos"][0].astype(float), d["base_frame_wxyz"][0].astype(float)
-            r_stand = heading_only(r0)
-            ss = np.concatenate([np.zeros(n_still), s])
-            pos = np.array([[p0[0], p0[1], STANCE_Z + v * (p0[2] - STANCE_Z)] for v in ss])
-            rot = np.array([slerp(r_stand, r0, v) for v in ss])
+            pos, rot, head = lead_in(feet, p0, r0, q[0], stance, lo, hi, fps)
+            n_lead = len(head)
+            q = np.concatenate([head, q])
             d["base_frame_pos"] = np.concatenate([pos, d["base_frame_pos"]]).astype(np.float32)
             d["base_frame_wxyz"] = np.concatenate([rot, d["base_frame_wxyz"]]).astype(np.float32)
-            fc = c["foot_contacts"]
-            c["foot_contacts"] = np.concatenate([np.ones((len(head), fc.shape[1])), fc])
+            fc = c["foot_contacts"]  # the feet stay as the first frame has them
+            c["foot_contacts"] = np.concatenate([np.repeat(fc[:1], n_lead, 0), fc])
             before = np.concatenate([head, before])
             j = int(far.argmax())
             note = f", eased in from standing ({order[j]} {np.degrees(far[j]):.0f}° away)"
-        q = rate_limit(q, vmax, 1 / fps)
+        d["lead_in_frames"] = np.array(n_lead)
+        q = coupled(rate_limit(q, vmax, 1 / fps), order)
         moved = np.degrees(np.abs(q - before).max(0))
         top = np.argsort(-moved)[:2]
         d["joint_angles"] = q.astype(np.float32)

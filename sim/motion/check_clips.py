@@ -548,9 +548,12 @@ def render(npz_dir: str, robot_npz: str, out_dir: str, only: list[str]) -> None:
         rc = tests(c, rp, rdt)
         pos, quat, q = d[f"ref|{c}|pos"], d[f"ref|{c}|quat"], d[f"ref|{c}|q"]
         n = int(len(hj) / FPS * 15)
+        # the robot's reference may start from standing before the person's clip (fit_servos.py)
+        lead = max(0.0, len(pos) * rdt - len(hj) / FPS)
         frames = []
         for k in range(n):
-            hi, ri = min(int(k / 15 * FPS), len(hj) - 1), min(int(k / 15 / rdt), len(pos) - 1)
+            hi = min(int(k / 15 * FPS), len(hj) - 1)
+            ri = min(int((k / 15 + lead) / rdt), len(pos) - 1)
             data.qpos[:] = 0
             data.qpos[:3] = pos[ri] - pos[0] * [1, 1, 0]
             data.qpos[3:7] = [quat[ri, 3], *quat[ri, :3]]

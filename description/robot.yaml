@@ -14,9 +14,10 @@ robot:
   version: "0.1"
   height: 0.600           # sole to the top of the head, standing straight
   mass_target_kg: 3.6      # bare; 3.0 before the wrists, grippers and the stress check's frame
-  mass_limit_kg: 4.1      # the full robot as it runs, battery and shells included: the torque
-                          # checks pass at 3.90 kg with the shells; over 4.0 kg the sit-up's
-                          # shoulder reaches its rated rms torque (decisions 2026-11-26)
+  mass_limit_kg: 4.1      # the full robot as it runs, battery and shells included. The torque
+                          # checks pass at its 4.06 kg with the shells, only just: the sit-up's
+                          # shoulder at 1.56 of its 1.57 N·m rated rms (check_torques.py --covers,
+                          # which decides; this figure is the requirement's)
 
 # v0 targets, from the design brief; phase 1's CAD sets the real values. Proportions follow
 # Marvin Bot's (hip axis at about half the height, shoulders at about 0.8 of it).
@@ -64,11 +65,13 @@ joints:
 
 # Limits that depend on another joint (Marvin Bot's form): the joint's lowest angle, piecewise
 # linear in the other joint's angle (degrees; beyond the first and last points their values hold).
-# Hanging straight, the arm reaches the torso's side at about -2° of shoulder roll; swung forward,
-# it can come in to -15° (python -m cad.check checks the points and the midpoints). The
-# controller and the retargeter enforce it.
+# Hanging straight, the hand reaches the hip's pod under 4° of shoulder roll; 15° forward or back
+# of that the arm clears it and reaches the torso's side at about -2°; swung further forward, it
+# can come in to -15° (python -m cad.check checks the points and the midpoints). The retarget's
+# servo fit (sim/motion/fit_servos.py), the walking tasks' arm motion and the feasibility check
+# keep it; the controller must too.
 coupled_limits:
-  - {joint: "{side}_shoulder_roll", by: "{side}_shoulder_pitch", min: [[0, -2], [30, -2], [60, -15], [150, -15]]}
+  - {joint: "{side}_shoulder_roll", by: "{side}_shoulder_pitch", min: [[-15, -2], [-10, 4], [10, 4], [15, -2], [30, -2], [60, -15], [150, -15]]}
 
 # One servo drives each joint directly (no linkages at this size). The leg joints and the
 # shoulder pitch take the stronger STS3250 (the shoulder pitch for getting up from the back:
@@ -78,7 +81,9 @@ motors:
   # output: the side the horn faces, along the shaft; length: the way the case runs from the
   # shaft (the shaft is 12.5 mm off the case's centre, actuators.yaml shape); both in the mount link's frame, left side
   # torque_limit: the share of stall the servo's torque-limit register is set to at setup (the
-  # neck holds a 0.2 kg head: it needs under 10%, and its yoke is sized for 30%, cad/fea.py)
+  # neck holds a 0.2 kg head: it needs under 10%, and its yoke is sized for 30%, cad/fea.py).
+  # Modelled as a cap on the PWM duty, so the servo's speed is capped with its torque (to be
+  # confirmed on the bench); the URDF's limits and every simulation's servo carry it.
   - {name: "{side}_hip_pitch",      model: STS3250,      bus: "{side}_leg", drives: ["{side}_hip_pitch"],      output: [0, 1, 0],  length: [1, 0, 0]}
   - {name: "{side}_hip_roll",       model: STS3250,      bus: "{side}_leg", drives: ["{side}_hip_roll"],       output: [1, 0, 0],  length: [0, 0, 1]}
   - {name: "{side}_hip_yaw",        model: STS3250,      bus: "{side}_leg", drives: ["{side}_hip_yaw"],        output: [0, 0, 1],  length: [1, 0, 0]}

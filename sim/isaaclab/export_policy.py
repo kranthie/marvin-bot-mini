@@ -13,6 +13,7 @@ Usage (from an Isaac Lab 3.0 checkout, with this package installed; see README.m
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -36,6 +37,7 @@ from isaaclab_rl.rsl_rl import (  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import marvin_bot_mini.tasks  # noqa: E402, F401  (registers the tasks)
+from marvin_bot_mini.robot_cfg import MODEL, URDF_PATH  # noqa: E402
 
 
 def main() -> None:
@@ -57,9 +59,13 @@ def main() -> None:
         obs = base.observation_manager
         policy_terms = obs.active_terms["policy"]
         policy_dims = obs.group_obs_term_dim["policy"]
+        urdf = URDF_PATH.read_text()
         meta = {
             "task": args.task,
             "physics": type(env_cfg.sim.physics).__name__,
+            # the model trained on (robot_cfg.MODEL): "covers", with the shells, or "bare"
+            "model": MODEL,
+            "mass_kg": round(sum(map(float, re.findall(r'<mass value="([^"]+)"', urdf))), 3),
             "control_dt": base.step_dt,
             "joint_names": robot.joint_names,
             "default_joint_pos": robot.data.default_joint_pos.torch[0].tolist(),

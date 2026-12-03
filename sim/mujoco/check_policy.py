@@ -16,13 +16,16 @@ and torso roll, step width) per segment.
 
 Sensor noise at half the training level is added to the observations (--noise, --seed).
 --fast V adds a walk at V m/s before the stop. --stairs H replaces the script with a walk at
-0.15 m/s over 5 steps up and 5 down, H m each, 12 cm treads, and fails unless the robot gets to
-the top and down the other side.
+0.15 m/s over 5 steps up and 5 down, H m each, 12 cm treads, 2 m wide, and fails unless the robot
+gets to the top and down the other side; --steer turns the yaw command to hold the heading on the
+way (a policy that drifts off the stairs' side is otherwise not told apart from one that cannot
+climb). --save-torques FILE saves every joint's torque and speed at each physics step, with the
+segment each belongs to.
 
 Usage:
   python sim/mujoco/check_policy.py <dir with policy.onnx and policy.json>
   python sim/mujoco/check_policy.py <dir> --fast 0.4 --voltage 10.5
-  python sim/mujoco/check_policy.py <dir> --stairs 0.04
+  python sim/mujoco/check_policy.py <dir> --stairs 0.04 --steer
   MUJOCO_GL=egl python sim/mujoco/check_policy.py <dir> --render docs/media/walk.webp
 
 Needs: pip install -e ".[sim]" onnxruntime
@@ -48,7 +51,7 @@ PHYSICS_DT = 0.002
 AIR_MIN = 0.04  # s
 GROUND_GROUP = 2  # geom group of the floor and stairs, the only geoms the height map sees
 # terrain-map errors at full noise, as in sim/isaaclab/marvin_bot_mini/tasks/observations.py
-MAP_BIAS, MAP_DROPOUT, MAP_NOISE = 0.02, 0.1, 0.01
+MAP_BIAS, MAP_DROPOUT, MAP_NOISE = 0.006, 0.05, 0.004
 # training observation noise (marvin_bot_mini/tasks/velocity_env_cfg.py). A real robot's sensors are
 # never noise-free; without any, a mirror-symmetric policy standing in a mirror-symmetric pose
 # has nothing to pick the first foot with.
@@ -59,9 +62,11 @@ SCRIPT = [
     ("walk", 6.0, (0.2, 0.0, 0.0)),
     ("turn", 4.0, (0.0, 0.0, 0.6)),
     ("walk and turn", 5.0, (0.2, 0.0, -0.4)),
+    ("sidestep", 4.0, (0.0, 0.1, 0.0)),
     ("stop", 4.0, (0.0, 0.0, 0.0)),
 ]
-STAIRS = dict(start=0.5, steps=5, tread=0.12, platform=0.5)  # m
+STAIRS = dict(start=0.5, steps=5, tread=0.12, platform=0.5, half=1.0)  # m; half: half the width
+STEER_GAIN, STEER_MAX = 2.0, 1.0  # --steer: yaw rate per rad of heading error, and its limit
 STAIRS_SCRIPT = [
     ("stand", 2.0, (0.0, 0.0, 0.0)),
     ("stairs", 30.0, (0.15, 0.0, 0.0)),
@@ -156,7 +161,7 @@ def build(servos: dict, stairs_height: float | None = None, covers: bool = False
             spec.worldbody.add_geom(
                 name=f"step_{i}",
                 type=mujoco.mjtGeom.mjGEOM_BOX,
-                size=[(hi - lo) / 2, 1.0, top / 2],
+                size=[(hi - lo) / 2, STAIRS["half"], top / 2],
                 pos=[(hi + lo) / 2, 0.0, top / 2],
                 rgba=[0.55, 0.6, 0.7, 1.0],
                 friction=[1.0, 0.005, 1e-4],
@@ -167,6 +172,9 @@ def build(servos: dict, stairs_height: float | None = None, covers: bool = False
         if j.name not in servos:
             continue
         j.armature = servos[j.name][2]["model"]["armature"]
+        # the servo model sets the torque (more than stall when braking); the URDF's effort,
+        # read as a limit on the joint's actuator force, would cap what the physics applies
+        j.actfrclimited = mujoco.mjtLimited.mjLIMITED_FALSE
         act = spec.add_actuator(name=j.name, target=j.name, trntype=mujoco.mjtTrn.mjTRN_JOINT)
         act.gainprm[0] = 1.0  # a torque motor driven by the servo model
     return spec.compile()
@@ -178,6 +186,8 @@ def main() -> None:
     ap.add_argument("--render", type=Path, help="save an MP4 of the run")
     ap.add_argument("--fast", type=float, help="add a walk at this speed, m/s")
     ap.add_argument("--stairs", type=float, help="walk over stairs with this step height, m")
+    ap.add_argument("--steer", action="store_true", help="on the stairs, hold the heading")
+    ap.add_argument("--save-torques", type=Path, help="save joint torques and speeds (.npz)")
     ap.add_argument(
         "--noise",
         type=float,
@@ -198,6 +208,10 @@ def main() -> None:
         script.insert(-1, ("fast walk", 6.0, (args.fast, 0.0, 0.0)))
 
     meta = json.loads((args.policy_dir / "policy.json").read_text())
+    trained = meta.get("model")  # recorded by export_policy.py since 2026-12
+    if trained and (trained == "covers") != args.covers:
+        how = "with" if args.covers else "without"
+        print(f"note: trained on the {trained} model, checked {how} the shells")
     rng = np.random.default_rng(args.seed)
     session = ort.InferenceSession(str(args.policy_dir / "policy.onnx"))
     in_name = session.get_inputs()[0].name
@@ -245,7 +259,7 @@ def main() -> None:
     place_on_floor(model, data, qadr, hold)
     substeps = round(meta["control_dt"] / PHYSICS_DT)
     lag = max(0, round(args.delay_ms / 1000 / PHYSICS_DT))
-    pending = [hold.copy()] * (lag + 1)  # servo targets in flight on the bus
+    pending = [hold.copy()] * lag  # servo targets in flight on the bus
     last_action = np.zeros(len(act_idx))
     target = hold.copy()
 
@@ -339,20 +353,21 @@ def main() -> None:
         f"policy: {args.policy_dir}, trained on {meta['physics']}, {1 / meta['control_dt']:.0f} Hz"
     )
 
-    def floor_at(x: float) -> float:
-        """Height of the floor or stair step at x."""
-        if not args.stairs:
+    def floor_at(x: float, y: float) -> float:
+        """Height of the floor or stair step at (x, y): the stairs are 2 m wide."""
+        if not args.stairs or abs(y) > STAIRS["half"]:
             return 0.0
         x0, n, t = STAIRS["start"], STAIRS["steps"], STAIRS["tread"]
         up = np.floor((x - x0) / t) + 1
         down = np.floor((x0 + 2 * n * t + STAIRS["platform"] - x) / t) + 1
         return float(np.clip(min(up, down), 0, n) * args.stairs)
 
-    failures, fell = [], False
+    failures, fell, beside = [], False, False
+    log = {k: [] for k in ("torque", "speed", "segment")}
     # stair rise is measured from the pelvis's walking height on the flat approach (from its
     # standing height it would count the dip of walking against the climb)
     approach, top_z, z_start = [], 0.0, data.qpos[2]
-    for name, seconds, cmd in script:
+    for segment, (name, seconds, cmd) in enumerate(script):
         cmd = np.array(cmd, dtype=np.float32)
         steps = round(seconds / meta["control_dt"])
         vel, yaw_rate = [], []
@@ -373,7 +388,12 @@ def main() -> None:
         sway, widths = [], []
         knees = [i for i, n in enumerate(names) if n.endswith("_knee")]
         for k in range(steps):
-            last_action = session.run(None, {in_name: observe(cmd, k)})[0][0]
+            sent = cmd
+            if args.steer and name == "stairs":
+                rot = data.xmat[model.body("pelvis").id].reshape(3, 3)
+                turn = -STEER_GAIN * np.arctan2(rot[1, 0], rot[0, 0])
+                sent = np.array([cmd[0], cmd[1], np.clip(turn, -STEER_MAX, STEER_MAX)], np.float32)
+            last_action = session.run(None, {in_name: observe(sent, k)})[0][0]
             target = hold.copy()
             target[act_idx] = default[act_idx] + scale * last_action
             for _ in range(substeps):
@@ -399,6 +419,10 @@ def main() -> None:
                 run_max = np.maximum(run_max, run_now)
                 heat += np.square(data.ctrl[aid] / rated)
                 heat_n += 1
+                if args.save_torques:
+                    log["torque"].append(data.ctrl[aid].copy())
+                    log["speed"].append(qd.copy())
+                    log["segment"].append(segment)
                 mujoco.mj_step(model, data)
             load.append(np.abs(data.ctrl[aid]) / effort)
             # a step is a touchdown after at least AIR_MIN in the air (ignores contact flicker)
@@ -411,7 +435,7 @@ def main() -> None:
                 pos = data.geom_xpos[feet[i]].copy()
                 frame = data.geom_xmat[feet[i]].reshape(3, 3)
                 # sole height: the lowest corner of the foot box above the floor under it
-                pos[2] -= np.abs(frame[2]) @ model.geom_size[feet[i]] + floor_at(pos[0])
+                pos[2] -= np.abs(frame[2]) @ model.geom_size[feet[i]] + floor_at(pos[0], pos[1])
                 if d and k >= steps // 2:  # foot tilt in stance: sole normal vs vertical
                     tilt[i].append(np.degrees(np.arccos(min(1.0, frame[2, 2]))))
                 pitch = np.degrees(np.arcsin(np.clip(-frame[2, 0], -1, 1)))
@@ -434,7 +458,8 @@ def main() -> None:
                 top[i] = max(top[i], pos[2])
                 air[i] = 0 if d else air[i] + 1
                 ground[i] = ground[i] + 1 if d else 0
-            if data.qpos[2] - floor_at(data.qpos[0]) < FALL_HEIGHT or rot[2, 2] < np.cos(
+            beside = beside or bool(args.stairs and abs(data.qpos[1]) > STAIRS["half"])
+            if data.qpos[2] - floor_at(*data.qpos[:2]) < FALL_HEIGHT or rot[2, 2] < np.cos(
                 np.radians(45)
             ):
                 fell = True
@@ -447,7 +472,7 @@ def main() -> None:
                 yaw_rate.append((rot @ data.qvel[3:6])[2])  # world-frame yaw rate
                 q = data.qpos[qadr]
                 posture.append(
-                    [data.qpos[2] - floor_at(data.qpos[0]), np.degrees(np.mean(np.abs(q[knees])))]
+                    [data.qpos[2] - floor_at(*data.qpos[:2]), np.degrees(np.mean(np.abs(q[knees])))]
                 )
                 side = np.array([-heading[1], heading[0]])
                 trot = data.xmat[torso].reshape(3, 3)
@@ -478,7 +503,7 @@ def main() -> None:
                 )
                 frames.append(np.asarray(img))
         if fell:
-            print(f"{name:14} FELL at x {data.qpos[0]:.2f} m")
+            print(f"{name:14} FELL at x {data.qpos[0]:.2f} m, y {data.qpos[1]:+.2f} m")
             failures.append(f"fell during '{name}'")
             break
         v, w = np.mean(vel, axis=0), float(np.mean(yaw_rate))
@@ -558,7 +583,7 @@ def main() -> None:
                 f"{'':14} feet (toe down +): swing pitch up to L {sw[0]:.0f} R {sw[1]:.0f} deg, "
                 f"at touchdown L {ld[0]:+.0f} R {ld[1]:+.0f} deg"
             )
-        if cmd[0] > 0 and rate < 1.0:
+        if (cmd[0] > 0 or cmd[1] != 0) and rate < 1.0:
             failures.append(f"'{name}': {rate:.1f} steps/s, the feet are sliding, not stepping")
         if name == "stairs":
             end = STAIRS["start"] + 2 * STAIRS["steps"] * STAIRS["tread"] + STAIRS["platform"]
@@ -567,15 +592,20 @@ def main() -> None:
             print(
                 f"{'':14} stairs: pelvis rose {top_gain * 100:.1f} cm of "
                 f"{STAIRS['steps'] * args.stairs * 100:.0f}, ended at x {data.qpos[0]:.2f} m "
-                f"(stairs end at {end:.2f})"
+                f"(stairs end at {end:.2f}), y {data.qpos[1]:+.2f} m"
+                + (", went off their side" if beside else "")
             )
-            if not climbed or data.qpos[0] < end:
+            if beside:
+                failures.append("walked off the side of the stairs")
+            elif not climbed or data.qpos[0] < end:
                 failures.append("didn't climb the stairs and come down the other side")
         elif name == "fast walk":
             if v[0] < 0.75 * cmd[0]:
                 failures.append(f"'{name}': forward speed {v[0]:.2f} m/s for {cmd[0]:.2f}")
         elif abs(cmd[0]) > 0 and abs(v[0] - cmd[0]) > SPEED_TOL:
             failures.append(f"'{name}': forward speed {v[0]:.2f} m/s for {cmd[0]:.2f}")
+        if abs(cmd[1]) > 0 and (np.sign(v[1]) != np.sign(cmd[1]) or abs(v[1]) < 0.5 * abs(cmd[1])):
+            failures.append(f"'{name}': sideways speed {v[1]:.2f} m/s for {cmd[1]:.2f}")
         if abs(cmd[2]) > 0 and (np.sign(w) != np.sign(cmd[2]) or abs(w) < 0.5 * abs(cmd[2])):
             failures.append(f"'{name}': yaw rate {w:.2f} rad/s for {cmd[2]:.2f}")
         if not cmd.any() and (np.linalg.norm(v) > 0.03 or abs(w) > 0.1):
@@ -601,6 +631,17 @@ def main() -> None:
 
             imageio.mimsave(args.render, frames, fps=round(fps))
         print(f"saved {args.render}")
+    if args.save_torques:
+        np.savez_compressed(
+            args.save_torques,
+            torque=np.array(log["torque"], np.float32),
+            speed=np.array(log["speed"], np.float32),
+            segment=np.array(log["segment"], np.int16),
+            joints=np.array(names),
+            segments=np.array([n for n, _, _ in script]),
+            dt=PHYSICS_DT,
+        )
+        print(f"saved {args.save_torques}")
     if failures:
         sys.exit("FAIL: " + "; ".join(failures))
     print("PASS")

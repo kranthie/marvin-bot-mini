@@ -49,7 +49,7 @@ from ..robot_cfg import (
     STANCE_PELVIS_Z,
 )
 from .curriculums import forward_speed_levels, terrain_levels_tracking
-from .events import randomize_joint_targets
+from .events import randomize_joint_targets, randomize_pack_voltage
 from .observations import mapped_height_scan
 from .rewards import (
     feet_flat,
@@ -99,8 +99,13 @@ class MarvinObservationsCfg:
         # rough ground: the terrain map around the feet, with map errors (observations.py)
         height_scan = ObsTerm(
             func=mapped_height_scan,
-            params={"sensor_cfg": SceneEntityCfg("height_scanner"), "offset": PELVIS_HEIGHT},
-            noise=Unoise(n_min=-0.01, n_max=0.01),
+            params={
+                "sensor_cfg": SceneEntityCfg("height_scanner"),
+                "offset": PELVIS_HEIGHT,
+                "bias": 0.006,  # m, the map's drift per episode (observations.py)
+                "dropout": 0.05,
+            },
+            noise=Unoise(n_min=-0.004, n_max=0.004),  # Marvin Bot's 1 cm, scaled to the steps
             clip=(-1.0, 1.0),
         )
 
@@ -232,7 +237,8 @@ class MiniRewards(RewardsCfg):
         params={"asset_cfg": SceneEntityCfg("robot", joint_names=LEG_JOINTS)},
     )
     # and the rule's time limit: no joint above that peak for more than 50 ms at a stretch. Off
-    # by default; rough v2 is fine-tuned with it at -2.0 (sim/isaaclab/README.md)
+    # here; the flat task sets it to what its published policy trained with, and rough v2 was
+    # fine-tuned with it at -2.0 (sim/isaaclab/README.md)
     torque_burst = RewTerm(
         func=torque_burst,
         weight=0.0,
@@ -374,9 +380,11 @@ class MiniRoughEnvCfg(LocomotionVelocityRoughEnvCfg):
             func=base_below_ground, params={"minimum_height": 0.15}
         )
         # curriculum: terrain levels judged by command tracking, and forward speed
-        # 4 m tiles with a 1 m central platform: 1 m from the spawn point is past the first steps
+        # 4 m tiles with a 1 m central platform: 0.75 m from the spawn point is two 12 cm treads
+        # past it (Marvin Bot's 1 m, kept here until 2026-12-01, was four: at the mini's speeds
+        # about a third of the episodes got that far walking well, against half on Zero)
         self.curriculum.terrain_levels = CurrTerm(
-            func=terrain_levels_tracking, params={"min_distance": 1.0}
+            func=terrain_levels_tracking, params={"min_distance": 0.75}
         )
         self.curriculum.forward_speed = CurrTerm(
             func=forward_speed_levels, params={"max_speed": 0.5, "step": 0.025}
@@ -404,6 +412,9 @@ class MiniRoughEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.events.reset_robot_joints.params["position_range"] = (0.9, 1.1)
         self.events.push_robot.interval_range_s = (5.0, 10.0)
         self.events.push_robot.params["velocity_range"] = {"x": (-0.3, 0.3), "y": (-0.3, 0.3)}
+        self.events.pack_voltage = EventTerm(
+            func=randomize_pack_voltage, mode="reset", params={"asset_cfg": SceneEntityCfg("robot")}
+        )
         self.events.upper_body_motion = EventTerm(
             func=randomize_joint_targets,
             mode="interval",
@@ -437,5 +448,8 @@ class MiniFlatEnvCfg(MiniRoughEnvCfg):
         self.rewards.foot_clearance.params["std"] = 2.0e-4  # (3.5 / 8)² of Marvin Bot's 1e-3
         self.rewards.track_lin_vel_xy_exp.params["std"] = 0.1
         self.rewards.termination_penalty.weight = -200.0
+        # flat v9c's, the walking policy (sim/isaaclab/README.md): the config in git is the
+        # published policy's last stage
+        self.rewards.torque_burst.weight = -3.0
         self.observations.critic.height_scan = None
         self.curriculum.terrain_levels = None

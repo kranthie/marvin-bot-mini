@@ -7,7 +7,7 @@
 | ID | Requirement | Target | Level |
 |---|---|---|---|
 | R1 | Standing height | about 0.60 m | must |
-| R2 | Total mass with battery | ≤3.6 kg target bare; ≤4.1 kg limit as it runs, add-on shells included (the torque checks pass at 3.90 kg with the shells; decisions 2026-11-27) | must |
+| R2 | Total mass with battery | ≤3.6 kg target bare; ≤4.1 kg limit as it runs, add-on shells included (the robot is 3.71 kg bare, over the target, and 4.06 kg with the shells, where the torque checks pass; decisions 2026-11-30) | must |
 | R3 | Joint names and layout | Marvin Bot's joint names, so its motion pipeline carries over; a wrist yaw and a one-servo pincer in place of its wrists and hands | must |
 
 ## Mobility
@@ -40,6 +40,6 @@
 | ID | Requirement | Target | Level |
 |---|---|---|---|
 | R40 | Run time | 25 minutes of mixed standing and walking per pack | should |
-| R41 | Cost | about $1.5k in parts, the computer included; priced at $1.6k on 2026-11-10 (decisions) | should |
+| R41 | Cost | about $1.5k in parts, the computer included; priced at $1.7k on 2026-11-28 (`bom/README.md`) | should |
 | R42 | Fabrication | a desktop 3D printer and hand tools; no machining | must |
 | R43 | Servo loads | peak torque within 60% of stall at the pack's empty voltage, RMS within rated (`robot.yaml` `torque_rule`) | must |

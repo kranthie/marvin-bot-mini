@@ -27,7 +27,7 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] Skeleton (`description/skeleton.yaml`) and URDF generated from the description files (`tools/build_urdf.py`, adapted from Marvin Bot's)
 - [x] Servo model after BAM, shared by MuJoCo and Isaac Lab (`sim/servo_model.py`), unit-tested against the datasheet stall torque and no-load speed
 - [x] The robot in MuJoCo driven by the servo model (`sim/mujoco/model.py`)
-- [x] Torque check, the order gate (`sim/mujoco/check_torques.py`): stand, squat, push-up, sit-up, crouch-rise within the rule; shoulder pitch moved to the STS3250 and arms lengthened to 0.24 m (decisions 2026-11-09)
+- [x] Torque check, the order gate (`sim/mujoco/check_torques.py`): stand, squat, push-up, sit-up, crouch-rise within the rule; shoulder pitch moved to the STS3250 and arms lengthened to 0.24 m (decisions 2026-11-09, 2026-12-03: the sit-up leans back 50° and the push-up bends the elbows 55°, so a get-up stays out of the deeper poses)
 - [x] Code-CAD first pass of the legs, pelvis and torso: meshes and masses in the URDF; 2.92 kg bare
 - [x] Frame and shells redrawn assembly ready (`cad/frame.py`, `cad/shells.py`): servos placed by their real shaft offset, cradles, horn plates and far-side bearings, wrists and pincers, Marvin Bot-style shells hooked and screwed on, clear through every joint's range (`python -m cad.check`, 69 poses); 3.30 kg bare, 3.60 kg with the shells, torque checks pass ([assembly](assembly.md), decisions 2026-11-10)
 - [x] Flat walking retrained on the 27-joint model (flat v4, staged: without the torque penalties, with them, then a broader clearance reward); passes the MuJoCo cross-check with and without the shells (decisions 2026-11-11)
@@ -36,7 +36,7 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] Hardware drawn and checked with the parts (`cad/hardware.py`, `python -m cad.check`): idler pins reworked to clamp only the bearing's inner race, a hex key's way to every screw, STLs laid for printing, pictures of each build step; the stress check leaves out loaded patches too, and every part now reaches 2.2, the hip pitch bracket 3.0 (decisions 2026-11-22)
 - [x] Every joint redrawn round the servo as built (`cad/sts.py`, from Feetech's STS3250 and STS3215 drawings): sleeves screwed to the case's faces, drive and follower plates on both horns, no bearings; clear through every joint's range with the plugs drawn (decisions 2026-11-26)
 - [x] Renders and animations of the torque check (`tools/render_robot.py`)
-- [x] Priced order list (`bom/bom.xlsx`, listings of 2026-11-10): now $1,746 with the computer, servos from WowRobo (decisions 2026-11-10)
+- [x] Priced order list (`bom/bom.xlsx`, listings of 2026-11-10): now $1,751 with the computer, servos from WowRobo (decisions 2026-11-10)
 - [ ] Order placed
 - [x] Isaac Lab package (`sim/isaaclab/`): `ServoActuator` (the servo model with a 5-20 ms command delay and per-robot pack voltage and motor-constant spread), Marvin Bot's walking tasks scaled to the mini; robot check passes on Newton and PhysX
 - [x] Mirror rule checked (`sim/mujoco/check_symmetry.py`)
@@ -44,17 +44,18 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] ~~Flat v3 on a full pack with a short delay~~: flat v5 passes 12.6 V / 5 ms, with and without the shells
 - [x] Motion pipeline (`sim/motion/`): one tracker plays 30 skills, five for the wrists and pincers, upright in Newton in all and in the MuJoCo check on the servo model in 29, the hardest-working joint at 27-83% of rated RMS ([skills](skills.md), decisions 2026-11-11); retrained on the model with the shells, then with tolerances scaled to the mini, a command delay and balanced squat references: hardest-working joint at 19-71% (decisions 2026-11-29)
 - [x] Two-hand wave: holds in MuJoCo after the clips were fitted to the robot's ranges, speeds and collisions and each starts from standing; the other clips 1-3° less exact (decisions 2026-12-01)
-- [ ] Squat depth: the tracker stops with the pelvis at 0.24 m against the reference's 0.15 m
-- [ ] Squat and pick-up to the reference's depth: balanced references with level feet and the clips weighted four times bring the squat to 0.23 m (reference 0.15 m) (decisions 2026-11-30)
+- [ ] Squat and pick-up to the reference's depth: the tracker stops with the pelvis at 0.24 m against the reference's 0.15 m; balanced references, level feet, clips weighted four times and fitting the clips to the servos have not closed it (decisions 2026-11-30, 2026-12-01)
+- [ ] The tracker reads the torso's position in the world (`include_xy_offset`), which the robot will only have from odometry (an IMU and one camera): a tracker without it, or trained on a corrupted estimate, before hardware
+- [ ] The thigh meets the belly's front shell past 110° of hip pitch (range 120°; the squat's reference goes to 120°): trim the shell or cut the range (decisions 2026-12-01)
 - [x] Flat v6-v8 after the sole-height fix in the walking rewards (decisions 2026-11-29): none passes more checks than v5, which stays the walking policy
-- [ ] Rough ground: rough v2 (a penalty on torque bursts, `torque_burst`) climbs 1.5 and 3 cm stairs within the torque rule at 11.1 V / 10 ms and 10.5 V / 20 ms, but not on a full pack (a knee 66 ms over), nor 4 cm stairs, and it no longer turns on the flat
+- [ ] Rough ground: rough v2 (a penalty on torque bursts, `torque_burst`) climbs 1.5 cm stairs and 3 cm ones a little over the torque rule's time limit (54-62 ms of 50), 4 cm only on an empty pack, and no longer turns on the flat; rough v3-v5, trained on the model with the handle, climb 3 cm in one run of thirteen whatever the torque penalties, and then over the rule too: 3 cm stairs are beyond the rule at 4.06 kg, and rough v2 stays the policy (decisions 2026-12-01, 2026-12-02)
 - [x] Stress check of the printed parts (`python -m cad.fea`, Marvin Bot's): the frame strengthened until every part but one reaches a safety factor of 2.2 on the strength between layers, the neck servos at a 30% torque limit; 3.59 kg bare, 3.86 kg with the shells (decisions 2026-11-11)
 - [x] Harness: bus chains, lead lengths and service loops (`python -m cad.harness`)
 - [x] Leads routed along the frame in printed clips, slots where they pass a wall (`python -m cad.wiring`; decisions 2026-11-27)
 - [x] Power wiring (`electrical/README.md`): the e-stop on a relay's coil, a 20 A fuse on the servo rail, a 5 A fuse and a 19 V boost regulator for the computer; each leg's 12 V tapped in past its bus adapter, which is rated 5 A (decisions 2026-11-28)
 - [ ] The power board's layout, and the leg leads' current measured on the first powered build
 - [x] The e-stop in the CAD: a 22 mm switch flush in a round bezel in the torso's back, the power board on a plate in the chest (decisions 2026-11-29, 2026-11-30)
-- [x] A carry handle across the back that keeps the e-stop off the floor when the robot lies on its back (decisions 2026-11-30)
+- [x] Two steel eye bolts on the back, almost flush, in place of the carry handle: a rope ties through them to secure the robot; the e-stop's head stands past them, so a fall on the back latches it off, which is accepted (decisions 2026-11-30, 2026-12-02)
 - [x] Flat v9c, on the model with the handle: passes all ten MuJoCo checks with and without the shells (decisions 2026-11-30)
 - [ ] Getting up from the floor (R13): the task gets to kneeling, not to standing; recorded get-up clips for the tracker cannot be balanced on the mini and failed (decisions 2026-11-30); next, a get-up keyframed on the robot's own model. Parked
 - [ ] Lights: an LED strip and a diffuser behind the chest's slot and the head's two eye slots, and their wiring (decisions 2026-11-27)

@@ -63,7 +63,8 @@ the contact penalty, the root paths, the head and sole fixes). What changes:
   of the arms' way and the legs out of each other's, holds every joint 0.05 rad inside its range,
   and limits each to 70% of its servo's no-load speed on an empty pack; `fit_servos.py` does the
   same for the neck, wrists and pincers set afterwards, and starts each clip from the standing
-  pose (0.5 s still, 1 s moving into the clip's first pose). The two-hand wave began with both
+  pose (0.5 s still, 1 s moving into the clip's first pose, the legs solved to keep the feet where
+  the first frame has them). The two-hand wave began with both
   arms overhead, and the tracker dropped them on its first step.
 - **Servos.** ProtoMotions drives joints with its built-in PD. At small errors the servo model
   (`sim/servo_model.py`) is a PD too: stiffness kt × firmware_kp × error_gain × v / R (25 N·m/rad
@@ -174,7 +175,7 @@ times (`weight_motions.py`), and the servo gains spread per robot, about 5.5 hou
 epochs on the clips fitted to the robot (`check_feasibility.py`, `fit_servos.py`), with the policy's
 inputs clamped at 20 rather than 5 and a clip counted as failed in evaluation, and so drawn more
 often, when any body strays over 20 cm from its reference, not only the pelvis, about 10 hours.
-Every clip stays upright in Newton, and in the MuJoCo check on the servo model, on the current
+Every clip stays upright in Newton, and in the MuJoCo check on the servo model, on the
 model with the shells, the carry handle and the e-stop (4.06 kg), all 30 do:
 
 | | 25 clips, weight 0.1 then 0.5 | 30 clips, 3.59 kg | 30 clips, 3.90 kg with the shells | the same, scaled tolerances and delay, balanced clips | level feet, weighted clips, servo spread (checked at 4.06 kg) | clips fitted to the robot, body-error evaluation |

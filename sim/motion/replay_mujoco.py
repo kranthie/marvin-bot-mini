@@ -15,9 +15,12 @@ level) goes on the joint angles and speeds and the pelvis rate.
 Each clip starts on its reference's first frame and plays to its end. The rollout is written in
 ProtoMotions' motion-library format, so sim/motion/check_tracking.py scores it as it scores a
 Newton rollout, and sim/motion/render_tracking.py draws it. Per clip this prints whether the
-robot fell (its pelvis 10 cm below the reference's; staying high in a squat is not a fall), each
-joint's peak torque against its servo's stall at that voltage, and the hottest joint's RMS
-torque against its rated torque. It fails (exit status 1) if any clip falls.
+robot fell (its pelvis 10 cm below the reference's; staying high in a squat is not a fall), the
+body furthest from its reference (relative to the pelvis, each in its own heading), each joint's
+peak torque against its servo's stall at that voltage, and the hottest joint's RMS torque
+against its rated torque. It fails (exit status 1) if any clip falls or a body strays more than
+20 cm, the distance at which the training evaluation fails a clip (setup_protomotions.py): a
+robot that stands through a clip with its arms down has not tracked it.
 
 Usage (in the ProtoMotions environment, from its checkout, with onnx and onnxruntime):
   python deployment/export_bm_tracker_onnx.py --checkpoint results/<run>/last.ckpt --output <dir>
@@ -56,6 +59,7 @@ from setup_protomotions import NAME, URDF, V_NOMINAL, joint_specs, mjcf  # noqa:
 from sim.servo_model import joint_servos, servo_torque  # noqa: E402
 
 FELL = 0.10  # m below the reference's pelvis height: fallen (ProtoMotions' 0.25 m, scaled)
+OFF = 0.20  # m, a body from its reference relative to the pelvis: not tracked (as in training)
 
 
 def build(covers: bool = False) -> mujoco.MjModel:
@@ -64,6 +68,8 @@ def build(covers: bool = False) -> mujoco.MjModel:
     spec = mujoco.MjSpec.from_string(xml)
     for act in spec.actuators:  # the servo model sets the torque; its stall is the only cap
         act.ctrllimited = mujoco.mjtLimited.mjLIMITED_FALSE
+    for j in spec.joints:  # nor the joint's force range: braking, a servo gives more than stall
+        j.actfrclimited = mujoco.mjtLimited.mjLIMITED_FALSE
     spec.option.timestep = PHYSICS_DT
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
     spec.worldbody.add_geom(
@@ -125,8 +131,20 @@ def main() -> None:
 
     ref = torch.load(args.motions, weights_only=False, map_location="cpu")
     clips = [int(c) for c in args.clips] if args.clips else range(len(ref["motion_files"]))
-    gts, grs, dps, starts, lengths, files, falls = [], [], [], [], [], [], []
-    print(f"{'clip':16} {'fell':>5} {'peak torque':>22} {'hottest (RMS / rated)':>28}")
+    gts, grs, dps, starts, lengths, files, falls, strays = [], [], [], [], [], [], [], []
+    print(
+        f"{'clip':16} {'fell':>5} {'furthest body':>24} {'peak torque':>22} "
+        f"{'hottest (RMS / rated)':>28}"
+    )
+
+    def local(p, xyzw_root):
+        """Body positions relative to the pelvis, in its heading's frame."""
+        x, y, z, w = xyzw_root
+        yaw = np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+        c, s_ = np.cos(yaw), np.sin(yaw)
+        d = p - p[0]
+        return np.stack([c * d[:, 0] + s_ * d[:, 1], -s_ * d[:, 0] + c * d[:, 1], d[:, 2]], 1)
+
     for ci in clips:
         player = MotionPlayer(args.motions, motion_index=ci, control_dt=control_dt)
         f0 = player.get_state_at_frame(0)
@@ -142,8 +160,9 @@ def main() -> None:
             motion_anchor_rot=f0["body_rot"][anchor],
         )
         prev = None
-        pending = [data.qpos[qadr].copy()] * (lag + 1)  # servo targets in flight on the bus
+        pending = [data.qpos[qadr].copy()] * lag  # servo targets in flight on the bus
         peak, heat, fell = np.zeros(len(names)), np.zeros(len(names)), None
+        off = np.zeros(len(bid))  # each body's largest distance from its reference
         pos, rot, q = [], [], []
         for k in range(player.total_frames):
             noise = args.noise
@@ -186,20 +205,29 @@ def main() -> None:
             pos.append(data.xpos[bid].copy())
             rot.append(xyzw(data.xquat[bid]))
             q.append(data.qpos[qadr].copy())
-            ref_z = player.get_state_at_frame(k)["body_pos"][0][2]
+            now = player.get_state_at_frame(k)
+            ref_z = now["body_pos"][0][2]
             if fell is None and ref_z - data.qpos[2] > FELL:
                 fell = k * control_dt
+            gap = local(pos[-1], rot[-1][0]) - local(
+                np.asarray(now["body_pos"]), np.asarray(now["body_rot"])[0]
+            )
+            off = np.maximum(off, np.linalg.norm(gap, axis=1))
         heat = np.sqrt(heat / player.total_frames)
         hot, top = int(np.argmax(heat)), int(np.argmax(peak))
         label = Path(ref["motion_files"][ci]).name.split("__")[0]
         label = label.removeprefix("soma_").removeprefix("proto_").split("_keypoints")[0]
+        far = int(np.argmax(off))
         print(
             f"{label:16} {f'{fell:.1f}s' if fell is not None else 'no':>5} "
+            f"{bodies[far].removesuffix('_link'):>18} {100 * off[far]:3.0f}cm "
             f"{names[top]:>16} {peak[top]:4.0%} {names[hot]:>20} {heat[hot]:5.0%}",
             flush=True,
         )
         if fell is not None:
             falls.append(label)
+        elif off[far] > OFF:
+            strays.append(label)
         starts.append(sum(lengths))
         lengths.append(len(pos))
         files.append(ref["motion_files"][ci])
@@ -219,9 +247,12 @@ def main() -> None:
         args.out,
     )
     print(f"wrote {args.out}")
-    if falls:
-        sys.exit(f"FAIL: fell in {len(falls)} of {len(lengths)} clips: {', '.join(falls)}")
-    print(f"PASS: all {len(lengths)} clips upright")
+    if falls or strays:
+        sys.exit(
+            f"FAIL of {len(lengths)} clips: fell in {len(falls)} ({', '.join(falls) or '-'}); a "
+            f"body over {100 * OFF:.0f} cm off in {len(strays)} ({', '.join(strays) or '-'})"
+        )
+    print(f"PASS: all {len(lengths)} clips upright and within {100 * OFF:.0f} cm")
 
 
 if __name__ == "__main__":

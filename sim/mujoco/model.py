@@ -104,6 +104,8 @@ class Robot:
             act = spec.add_actuator(name=j.name, target=j.name, trntype=mujoco.mjtTrn.mjTRN_JOINT)
             act.gainprm[0] = 1.0  # a torque motor; the servo model computes the torque
             act.forcelimited = mujoco.mjtLimited.mjLIMITED_FALSE
+            # nor the URDF's effort, read as a limit on the joint's actuator force
+            j.actfrclimited = mujoco.mjtLimited.mjLIMITED_FALSE
         self.model = spec.compile()
         self.data = mujoco.MjData(self.model)
         self.v_supply = v_supply or ROBOT["power"]["pack"]["v_nominal"]

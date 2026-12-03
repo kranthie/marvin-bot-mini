@@ -18,6 +18,7 @@ phase 2 bench fit.
 """
 
 import math
+import os
 from pathlib import Path
 
 import isaaclab.sim as sim_utils
@@ -31,16 +32,31 @@ from isaaclab_physx.sim.schemas import PhysxArticulationCfg, PhysxRigidBodyCfg
 
 ROOT = Path(__file__).resolve().parents[3]
 DESC = ROOT / "description"
-URDF_PATH = DESC / "urdf" / "marvin_bot_mini.urdf"
-# USD converted from the URDF by convert_urdf.py (git-ignored); loading it needs no Isaac Sim
+# The model the tasks train on: the robot as it runs, with its clip-on shells (their mass; the
+# collision boxes are the same), or the bare frame with MARVIN_BOT_MINI_BARE=1 in the environment.
+# Each has its own USD, and export_policy.py records which a policy was trained on.
+MODEL = "bare" if os.environ.get("MARVIN_BOT_MINI_BARE") else "covers"
+URDFS = {
+    "bare": DESC / "urdf" / "marvin_bot_mini.urdf",
+    "covers": DESC / "urdf" / "marvin_bot_mini_covers.urdf",
+}
+URDF_PATH = URDFS[MODEL]
+# USD converted from the URDFs by convert_urdf.py (git-ignored); loading it needs no Isaac Sim
 USD_DIR = Path(__file__).resolve().parents[1] / "usd"
-USD_PATH = USD_DIR / "marvin_bot_mini" / "marvin_bot_mini" / "marvin_bot_mini.usda"
+
+
+def usd_path(model: str) -> Path:
+    return USD_DIR / model / "marvin_bot_mini" / "marvin_bot_mini.usda"
+
+
+USD_PATH = usd_path(MODEL)
 
 _robot = yaml.safe_load((DESC / "robot.yaml").read_text())
 _acts = yaml.safe_load((DESC / "actuators.yaml").read_text())
 _skeleton = yaml.safe_load((DESC / "skeleton.yaml").read_text())
 SIDES = ("left", "right")
 PACK = _robot["power"]["pack"]
+COUPLED_LIMITS = _robot.get("coupled_limits", [])
 
 
 def _expand(name: str) -> list[str]:
@@ -85,6 +101,23 @@ def joint_models() -> dict[str, str]:
     return {j: m["model"] for m in _robot["motors"] for j in _expand(m["drives"][0])}
 
 
+def joint_torque_limits() -> dict[str, float]:
+    """The share of stall each joint's servo is set to (robot.yaml motors: torque_limit)."""
+    return {
+        j: m.get("torque_limit", 1.0) for m in _robot["motors"] for j in _expand(m["drives"][0])
+    }
+
+
+def joint_groups() -> dict[str, str]:
+    """The actuator group of each joint: one per servo model and torque limit."""
+    limits = joint_torque_limits()
+    return {
+        j: m.lower().replace("-", "_")
+        + (f"_limit{round(100 * limits[j])}" if limits[j] < 1 else "")
+        for j, m in joint_models().items()
+    }
+
+
 def joint_rated() -> dict[str, float]:
     """Continuous (rated) torque per joint, N·m."""
     return {j: _acts[m]["rated_torque"] for j, m in joint_models().items()}
@@ -106,7 +139,7 @@ class ServoActuator(IdealPDActuator):
     duty, and the motor's torque follows from the supply voltage and its back-EMF:
 
         duty = clip(firmware_kp * error_gain * (q_target - q), -max_pwm, max_pwm)
-        tau  = kt * (duty * v - kt * dq) / R - friction
+        tau  = kt * (duty * v - kt * dq) / R - friction (Coulomb and viscous)
 
     The target reaches the servo a random number of physics steps late (a lag per episode, as
     Isaac Lab's DelayedPDActuator does). Per robot, at each reset: the supply voltage is drawn
@@ -148,6 +181,8 @@ class ServoActuator(IdealPDActuator):
         target = self._delay.compute(control_action.joint_positions)
         duty = torch.clamp(self._gain * (target - joint_pos), -self.cfg.max_pwm, self.cfg.max_pwm)
         tau = self._kt * (duty * self._v - self._kt * joint_vel) / self._R
+        # friction, as sim/servo_model.py: Coulomb with a smooth sign, and viscous
+        tau = tau - self.cfg.friction_coulomb * joint_vel / (joint_vel.abs() + 1e-3)
         tau = tau - self.cfg.friction_viscous * joint_vel
         self.computed_effort = tau
         self.applied_effort = self._clip_effort(tau, joint_vel)
@@ -165,6 +200,7 @@ class ServoActuatorCfg(IdealPDActuatorCfg):
     firmware_kp: float = 32.0
     error_gain: float = 0.166
     max_pwm: float = 0.97
+    friction_coulomb: float = 0.0  # N·m
     friction_viscous: float = 0.0  # N·m·s/rad, on top of the back-EMF
     v_range: tuple[float, float] = (PACK["v_empty"], PACK["v_full"])
     param_spread: float = 0.1  # kt, R and the firmware gain, +-10% per robot
@@ -173,21 +209,26 @@ class ServoActuatorCfg(IdealPDActuatorCfg):
 
 
 def _actuators() -> dict[str, ServoActuatorCfg]:
-    models = joint_models()
+    models, groups, limits = joint_models(), joint_groups(), joint_torque_limits()
     out = {}
-    for model in sorted(set(models.values())):
-        a = _acts[model]
+    for group in sorted(set(groups.values())):
+        joints = [j for j in JOINT_ORDER if groups[j] == group]
+        a = _acts[models[joints[0]]]
         m = a["model"]
-        joints = [j for j in JOINT_ORDER if models[j] == model]
-        stall = a["stall_torque"] * PACK["v_full"] / a["v_rated"]
-        speed = a["no_load_speed_rpm"] * 2 * math.pi / 60 * PACK["v_full"] / a["v_rated"]
-        out[model.lower().replace("-", "_")] = ServoActuatorCfg(
+        share = limits[joints[0]]  # a torque limit caps the duty: the torque and the speed
+        stall = a["stall_torque"] * PACK["v_full"] / a["v_rated"] * share
+        speed = a["no_load_speed_rpm"] * 2 * math.pi / 60 * PACK["v_full"] / a["v_rated"] * share
+        out[group] = ServoActuatorCfg(
             joint_names_expr=joints,
             kt=m["kt"],
             R=m["R"],
             firmware_kp=m["firmware_kp"],
             error_gain=m["error_gain"],
-            max_pwm=m["max_pwm"],
+            max_pwm=m["max_pwm"] * share,
+            # none until the bench fit (actuators.yaml); read here so that every simulator gets
+            # them together when it adds them
+            friction_coulomb=m.get("friction_coulomb", 0.0),
+            friction_viscous=m.get("friction_viscous", 0.0),
             # the model itself caps torque at stall; this only guards the solver
             actuator_effort_limit=stall * 1.2,
             joint_effort_limit=stall * 1.2,

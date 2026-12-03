@@ -20,7 +20,7 @@ import numpy as np
 
 # rad/s, the joints' speeds together: the get-up has begun above MOVING, and is done once they
 # stay below STILL. (The pelvis height marks neither: on its back the robot's hips drop as it
-# sits up, its trunk lifting off the carry handle)
+# sits up, its trunk lifting off the floor)
 MOVING, STILL = 1.5, 1.0
 MARGIN = 1.0  # s kept before the rise and after standing
 

@@ -20,6 +20,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import numpy as np
 import yaml
 from bom.book import read_book
 
@@ -93,6 +94,24 @@ def main() -> int:
         key = name.removeprefix("left_").removeprefix("right_")
         if not lo <= robot["stance"].get(key, 0) <= hi:
             errors.append(f"{name}: stance angle outside its range")
+    # coupled limits (a joint's lowest angle set by another's): known joints, points sorted and
+    # inside both ranges (np.interp, which every user reads them with, needs them sorted), and
+    # the stance within them
+    for c in robot.get("coupled_limits", []):
+        for side in ("left", "right") if "{side}" in c["joint"] else ("",):
+            joint, by = (c[k].replace("{side}", side) for k in ("joint", "by"))
+            if joint not in joints or by not in joints:
+                errors.append(f"coupled limit {joint} by {by}: unknown joint")
+                continue
+            (lo, hi), (blo, bhi) = joints[joint]["range"], joints[by]["range"]
+            bys = [x for x, _ in c["min"]]
+            inside = all(blo <= x <= bhi and lo <= q <= hi for x, q in c["min"])
+            if bys != sorted(bys) or not inside:
+                errors.append(f"coupled limit {joint} by {by}: points out of range or unsorted")
+            stance = [robot["stance"].get(n.split("_", 1)[1], 0) for n in (joint, by)]
+            floor = float(np.interp(stance[1], bys, [q for _, q in c["min"]]))
+            if stance[0] < floor:
+                errors.append(f"{joint}: stance {stance[0]} under its coupled limit {floor:g}")
 
     drivers: dict[str, list[str]] = {n: [] for n in joints}
     for m in motors:

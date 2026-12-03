@@ -299,6 +299,7 @@ def build(covers: bool = False) -> tuple[str, dict]:
     # servos: the case's mass on its link; the joint's limits from the servo
     effort: dict[str, float] = {}
     velocity: dict[str, float] = {}
+    limits = {m["name"]: m.get("torque_limit", 1.0) for m in expand(robot["motors"])}
     for m in motor_placements():
         a = acts[m["model"]]
         links[m["link"]].append((a["mass"], m["xyz"], box_inertia(a["mass"], m["size"])))
@@ -307,8 +308,10 @@ def build(covers: bool = False) -> tuple[str, dict]:
             f'</geometry><material name="{m["model"]}">'
             f'<color rgba="{MOTOR_COLOURS[m["model"]]}"/></material></visual>'
         )
-        effort[m["joint"]] = a["stall_torque"]
-        velocity[m["joint"]] = a["no_load_speed_rpm"] * 2 * math.pi / 60
+        # a servo set to a torque limit (robot.yaml motors) has that share of both
+        share = limits.get(m["name"], 1.0)
+        effort[m["joint"]] = a["stall_torque"] * share
+        velocity[m["joint"]] = a["no_load_speed_rpm"] * 2 * math.pi / 60 * share
 
     if errors:
         for e in errors:

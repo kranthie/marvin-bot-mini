@@ -558,16 +558,18 @@ ESTOP_BASE = 41.5  # the pod's cavity round the base, open into the torso: the b
 POD = (23.25, 23.25)  # the pod's half width and half height: 2.5 mm walls
 BEZEL = 50.0  # the pod's face: a round bezel through the back shell, flush with it
 SHELL_T = 1.4  # the back shell, the bezel's depth (cad/shells.py SKIN)
-# The carry handle (back_handle): a grip across the back above the e-stop, on two posts bolted
-# to the back plate's edges from inside. It stands far enough out that the robot lying on its
-# back rests on the grip and its hips, the e-stop's head clear of the floor (decisions
-# 2026-11-30); the grip is round, 16 mm across, with 43 mm behind it for the fingers.
-HANDLE_Z = 196.0  # the grip's and posts' centre line
-HANDLE_Y = 46.0  # the posts' centre lines
-HANDLE_X = -105.0  # the grip's centre line
-HANDLE_SEC = (8.0, 8.0)  # the grip's and posts' half thickness (x or y) and half height (z)
-HANDLE_PAD = ((38.0, 54.0), (183.0, 211.0), 4.5)  # each pad's y and z, and its thickness
-HANDLE_SCREWS = ((48.5, 189.0), (48.5, 205.0))  # (y, z), into inserts in the pads
+# Two steel eyes on the back, either side of the e-stop and above it: bought M6 eye bolts
+# (stainless, machine thread), each screwed from outside through the back shell into a nut
+# trapped in a boss on the back plate's edge, its eye upright and almost flush with the shell.
+# A rope ties through them to secure the robot (decisions 2026-12-02).
+EYE_Y = 44.0  # the shanks' centre lines, inside the side frames' 51 mm
+EYE_Z = 196.0
+EYE_D = 6.0  # the thread, and the eye's wire
+EYE_IN = 13.0  # the eye's inside: a rope up to 8 mm through it
+EYE_GAP = 1.5  # between the eye and the back shell's face (at ESTOP_FACE, flush with the bezel)
+EYE_X = ESTOP_FACE - EYE_GAP - (EYE_IN / 2 + EYE_D)  # the eye's centre
+EYE_END = -31.0  # the thread's end, inside the torso
+BOSS = (14.5, 18.0, 20.0)  # each boss: x (from the back plate's face), y and z
 # The power board (fuses, relay, terminal strip, the upper bus adapter) on a plate in the chest,
 # above the computer and in front of the shoulder servos, between the side frames
 POWER_PLATE_X = 16.5  # the plate's back face, 2.5 mm thick
@@ -679,16 +681,21 @@ def torso() -> Part:
     # with the back plate and the middle plate it carries an arm's stall torque from the side
     # frames to the waist hub, bending front to back (python -m cad.fea; ribs left inside corners)
     deep = span((-7.0, 28.0), (-WAIST_SIDE_Y - 1.0, WAIST_SIDE_Y + 1.0), (42.0, 48.5))
-    m = union(floor, deep, sides, top, back, mid, standoffs, c_n, c_sl, c_sr, pod, power)
+    # the eye bolts' bosses on the back plate's edges, inside, joining the side frames
+    bosses = [rbox(BOSS, (BACK_X + BOSS[0] / 2, sy * EYE_Y, EYE_Z), 3.0, "x") for sy in (1, -1)]
+    m = union(floor, deep, sides, top, back, mid, standoffs, c_n, c_sl, c_sr, pod, power, *bosses)
     # the pod's cavity round the switch's base, and its panel's 22.3 mm hole with the key notch
     b = ESTOP_BASE / 2
     m = m - span((ESTOP_FACE + 3.0, BACK_X + 3.0), (-b, b), (ez - b, ez + b))
     m = m - cyl(22.3, 10.0, "x", (ESTOP_FACE + 2.0, 0, ez))
     m = m - span((ESTOP_FACE - 1.0, ESTOP_FACE + 5.0), (-1.6, 1.6), (ez, ez + 12.1))
-    # the handle's screws through the back plate's edges, into its pads
+    # the eye bolts: a hole through each boss, and a slot for its nut, open at the bottom
     for sy in (1, -1):
-        for yy, zz in HANDLE_SCREWS:
-            m = m - cyl(2.4, 6.0, "x", (BACK_X + 1.25, sy * yy, zz))
+        y, nx = sy * EYE_Y, BACK_X + BOSS[0] - 2.1 - hardware.NUT[EYE_D][1]
+        m = m - cyl(EYE_D + 0.4, 2 * BOSS[0], "x", (BACK_X, y, EYE_Z))
+        af = hardware.NUT[EYE_D][0] + 0.3
+        bz = EYE_Z - BOSS[2] / 2 - 1.0
+        m = m - span((nx - 0.15, nx + 5.15), (y - af / 2, y + af / 2), (bz, EYE_Z + 6.0))
     # the waist's outer corners chamfered 3 mm, inside the belly shell's cut corners
     wo = WAIST_SIDE_Y + 3.0
     for sy in (1, -1):
@@ -719,6 +726,7 @@ def torso() -> Part:
         hw3,
         hw3,
         {"M2.5 x 6 screw (computer)": 4, "hook-and-loop strap, 12.7 x 200 mm (battery)": 2},
+        back_eyes(),
     )
     return Part(
         "torso", "torso_link", "petg", to_link(m, "torso_link"), "torso_frame", hardware=hw, step=8
@@ -878,92 +886,35 @@ def rounded_box(x, y, z):
 # --------------------------------------------------------------------------------- head
 
 
-def back_handle() -> Part:
-    """The carry handle: two posts from pads on the back plate's edges, through the back shell,
-    and the grip across between them, above the e-stop. A round section swept along a path with
-    rounded corners, the posts flaring into their pads; each pad takes two M2 x 3 inserts, the
-    screws driven from inside the torso through the back plate. Its stress check (cad/fea.py)
-    holds the pads' faces and loads the grip's middle."""
-    begin()
-    (py0, py1), (pz0, pz1), pt = HANDLE_PAD
-    a, c = HANDLE_SEC
-    r = 12.0  # the corners' radius
-    path = []  # (x, y, scale): the left post out from its pad, its corner, then half the grip
-    xs = BACK_X - 0.1 - 1.35 * a  # the flared end just short of the back plate
-    for t in np.linspace(0.0, 1.0, 12):
-        x = xs + t * (HANDLE_X + r - xs)
-        path.append((x, HANDLE_Y, 1.0 + 0.35 * max(0.0, 1.0 - t / 0.35) ** 2))
-    for ang in np.linspace(0.0, np.pi / 2, 10)[1:]:
-        path.append((HANDLE_X + r - r * np.sin(ang), HANDLE_Y - r + r * np.cos(ang), 1.0))
-    y_end = HANDLE_Y - r
-    for t in np.linspace(0.0, 1.0, 10)[1:]:
-        y = y_end * (1.0 - t)
-        path.append((HANDLE_X, y, 1.0))
-    path += [(x, -y, k) for x, y, k in reversed(path[:-1])]
-    blob = mf.Manifold.sphere(1.0, 32)
-    beads = [blob.scale([a * k, a * k, c * k]).translate([x, y, HANDLE_Z]) for x, y, k in path]
-    grip = union(*[hull(b0, b1) for b0, b1 in zip(beads[:-1], beads[1:], strict=True)])
-    items, pads = [], []
+def eye_path(sy: int = 1) -> list:
+    """An eye bolt's centre line from its thread's end: the shank out along -x, then round the
+    eye, upright (in the x-z plane)."""
+    y, r = sy * EYE_Y, (EYE_IN + EYE_D) / 2
+    ring = [
+        (EYE_X + r * np.cos(a), y, EYE_Z + r * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 37)
+    ]
+    return [(EYE_END, y, EYE_Z), *ring]
+
+
+def back_eyes() -> Hw:
+    """The eye bolts and their nuts, drawn (in the torso's hardware)."""
+    items = []
     for sy in (1, -1):
-        pads.append(
-            rbox(
-                (pt, py1 - py0, pz1 - pz0),
-                (BACK_X - pt / 2, sy * (py0 + py1) / 2, (pz0 + pz1) / 2),
-                3.0,
-                "x",
-            )
-        )
-    m = union(grip, *pads)
-    for sy in (1, -1):
-        for yy, zz in HANDLE_SCREWS:
-            p = np.array([BACK_X, sy * yy, zz])
-            m = m - cyl(hardware.INSERT_OD[2.0], 4.0, "x", (BACK_X - 2.0, sy * yy, zz))
-            head = p + [2.5, 0.0, 0.0]
-            items += [
-                Item("M2 x 3 heat-set insert", hardware.insert(2.0, 3.0, p, (-1, 0, 0))),
-                Item(
-                    "M2 x 6 screw (handle)",
-                    hardware.screw(2.0, 6.0, head, (-1, 0, 0)),
-                    hardware.screw(2.0, 6.0, head, (-1, 0, 0), 0.1),
-                ),
-            ]
-    _HW[("handle", "")] = items
-    for sy in (1, -1):  # the stress check's patches: the pads' faces held, the grip loaded
-        _IF.append(
-            dict(
-                joint="handle_pads",
-                kind="face",
-                role="case",
-                centre=[BACK_X, sy * (py0 + py1) / 2, (pz0 + pz1) / 2],
-                axis=[1.0, 0.0, 0.0],
-                r0=0.0,
-                r1=7.0,
-                span=[-1.0, 1.0],
-            )
-        )
-    _IF.append(
-        dict(
-            joint="handle_grip",
-            kind="cyl",
-            role="ground",
-            centre=[HANDLE_X, 0.0, HANDLE_Z],
-            axis=[0.0, 1.0, 0.0],
-            r0=0.0,
-            r1=a,
-            span=[-20.0, 20.0],
-        )
-    )
-    hw = {"M2 x 3 heat-set insert": 4, "M2 x 6 screw (handle)": 4}
-    return Part(
-        "back_handle",
-        "torso_link",
-        "petg",
-        to_link(m, "torso_link"),
-        "torso_frame",
-        hardware=hw,
-        notes="printed lying on its back (the pads' faces down), with supports under the grip",
-        step=8,
-    )
+        y, nx = sy * EYE_Y, BACK_X + BOSS[0] - 2.1 - hardware.NUT[EYE_D][1]
+        items += [
+            Item(
+                "M6 eye bolt (back)",
+                hardware.rod(EYE_D, eye_path(sy)),
+                hardware.rod(EYE_D, eye_path(sy), 0.1),
+            ),
+            Item(
+                "M6 hex nut (eye bolt)",
+                hardware.nut(EYE_D, (nx, y, EYE_Z), (1, 0, 0)),
+                hardware.nut(EYE_D, (nx, y, EYE_Z), (1, 0, 0), 0.1),
+            ),
+        ]
+    _HW[("eyes", "")] = items
+    return Hw({"M6 eye bolt (back)": 2, "M6 hex nut (eye bolt)": 2})
 
 
 def neck_yoke() -> Part:
@@ -1037,7 +988,6 @@ def parts(wiring: bool = True) -> list[Part]:
         foot,
         foot_sole,
         torso,
-        back_handle,
         shoulder_bracket,
         shoulder_yoke,
         upper_arm,
