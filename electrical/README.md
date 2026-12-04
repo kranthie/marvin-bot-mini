@@ -44,10 +44,12 @@ every pose; [docs/media/wiring.png](../docs/media/wiring.png) shows them with ev
   back (`cad/frame.py`, `ESTOP_*`), between two steel eye bolts. Its head stands past them, so
   the robot lying on its back latches it off (`docs/decisions.md`, 2026-12-02). A switch with two normally-closed contacts takes both
   in series. A hand-held switch on a lead (for tethered tests) goes in series with it.
-- **Relay:** a 12 V automotive power relay for PCB mounting (about 22.5 x 15 x 16 mm),
-  normally open, contacts rated 30-40 A DC. Its coil must
-  pull in at the pack's empty voltage (10.5 V; most 12 V relays pull in at about 8 V). Put a
-  diode across the coil (cathode to +) unless the relay has a resistor or diode built in.
+- **Relay:** a 12 V sub-miniature automotive relay for PCB mounting, such as Hongfa's HFKC
+  (12.9 x 12 x 9.9 mm, 30 A switching, 20 A carried at 13.5 V: the fuse's rating; from a
+  distributor's listing, so check the datasheet of the part bought). The board leaves room for a
+  micro-ISO-footprint relay up to 22.5 x 15 x 16 mm instead. Its coil must pull in at the pack's
+  empty voltage (10.5 V; most 12 V relays pull in at about 8 V). Put a diode across the coil
+  (cathode to +) unless the relay has a resistor or diode built in.
 - **Power board:** a 33 x 42 mm perfboard in the board bay behind the computer, beside the upper
   bus adapter, on four standoffs like the adapters' (`cad/electronics.py` `POWER`). On it, as
   drawn: the relay along its outer edge at the top, the two fuse holders beside it (the servos'
@@ -156,13 +158,15 @@ The Orin Nano developer kit, on end in the torso (`cad/frame.py`), its ports to 
 | To | How | Where on the computer |
 |---|---|---|
 | The three bus adapters | USB-C to USB-A leads, about 0.3 m: from each adapter's USB-C (a right-angle head, its lead turned back between the board and the middle plate), out through the left side frame's window behind the computer and forward along the frame's outside, under the belly shell, to the ports (flat 90-degree USB-A heads: there are about 10 mm between the ports and the shell) | three of the four USB-A ports |
-| The IMU (BNO085), inside the pelvis's back wall | its STEMMA QT (JST-SH 4-pin) socket to female sockets, at least 350 mm: up through the deck's window and the waist (a loop round its axis) into the board bay, out through the right side frame's window and forward along its outside to the header: black ground, red 3.3 V, blue SDA, yellow SCL | the 40-pin header: pin 1 (3.3 V), pin 3 (SDA), pin 5 (SCL), pin 6 (ground), an I2C bus |
-| The camera (IMX219), in the head | a 22-pin 0.5 mm ribbon, 300-400 mm: down the head frame's spine, a loop round the neck pitch, a long loop round the neck yaw (it twists there, so leave it free), down into the torso | a 22-pin camera connector, on the computer's top edge |
-| Power | the boost regulator's 19 V lead, forward along the left side frame's outside | the DC jack, at the top of the ports |
+| The IMU (BNO085), inside the pelvis's back wall | its STEMMA QT (JST-SH 4-pin) socket to female sockets, at least 450 mm (0.42 m as routed): up through the deck's window and the waist (a loop round its axis) into the board bay, out through the right side frame's window and forward along its outside, then back in through the window's front corner beside the computer's bottom corner and along the board's face, under the module, to the header: black ground, red 3.3 V, blue SDA, yellow SCL | the 40-pin header, along the board's bottom edge: pin 1 (3.3 V), pin 3 (SDA), pin 5 (SCL), pin 6 (ground), an I2C bus |
+| The camera (IMX219), in the head | a 22-pin 0.5 mm ribbon, 300-400 mm: down the head frame's spine, a loop round the neck pitch, a long loop round the neck yaw (it twists there, so leave it free), down into the torso | the CAM1 connector (the one nearer the ports), on the computer's top edge; camera 1 in software |
+| Power | the boost regulator's 19 V lead, forward along the left side frame's outside | the DC jack (5.5 x 2.5 mm), at the top of the ports |
 
-The routes run to where the ports and the header are taken to be; their places on the board are
-to measure (roadmap, phase 0's open item 7), and each cable is bought or cut with about 100 mm to
-spare.
+The routes run to the ports, the header and the camera connector where NVIDIA's carrier board
+specification puts them (scaled off its figure, which dimensions only the outline: about 0.3 mm;
+`cad/electronics.py`). Down the ports' edge from the top: the DC jack, DisplayPort, two stacks of
+two USB-A, RJ45, USB-C; the 40-pin header runs along the bottom edge, the two camera connectors
+along the top. Each cable is bought or cut with about 100 mm to spare.
 
 - The IMU is fed from the computer's 3.3 V, not the servo rail, so it stays up when the e-stop
   cuts the servos. The BNO085 also talks over UART and SPI; the I2C wiring here is untested on

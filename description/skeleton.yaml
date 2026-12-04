@@ -78,7 +78,7 @@ bodies:
   - {link: left_jaw_link,            budget: arm_frame,   mass: 0.002, xyz: [0.008, 0, -0.020],  size: [0.01, 0.02, 0.03]}
   - {link: torso_link,               budget: compute,     mass: 0.175, xyz: [0.011, 0, 0.0545],  size: [0.035, 0.079, 0.10]}  # dev kit on end, heatsink forward
   - {link: torso_link,               budget: battery,     mass: 0.220, xyz: [0.0289, 0, 0.1351], size: [0.019, 0.07, 0.055]}  # three 18650s side by side, in the chest above the computer, its BMS on its front (cad/electronics.py)
-  - {link: pelvis,                   budget: electronics, mass: 0.005, xyz: [0.0194, 0, 0.0238], size: [0.0046, 0.0227, 0.0256]}  # the IMU on the pelvis's front plate
+  - {link: pelvis,                   budget: electronics, mass: 0.005, xyz: [-0.0449, 0, 0.0184], size: [0.0046, 0.0256, 0.0227]}  # the IMU inside the pelvis's back wall (cad/electronics.py IMU)
   - {link: torso_link,               budget: electronics, mass: 0.105, xyz: [-0.024, 0, 0.0455], size: [0.016, 0.078, 0.087]}  # the three bus adapters and the power board, behind the computer
   - {link: torso_link,               budget: electronics, mass: 0.010, xyz: [-0.0344, 0.0475, 0.0595], size: [0.0152, 0.0057, 0.041]}  # the boost regulator, outside the left side frame
   - {link: torso_link,               budget: electronics, mass: 0.050, xyz: [-0.031, 0, 0.109],  size: [0.036, 0.028, 0.028]}  # the e-stop switch, in its pod on the back (its body; the head outside)

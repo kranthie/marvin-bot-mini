@@ -67,7 +67,7 @@ Every source, with its licence and what was used from it, is in [ACKNOWLEDGMENTS
 
 | | |
 |---|---|
-| Height, mass | ~0.60 m; 3.74 kg bare, 4.09 kg with the clip-on shells (`tools/check_description.py`; the printed parts from the CAD, the computer from its datasheet, the other bought parts estimates); 3.6 kg target, 4.1 kg limit |
+| Height, mass | ~0.60 m; 3.74 kg bare, 4.08 kg with the clip-on shells (`tools/check_description.py`; the printed parts from the CAD, the computer from its datasheet, the other bought parts estimates); 3.6 kg target, 4.1 kg limit |
 | Joints | 6 per leg (hip roll, pitch and yaw, knee, ankle pitch and roll), 6 per arm (shoulder pitch, roll and yaw, elbow, wrist yaw, a one-servo pincer), waist yaw, 2 neck; Marvin Bot's joint names |
 | Servos | Feetech STS3250 (4.9 N·m stall) on the legs and shoulder pitch, STS3215 12 V (2.9 N·m stall) on the rest of the arms, the wrists, grippers, waist and neck; magnetic 12-bit encoders, position control |
 | Buses | three Feetech serial buses at 1 Mbit/s (each leg, the upper body), 50 Hz control |

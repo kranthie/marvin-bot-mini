@@ -150,12 +150,13 @@ straps (the BOM's hardware line), and 2 M6 eye bolts with their nuts.
 - Step 8, once the torso is on: the computer, then the USB leads out through the left side
   frame's window and forward along its outside to the computer's ports; the boost regulator on
   foam tape on the left side frame's outside, behind the ports, set to 19 V on the bench first,
-  its lead to the computer's jack; the IMU's cable out through the right side frame's window to
-  the computer's header. Last, the pack on the chest plate's ledge, between its lips, its BMS on
+  its lead to the computer's jack; the IMU's cable out through the right side frame's window,
+  forward, and back in through its front corner to the computer's 40-pin header on its bottom
+  edge (pin 1 end: read it off the board). Last, the pack on the chest plate's ledge, between its lips, its BMS on
   its front, its leads out of its right end and back through the plate's hole; the two straps
   round the lips' front edges; the XT60 plugged in only for power-up.
 - Step 15: the camera's ribbon down through the neck yoke into the torso, to the computer's
-  camera connector on its top edge.
+  CAM1 connector on its top edge (the one nearer the ports).
 
 Every board, the pack and every cable are drawn in the CAD (`cad/electronics.py`,
 `python -m cad.wiring`) and the clearance check holds them clear of the frame, the shells and
@@ -210,8 +211,9 @@ of 18 AWG pair from the power board, beside its first lead, to the hip roll serv
 
 The electronics' cables, as routed (each with its loops; buy or cut them about 100 mm longer):
 the pack's lead to the power board 0.23 m (an XT60 extension), the boost regulator's input
-0.12 m and output 0.05 m, the USB leads 0.06-0.11 m (0.3 m leads, the spare coiled behind the
-boards), the IMU's cable 0.34 m, the camera's ribbon 0.29 m, the e-stop's wires 0.08 m.
+0.11 m and output 0.05 m, the USB leads 0.07-0.14 m (0.3 m leads, the spare coiled behind the
+boards), the IMU's cable 0.42 m (with the last 70 mm inside the computer's outline, to the
+header's far end at most), the camera's ribbon 0.30 m, the e-stop's wires 0.08 m.
 
 **Check**, before the shells go on: with the pack out and the robot on the 12 V bench supply
 (2 A limit), every servo answers at its ID on its bus; then move every joint through its range by

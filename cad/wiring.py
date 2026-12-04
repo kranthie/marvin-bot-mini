@@ -82,24 +82,25 @@ RUNS = [
         [(-20.0, 30.0, 96.0), (-20.0, 47.0, 96.0)],
     ),
     # its 19 V forward along the side frame's outside to the computer's jack, at the top of its
-    # ports (the jack's place to measure on the board)
+    # ports
     (
         "boost out",
         "power",
         (-26.0, 47.5, 110.0),
         "torso_link",
-        (8.0, 47.0, 142.0),
+        (5.5, 47.0, 143.5),
         "torso_link",
         [],
     ),
     # the three USB leads: out of each adapter's USB-C, behind the boards, through the left
-    # side frame's window and forward along its outside to the computer's USB-A ports
+    # side frame's window and forward along its outside to the computer's USB-A ports: the upper
+    # stack's two, the lower stack's upper one
     (
         "USB, upper",
         "signal",
         tuple(el.usb_c("upper")),
         "torso_link",
-        (6.0, 47.0, 104.0),
+        (11.6, 47.0, sum(el.USB_A_Z[0]) / 2),
         "torso_link",
         [(-20.0, 47.0, 102.0)],
     ),
@@ -108,7 +109,7 @@ RUNS = [
         "signal",
         tuple(el.usb_c("left leg")),
         "torso_link",
-        (6.0, 47.0, 102.0),
+        (3.6, 47.0, sum(el.USB_A_Z[0]) / 2),
         "torso_link",
         [(-14.0, 30.0, 66.0), (-20.0, 47.0, 74.0)],
     ),
@@ -117,19 +118,22 @@ RUNS = [
         "signal",
         tuple(el.usb_c("right leg")),
         "torso_link",
-        (6.0, 47.0, 100.0),
+        (11.6, 47.0, sum(el.USB_A_Z[1]) / 2),
         "torso_link",
         [(-14.0, 0.0, 88.0), (-14.0, 30.0, 94.0), (-20.0, 47.0, 94.0)],
     ),
     # the IMU's cable from the inside of the pelvis's back wall up through the deck's window and
     # the waist into the bay, out through the right side frame's window and forward along its
-    # outside to the computer's 40-pin header (its place to measure on the board)
+    # outside, then back in through the window's front corner beside the computer's bottom
+    # corner, to the 40-pin header on its bottom edge: routed to the window; the last 20-70 mm,
+    # along the board's face under the module to the header's pin 1 end, is inside the
+    # computer's outline (cad/harness.py IMU_TAIL)
     (
         "IMU cable",
         "signal",
         (-40.0, 0.0, 30.0),
         "pelvis",
-        (6.0, -38.0, 120.0),
+        (8.0, -47.0, 61.0),
         "torso_link",
         [(-20.0, -30.0, 64.0), (-20.0, -47.0, 94.0)],
     ),
@@ -140,7 +144,7 @@ RUNS = [
         "signal",
         (24.0, 0.0, 280.0),
         "head_link",
-        (0.0, 20.0, 152.0),
+        (1.0, sum(el.CAM1_Y) / 2, 152.0),
         "torso_link",
         [],
     ),

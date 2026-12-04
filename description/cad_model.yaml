@@ -94,9 +94,9 @@ torso:
   material: petg
   process: print
   budget: torso_frame
-  mass: 0.239
-  com: [-0.0098975, -2.59e-05, 0.0882906]
-  inertia: [0.00116016, 0.000988292, 0.00045951, -2.01907e-06, 2.1008e-05, -6.23196e-07]
+  mass: 0.23858
+  com: [-0.0098791, -4.84e-05, 0.0882704]
+  inertia: [0.00116015, 0.000988675, 0.000458789, -2.01737e-06, 2.11468e-05, -8.73172e-07]
   size_mm: [96.0, 130.0, 180.2]
   step: 8
   hardware: {BMS board: 1, M2 x 5 pan head screw (servo case): 20, M2.5 x 6 screw (computer): 4, M2.5 x 8 screw (boards): 16,
@@ -208,9 +208,9 @@ torso_cover_back:
   material: petg
   process: cover
   budget: shells
-  mass: 0.041
-  com: [-0.0410269, 0.0, 0.1336602]
-  inertia: [0.000146602, 5.60784e-05, 0.000104085, -5.98058e-13, 1.61457e-07, 1.88828e-12]
+  mass: 0.04148
+  com: [-0.0411139, 0.0, 0.1329389]
+  inertia: [0.000148888, 5.79702e-05, 0.000104533, -6.08982e-13, -6.32983e-08, 1.70302e-12]
   size_mm: [46.0, 133.0, 108.0]
   step: 17
   hardware: {M2 x 3 heat-set insert: 2, M2 x 6 screw (shell): 2}
@@ -221,7 +221,7 @@ torso_belly_front:
   budget: shells
   mass: 0.026
   com: [0.0241145, 0.0, 0.0342561]
-  inertia: [5.43474e-05, 1.5404e-05, 4.78074e-05, 1.42047e-08, -8.92166e-08, 3.34756e-12]
+  inertia: [5.43474e-05, 1.5404e-05, 4.78074e-05, 1.42047e-08, -8.92166e-08, 3.34365e-12]
   size_mm: [42.9, 106.8, 73.8]
   step: 17
   hardware: {M2 x 3 heat-set insert: 1, M2 x 6 screw (shell): 1}
@@ -230,10 +230,10 @@ torso_belly_back:
   material: petg_black
   process: cover
   budget: shells
-  mass: 0.02709
-  com: [-0.041343, 0.0, 0.0347635]
-  inertia: [5.75601e-05, 1.67375e-05, 5.06854e-05, -2.82272e-15, 1.98113e-07, 3.04259e-14]
-  size_mm: [44.3, 106.8, 76.3]
+  mass: 0.0261
+  com: [-0.0402964, -0.0, 0.0339134]
+  inertia: [5.50224e-05, 1.5307e-05, 4.86958e-05, -2.78186e-14, -7.10818e-09, 5.28772e-14]
+  size_mm: [43.0, 106.8, 73.2]
   step: 17
   hardware: {}
 pelvis_cover:

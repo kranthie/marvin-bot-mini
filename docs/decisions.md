@@ -2,6 +2,40 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-03: the electronics' places checked against their makers' drawings
+
+The electronics fit (the entry below) took several places as guesses. Checked against the makers'
+documents, scaling NVIDIA's carrier board figure where it gives no dimensions (SP-11324-001,
+figure 4-1, which dimensions only the 100 x 79 mm outline: the places are good to about 0.3 mm):
+
+- The computer's mounting holes are where the standoffs are, within 0.1 mm (the board has two
+  more, 6 mm below, unused). Its ports run down the left edge from the top: the DC jack, the
+  DisplayPort, two stacks of two USB-A, the RJ45 and the USB-C, all inside the side frame's
+  cut-out. The cables now end at them: the 19 V lead at the jack, the three USB leads at the
+  upper stack's two ports and the lower stack's upper one.
+- The 40-pin header is along the bottom edge, not the side, and no cable can pass under the
+  computer (the floor) or in front of it (3.3 mm to the belly shell). The IMU's cable now comes
+  back in through the right side frame's window beside the computer's bottom corner and runs
+  along the board's face, under the module, to the header: 0.42 m, so it needs a 450 mm cable
+  (the BOM's 150 mm one was too short). Which end is pin 1 is to read off the board.
+- The camera connectors are on the top edge, as drawn; the ribbon goes to CAM1, the one nearer
+  the ports (the shorter run from the neck).
+- The bus adapter (A)'s USB-C and servo sockets are at opposite ends of their edges, so the
+  board's way up decides which end its USB-C is at: the two leg adapters had the impossible ones.
+  They are swapped, the USB-C 9.5 mm from its end, and the USB leads rerouted.
+- A 22 mm XB2-class e-stop takes 42.5 mm from the panel's front face, 0.7 mm more than drawn,
+  and its body is about 30 x 40 mm, inside the drawn room: its tip now sits in a 1 mm pocket in
+  the middle plate's back face. Its base has no square corners to touch the back shell.
+- No 22.5 x 15 x 16 mm relay switching 30-40 A was found (the 40 A automotive ones are 26 x 25 x
+  22 mm). A sub-miniature PCB relay (Hongfa HFKC class, 12.9 x 12 x 9.9 mm, 30 A switching, 20 A
+  carried, the fuse's rating) fits inside the room drawn, which stays for a micro-ISO-footprint
+  one. Its figures are from a distributor's listing.
+- The boost regulator is 40.6 x 15.2 x 5.5 mm (its maker's drawing), as drawn.
+
+The skeleton's IMU mass moved to the back wall with it, and the Isaac Lab model was converted
+again. Still to check on the parts: the places above, pin 1, the USB-A heads' size (no listing
+gives it), and the adapter's tallest part.
+
 ## 2026-12-03: the pack in the chest, the boards behind the computer, every cable routed
 
 Drawn at their real sizes, the electronics did not fit where the frame had left room for them:

@@ -64,32 +64,40 @@ MID_FACE = -11.6  # the middle plate's back face (cad/frame.py MID_X)
 STANDOFF = 7.0  # printed standoffs: the boards' backs this far behind it, room for the cables
 PCB = 1.6
 # Waveshare Bus Servo Adapter (A): 42 x 33 mm, four 2.5 mm holes 37 x 28 apart, 2.5 mm in from
-# the edges; the DC jack is its tallest part, 11 mm. One long edge carries the two servo sockets
-# (top entry), the other the DC jack, the power terminal and the USB-C socket.
+# the edges (its maker's drawing); the DC jack is its tallest part, taken as 11 mm # to measure.
+# One long edge carries the two servo sockets (top entry), 5-28 mm along it, the other the DC
+# jack, the power terminal and the USB-C socket, 28-37 mm along it (from the photo, about 1 mm):
+# seen from its parts' side with the servo edge on the left, the USB-C is at the top and the
+# sockets low. Turned the other way up, the USB-C is low and the sockets high.
 ADAPTER = (33.0, 42.0)  # across (y) and up (z), standing on end
 ADAPTER_H = 11.0
 HOLE_IN = 2.5
 # where each stands on the middle plate: (y range, z range, the servo edge's side, the USB-C's
-# end). The two leg adapters' servo sockets face out, to the side frames, where their leads go
-# down through the floor; the upper one's faces in, beside the power board's headers.
+# end, which follows from the side: seen from behind, +y is on the left). The two leg adapters'
+# servo sockets face out, to the side frames, where their leads go down through the floor; the
+# upper one's faces in, beside the power board's headers.
 ADAPTERS = {
     "upper": ((6.0, 39.0), (96.5, 138.5), -1, "low"),
-    "left leg": ((6.0, 39.0), (52.5, 94.5), +1, "low"),
-    "right leg": ((-39.0, -6.0), (52.5, 94.5), -1, "high"),
+    "left leg": ((6.0, 39.0), (52.5, 94.5), +1, "high"),
+    "right leg": ((-39.0, -6.0), (52.5, 94.5), -1, "low"),
 }
+USB_C_IN = 9.5  # the USB-C's centre from its end of the board
+SOCKETS_OFF = 4.5  # the servo sockets' centre from the board's middle, towards the other end
 # The power board: a 33 x 42 perfboard on the same standoffs, its holes 3 mm in from the corners,
 # carrying the relay, the two fuse holders, the terminal strip and the upper bus's four headers.
 POWER = ((-39.0, -6.0), (96.5, 138.5))
 POWER_HOLE_IN = 3.0
-RELAY = ((-38.5, -23.5), (115.0, 137.5), 16.0)  # a PCB automotive relay, 15 x 22.5 x 16
+# the relay's room: 15 x 22.5 x 16, a micro-ISO-footprint PCB relay; the sub-miniature one named
+# in the BOM (Hongfa HFKC class, 12.9 x 12 x 9.9 mm, 30 A switching) sits well inside it
+RELAY = ((-38.5, -23.5), (115.0, 137.5), 16.0)
 FUSES = [((-21.0, -14.0), (117.5, 136.5), 16.0), ((-21.0, -14.0), (97.5, 116.5), 16.0)]
 TERMINALS = ((-38.5, -23.5), (97.5, 113.0), 10.0)  # screw terminal blocks
 HEADERS = ((-11.0, -6.1), (97.5, 130.5), 10.0)  # four 5267-type three-pin headers, a column
 
 # -------------------------------------------------------------------- the left side, outside
 
-# Pololu U3V70A-class boost regulator, 15.2 x 40.6 x 5.6 mm, on foam tape on the left side frame's
-# outside, behind the computer's ports, under the belly shell
+# Pololu U3V70A-class boost regulator, 15.2 x 40.6 x 5.5 mm (its maker's drawing), on foam tape
+# on the left side frame's outside, behind the computer's ports, under the belly shell
 BOOST = ((-42.0, -26.8), (44.6, 50.3), (84.0, 125.0))
 
 # ------------------------------------------------------------------------------- the pelvis
@@ -126,7 +134,7 @@ def usb_c(name: str) -> np.ndarray:
     (y0, y1), (z0, z1), servo_side, end = ADAPTERS[name]
     pcb0, _ = _pcb_x()
     y = y0 if servo_side > 0 else y1  # the power edge: opposite the servo edge
-    z = z0 + 6.0 if end == "low" else z1 - 6.0
+    z = z0 + USB_C_IN if end == "low" else z1 - USB_C_IN
     return np.array([pcb0 - 1.6, y, z])
 
 
@@ -135,7 +143,7 @@ def servo_socket(name: str) -> np.ndarray:
     (y0, y1), (z0, z1), servo_side, end = ADAPTERS[name]
     pcb0, _ = _pcb_x()
     y = y1 - 3.0 if servo_side > 0 else y0 + 3.0
-    z = (z0 + z1) / 2 + (-8.0 if end == "low" else 8.0)
+    z = (z0 + z1) / 2 + (SOCKETS_OFF if end == "low" else -SOCKETS_OFF)
     return np.array([pcb0 - ADAPTER_H - 6.0, y, z])
 
 
@@ -146,13 +154,38 @@ def headers() -> np.ndarray:
     return np.array([pcb0 - h - 6.0, (y0 + y1) / 2, (z0 + z1) / 2])
 
 
-# The e-stop switch behind its panel (cad/frame.py ESTOP_*): a 40 mm square base in the pod, then
-# the 30 x 29 mm contact block, 42 mm in all behind the 3 mm panel
+# ------------------------------------------------------------------ the computer's connectors
+
+# The dev kit's carrier board stands on end (cad/frame.py COMPUTER): its ports' edge faces the left
+# side frame (+y), the DC jack's end up, its parts forward. Positions scaled off NVIDIA's carrier
+# board specification (SP-11324-001, figure 4-1; it dimensions only the outline, so about
+# 0.3 mm), which also put the mounting holes where COMPUTER_HOLES has them. World mm.
+CARRIER_PCB_X = (-2.5, -0.9)  # its back face on the computer's standoffs, then 1.6 mm
+CARRIER_TOP_Z = 149.4  # the camera connectors' edge, 4.0 mm above the holes
+CARRIER_PORTS_Y = 38.6  # the ports' edge, 17.0 mm out from the holes; the ports stand 1.8 out
+# along the ports' edge, down from the top (z ranges): the DC jack (5.5 x 2.5 mm), DisplayPort,
+# two stacks of two USB-A, RJ45, USB-C
+JACK_Z = (138.8, 148.2)
+USB_A_Z = ((99.8, 113.9), (82.8, 96.9))  # each a stack: a port near the board and one above it
+USB_C_Z = (53.0, 61.9)
+# the 40-pin header (2 x 20) along the bottom edge, its pins forward, 8.9 mm tall; which end
+# is pin 1 is to read off the board's silkscreen
+HEADER_40 = ((-0.9, 8.0), (-32.8, 18.0), (51.6, 56.8))
+# the two 22-pin camera connectors on the top edge: CAM1 nearer the ports, CAM0 further in
+CAM1_Y = (-3.2, 13.2)
+CAM0_Y = (-28.1, -11.8)
+
+
+# The e-stop switch behind its panel (cad/frame.py ESTOP_*), drawn as the room it may take: a base
+# in the pod up to 40 mm across with its corners chamfered 4 mm, then a 30 x 29 mm contact block,
+# 42.5 mm in all from the panel's front face. A 22 mm XB2-class switch with one contact block
+# (its maker's datasheet) takes 42.5 mm and a body about 30 wide and 40 tall behind the panel:
+# inside this. Its tip sits in a 1 mm pocket in the middle plate's back face.
 ESTOP = (
     ((-51.0, -41.0), (-20.0, 20.0), (138.0, 170.0)),  # the base, its corners chamfered 4 mm
     ((-51.0, -41.0), (-16.0, 16.0), (134.0, 174.0)),
-    ((-41.0, -12.2), (-15.0, 15.0), (139.5, 168.5)),  # the contact block
-)  # (a square-cornered base would touch the back shell where it curves in below the pod)
+    ((-41.0, -11.5), (-15.0, 15.0), (139.5, 168.5)),  # the contact block
+)
 
 
 def torso_items() -> list[Item]:

@@ -37,6 +37,9 @@ STOCK = (100, 150, 200, 300, 400, 600, 900)  # mm, the common lengths of 5264 th
 
 LEG_ADAPTER = el.servo_socket("left leg")  # world: behind the computer, on the middle plate
 POWER_BOARD = el.headers()  # the power board's headers, beside it
+# the IMU cable's end inside the computer's outline, not routed (cad/wiring.py): from the side
+# frame's window along the board's face to the 40-pin header's pin 1 end, the far end at most
+IMU_TAIL = 70.0  # mm
 
 CHAINS = {
     "left leg": (
@@ -142,7 +145,7 @@ def table() -> list[dict]:
                 frm=r["kind"],
                 to="",
                 crosses=r["crosses"],
-                mm=r["routed_mm"] * SLACK + loops,
+                mm=r["routed_mm"] * SLACK + loops + (IMU_TAIL if r["name"] == "IMU cable" else 0),
                 stock=None,
             )
         )

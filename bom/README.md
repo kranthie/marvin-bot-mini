@@ -43,7 +43,7 @@ the servo lines list as many of each model as `description/robot.yaml` uses.
 ## Cost
 
 At listed prices of 2026-11-10 (the servos) to 2026-11-28 (the rest, many of them estimates) the
-robot comes to about **$1,784** (`tools/bom/summary.py`): servos $901, compute and sensors $423
+robot comes to about **$1,786** (`tools/bom/summary.py`): servos $901, compute and sensors $425
 (the Jetson Orin Nano Super developer kit is $249 of it, its SSD about $100), power $286 (two packs
 with their BMS boards, the charger, the boost regulator, the fuses, e-stop, relay, the power
 board's parts and wiring), structure and materials $173 (two spools of white PETG and a little black, nylon-carbon and TPU,

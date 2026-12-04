@@ -539,10 +539,11 @@ MID_X = -11.6  # the middle plate's back face (2 mm thick): the battery's bay be
 BACK_X = -46.6  # the back plate's outer face: 12.6 mm further back than before, so the e-stop fits
 # flush with the back shell (decisions 2026-11-30)
 COMPUTER = ((-7.0, 30.0), (-40.5, 40.5), (49.0, 150.0))  # on end: 79 across, 100 tall
-# The carrier board's four mounting holes (y, z): 86 x 58 mm apart, 4.1 mm in from the camera
+# The carrier board's four mounting holes (y, z): 86 x 58 mm apart, 4.0 mm in from the camera
 # connectors' edge (up, towards the head) and the edge opposite the ports (the ports' edge on the
-# left, +y, 16.9 mm from the holes). Scaled off NVIDIA's carrier board specification
-# (SP-11324-001, figure 4-1), which does not dimension them: measure them on the board.
+# left, +y, 17.0 mm from the holes). Scaled off NVIDIA's carrier board specification
+# (SP-11324-001, figure 4-1), which does not dimension them (about 0.3 mm; it has two more holes
+# 6 mm further down, unused). Its connectors: cad/electronics.py.
 COMPUTER_HOLES = ((-36.4, 21.6), (59.4, 145.4))
 PORT_RIM = 3.0  # the rim on the left side frame's strip in front of the ports' cut-out, outside
 # behind the middle plate, the bay for the bus adapters and the power board, each on four
@@ -679,6 +680,8 @@ def torso() -> Part:
     # (solid: the boards' standoffs stand on its back face)
     mid_cs = rounded(rect2(-WAIST_SIDE_Y, WAIST_SIDE_Y, 45.0, 150.0), 4.0)
     mid = plate(mid_cs, "x", MID_X, 2.0)
+    # a 1 mm pocket in its back face for the e-stop's contact block's tip (cad/electronics.py)
+    mid = mid - span((MID_X - 1.0, MID_X + 1.0), (-16.0, 16.0), (139.0, 151.0))
     for yy, zz in el.standoffs():
         so_x = MID_X - el.STANDOFF / 2 + 0.5
         boss = cyl(5.0, el.STANDOFF + 1.0, "x", (so_x, yy, zz))
