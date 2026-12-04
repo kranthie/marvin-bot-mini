@@ -89,7 +89,7 @@ class Robot:
             spec.visual.headlight.ambient = [0.45, 0.45, 0.45]
         pelvis = spec.body("pelvis")
         pelvis.add_freejoint(name="root")
-        pelvis.add_site(name="imu", pos=[0, 0, 0.02])
+        pelvis.add_site(name="imu", pos=[-0.045, 0, 0.018])  # cad/electronics.py IMU
         for g in spec.geoms:
             if g.contype and g.name != "floor":
                 g.group = 3  # collision boxes hidden in renders

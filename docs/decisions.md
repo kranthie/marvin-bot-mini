@@ -2,6 +2,60 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-03: the pack in the chest, the boards behind the computer, every cable routed
+
+Drawn at their real sizes, the electronics did not fit where the frame had left room for them:
+the pelvis's front plate (28 x 35 mm) was to carry the IMU and both leg bus adapters (42 x 33 mm
+each, 11 mm tall with the DC jack), the chest's 60 x 34 x 21 mm the upper adapter, the relay,
+the fuses, the terminal strip and the boost regulator, and the battery's bay had no room for its
+BMS. A map of the free space inside the shells found the chest in front of the computer's top
+mostly empty (about 92 x 55 mm, 24-27 mm deep, inside the chest's bulge) and the bay behind the
+computer 32.5 mm deep, but no single place holding three adapters: the three buses stay (one per
+leg keeps 100 Hz within reach, 2026-11-09), so something had to move. Now:
+
+- **The pack in the chest**, on the chest plate (which now reaches the top plate) in front of the
+  computer's top: on a ledge, between two side lips, held by two hook-and-loop straps round the
+  lips' front edges, its BMS on its front between the straps. It comes out of the front with the
+  chest shell off. Its 0.22 kg moves 52 mm forward and 77 mm up, the centre of mass about 3 mm
+  forward and 4 mm up: flat v9c passes MuJoCo's ten checks at 10.5, 11.1 and 12.6 V and rough v2
+  climbs 1.5 cm stairs, unretrained.
+- **The boards behind the computer**, in the pack's old bay: the three adapters and a 33 x 42 mm
+  perfboard power board (relay, the two fuse holders, terminal strip, the upper bus's four
+  headers), each on four printed standoffs on the middle plate's back face (now solid), 7 mm off
+  it so the cables pass behind the boards. The USB leads go out through the left side frame's
+  window to the computer's ports.
+- **The boost regulator outside the left side frame**, behind the ports, under the belly shell
+  (5.6 mm thick where 7.5 mm are free), its lead forward to the computer's jack.
+- **The IMU on the inside of the pelvis's back wall**, behind the waist servo: the front plate
+  carries the hip girdle's screw boss and snap. The policies read only its gyro and orientation,
+  the same anywhere on the pelvis; the simulations' IMU site moves there.
+
+`cad/electronics.py` draws every board, the pack, its BMS and straps, the e-stop and the boost as
+hardware of the part they are on, so the clearance check holds them clear of the frame, the
+shells, the servos and each other through every pose (it found the e-stop's square base touching
+the back shell below the pod: drawn with 4 mm chamfered corners, to check on the real switch).
+`python -m cad.wiring` now also routes the electronics' cables (the pack's lead, the USB leads,
+the IMU's cable, the camera's ribbon, the boost's leads, the e-stop's wires) round them, and
+holds those with 10 mm hook-and-loop ties through printed strap loops (a bridge on the frame the
+tie threads under), 19 in all; the servo leads keep their snap-in clips.
+`tools/render_wiring.py` draws it all ([media/wiring.png](media/wiring.png)). The shells are
+fitted round the frame without the pack's lips and the strap loops, so they keep their shape.
+
+The torso frame is 30 g heavier (the solid middle plate, the taller chest plate, the lips and the
+standoffs) and stiffer: its stress check reads SF 3.2 (it was 2.1, under the 2.2 target, with the
+ports' cut-out). The robot is now 3.74 kg bare and 4.09 kg with the shells, 15 g under the 4.1 kg limit (R2). The leg chains' first leads now cross the
+waist (300 mm), the waist's is 300 mm, so the bought leads are 5 x 300 and 5 x 400 mm.
+
+Not yet known: where on the board the computer's USB ports, jack and 40-pin header are (the
+routes end where they are taken to be), whether 90-degree USB-A heads fit the 10 mm between the
+ports and the belly shell, and the real switch's base.
+
+Alternatives: one adapter for both legs (one fewer board, but the legs' bus at 26% of the cycle
+and no room for 100 Hz), the boards stacked two deep in the chest (25 mm deep, two adapters need
+30), the adapters behind the pelvis (they would take the falls and the sitting), a smaller
+home-made adapter (untested), and the IMU on the torso with the waist's angle taken out in
+software.
+
 ## 2026-12-03: the torque check's sit-up and push-up eased to what the arms hold
 
 Since the palms and jaws went on, the arms no longer hold the two hand-loaded poses within their

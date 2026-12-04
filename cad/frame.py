@@ -22,6 +22,7 @@ from dataclasses import replace
 import manifold3d as mf
 import numpy as np
 
+from . import electronics as el
 from . import hardware, sts
 from . import servo as sv
 from .hardware import Hw, Item
@@ -279,7 +280,7 @@ def pelvis() -> Part:
     # 6 mm, so it overlaps the hip roll sleeves' top end walls all through
     deck = plate(windowed(deck_cs, 14.0, 4.0), "z", 31.7, 6.0)
     deck = union(deck, plate(rounded(rect2(-40.0, 14.0, -18.0, 18.0), 4.0), "z", 31.7, 6.0))
-    # a front plate for the IMU and the leg bus adapters, between the legs' swing
+    # a front plate for the hip girdle's mounts, between the legs' swing
     front = plate(windowed(rounded(rect2(-14.0, 14.0, -4.0, 31.0), 4.0), 6.0), "x", 13.7, 2.6)
     rib = span((-34.0, 14.0), (-1.5, 1.5), (16.0, 34.7))
     # front and back walls across the hips, above the hip roll horns and idlers: with the deck,
@@ -314,7 +315,8 @@ def pelvis() -> Part:
     m = m - sv.place(w, cyl(23.0, 6.0, "z", (0, 0, 3.0)))
     m = m - tie_slots((-10, 0, 33.2), "z", "x") - tie_slots((-30, 22, 33.2), "z", "x")
     m = m - tie_slots((-30, -22, 33.2), "z", "x")
-    hw = add_hw(hw_w, hw_l, hw_l)
+    hw = add_hw(hw_w, hw_l, hw_l, el.counts(el.pelvis_items()))
+    _HW[("electronics", "")] = el.pelvis_items()
     return Part("pelvis", "pelvis", "pa_cf", to_link(m, "pelvis"), "leg_frame", hardware=hw, step=1)
 
 
@@ -543,12 +545,11 @@ COMPUTER = ((-7.0, 30.0), (-40.5, 40.5), (49.0, 150.0))  # on end: 79 across, 10
 # (SP-11324-001, figure 4-1), which does not dimension them: measure them on the board.
 COMPUTER_HOLES = ((-36.4, 21.6), (59.4, 145.4))
 PORT_RIM = 3.0  # the rim on the left side frame's strip in front of the ports' cut-out, outside
-BATTERY = ((-31.5, -11.6), (-30.0, 30.0), (66.0, 136.0))  # behind the middle plate, 4 mm under
-# the e-stop's contact block
-STRAP_W = 14.0  # the battery straps' slots: for 1/2 in (12.7 mm) hook-and-loop ties
+# behind the middle plate, the bay for the bus adapters and the power board, each on four
+# standoffs (cad/electronics.py); the pack is in the chest, in front of the computer's top
 # The e-stop: a 22 mm mushroom switch (latching, twist to release) out of the back, its panel
 # flush with the back shell. Behind its panel it takes 42 mm: a 40 mm square base, then a 30 x
-# 29 mm contact block. The block runs in over the battery, under the neck servo (39 mm between
+# 29 mm contact block. The block runs in over the boards' bay, under the neck servo (39 mm between
 # them); the base sits in a shallow pod on the back plate, behind the neck servo.
 ESTOP_Z = 154.0  # its axis (world z, at y = 0)
 ESTOP_FACE = -54.0  # the pod's face, the switch's 3 mm panel (it takes up to 6), in the shell
@@ -570,10 +571,10 @@ EYE_GAP = 1.5  # between the eye and the back shell's face (at ESTOP_FACE, flush
 EYE_X = ESTOP_FACE - EYE_GAP - (EYE_IN / 2 + EYE_D)  # the eye's centre
 EYE_END = -31.0  # the thread's end, inside the torso
 BOSS = (14.5, 18.0, 20.0)  # each boss: x (from the back plate's face), y and z
-# The power board (fuses, relay, terminal strip, the upper bus adapter) on a plate in the chest,
-# above the computer and in front of the shoulder servos, between the side frames
-POWER_PLATE_X = 16.5  # the plate's back face, 2.5 mm thick
-POWER_BOARD = ((19.0, 40.0), (-30.0, 30.0), (152.0, 186.0))  # what it carries, in front of it
+# The pack on a plate in the chest, above the computer and in front of the shoulder servos,
+# between the side frames, up to the top plate: on a ledge, between two side lips, held by two
+# hook-and-loop straps round the lips' front edges (cad/electronics.py PACK)
+CHEST_PLATE_X = 16.5  # the plate's back face, 2.5 mm thick
 
 
 def torso() -> Part:
@@ -652,19 +653,36 @@ def torso() -> Part:
     fx = ESTOP_FACE + SHELL_T + 0.1
     pod = rbox((BACK_X + 1.0 - fx, 2 * pw, 2 * ph), ((fx + BACK_X + 1.0) / 2, 0, ez), 3.0, "x")
     pod = union(pod, cyl(BEZEL, fx + 0.5 - ESTOP_FACE, "x", ((ESTOP_FACE + fx + 0.5) / 2, 0, ez)))
-    # the power board's plate, its ends in the side frames where they flare out to the chest
+    # the pack's plate, its ends in the side frames where they flare out to the chest, up into
+    # the top plate; a window behind the pack, which leans on its rim
     fy = WAIST_SIDE_Y + (151.0 - z0) / (z1 - z0) * (TORSO_SIDE_Y - WAIST_SIDE_Y) + 1.0
     ty = TORSO_SIDE_Y + 1.0
-    power_cs = poly([(-fy, 151.0), (fy, 151.0), (ty, z1), (ty, 176.0), (-ty, 176.0), (-ty, z1)])
-    for yy in np.arange(-30.0, 31.0, 10.0):  # holes on a 10 mm grid: perfboard, ties, blocks
-        for zz in (157.0, 167.0):
-            power_cs = power_cs - circle2(3.2, (yy, zz))
-    power = plate(power_cs, "x", POWER_PLATE_X, 2.5)
+    chest_cs = poly([(-fy, 151.0), (fy, 151.0), (ty, z1), (ty, 210.0), (-ty, 210.0), (-ty, z1)])
+    chest_cs = chest_cs - rounded(rect2(-27.0, 27.0, 160.0, 200.0), 5.0)
+    chest = plate(chest_cs, "x", CHEST_PLATE_X, 2.5)
+    px, py, pz = el.PACK
+    ledge = span((CHEST_PLATE_X, px[1]), (py[0], py[1]), (pz[0] - 2.0, pz[0]))
+    lips = []
+    for sy in (1, -1):
+        ly = tuple(sorted((sy * el.LIP_Y[0], sy * el.LIP_Y[1])))
+        lip = span((CHEST_PLATE_X, el.LIP_FRONT), ly, (pz[0] - 2.0, pz[1]))
+        for s0, s1 in el.STRAPS_Z:  # the slot behind each strap's post
+            lip = lip - span(el.STRAP_SLOT_X, (ly[0] - 1, ly[1] + 1), (s0 - 0.3, s1 + 0.3))
+        lips.append(lip)
+    chest = union(chest, ledge, *lips)
+    # the pack's leads out of its right end, between the straps, and back through the plate
+    chest = chest - span((CHEST_PLATE_X + 2.5, el.LIP_FRONT + 1), (-39.0, -34.0), (171.0, 191.0))
+    chest = chest - rbox((6.0, 8.0, 14.0), (CHEST_PLATE_X + 1.25, -42.0, 175.0), 2.5, "x")
     # the middle plate: the computer stands on end on four standoffs in front of it, the
     # battery is strapped behind it; set back clear of the shoulder pitch sleeves' lower screws'
     # heads
+    # (solid: the boards' standoffs stand on its back face)
     mid_cs = rounded(rect2(-WAIST_SIDE_Y, WAIST_SIDE_Y, 45.0, 150.0), 4.0)
-    mid = plate(mid_cs - rounded(rect2(-26.0, 26.0, 64.0, 134.0), 6.0), "x", MID_X, 2.0)
+    mid = plate(mid_cs, "x", MID_X, 2.0)
+    for yy, zz in el.standoffs():
+        so_x = MID_X - el.STANDOFF / 2 + 0.5
+        boss = cyl(5.0, el.STANDOFF + 1.0, "x", (so_x, yy, zz))
+        mid = union(mid, boss) - cyl(2.2, el.STANDOFF + 4.0, "x", (so_x - 1.0, yy, zz))
     so = (MID_X + 2.0 - 2.5) / 2, -2.5 - MID_X - 2.0  # the standoffs' centre and length
     standoffs = union(
         *[
@@ -683,7 +701,7 @@ def torso() -> Part:
     deep = span((-7.0, 28.0), (-WAIST_SIDE_Y - 1.0, WAIST_SIDE_Y + 1.0), (42.0, 48.5))
     # the eye bolts' bosses on the back plate's edges, inside, joining the side frames
     bosses = [rbox(BOSS, (BACK_X + BOSS[0] / 2, sy * EYE_Y, EYE_Z), 3.0, "x") for sy in (1, -1)]
-    m = union(floor, deep, sides, top, back, mid, standoffs, c_n, c_sl, c_sr, pod, power, *bosses)
+    m = union(floor, deep, sides, top, back, mid, standoffs, c_n, c_sl, c_sr, pod, chest, *bosses)
     # the pod's cavity round the switch's base, and its panel's 22.3 mm hole with the key notch
     b = ESTOP_BASE / 2
     m = m - span((ESTOP_FACE + 3.0, BACK_X + 3.0), (-b, b), (ez - b, ez + b))
@@ -714,20 +732,20 @@ def torso() -> Part:
         ],
         keep=[c_n, c_sl, c_sr],
     )
-    # strap slots for the battery, inserts for the shell's screws
-    for zz in (76.0, 120.0):
-        dz = STRAP_W / 2
-        m = m - span((MID_X - 1.5, MID_X + 3.5), (-36.0, -30.0), (zz - dz, zz + dz))
-        m = m - span((MID_X - 1.5, MID_X + 3.5), (30.0, 36.0), (zz - dz, zz + dz))
     m = m - tie_slots((-20, 0, 210.5), "z", "y") - tie_slots((-20, 0, 43.5), "z", "y")
     hw = add_hw(
         hw1,
         hw2,
         hw3,
         hw3,
-        {"M2.5 x 6 screw (computer)": 4, "hook-and-loop strap, 12.7 x 200 mm (battery)": 2},
+        {
+            "M2.5 x 6 screw (computer)": 4,
+            "M2.5 x 8 screw (boards)": len(el.standoffs()),
+        },
         back_eyes(),
+        el.counts(el.torso_items()),
     )
+    _HW[("electronics", "")] = el.torso_items()
     return Part(
         "torso", "torso_link", "petg", to_link(m, "torso_link"), "torso_frame", hardware=hw, step=8
     )

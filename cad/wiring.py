@@ -11,9 +11,16 @@ lead's plug passes through, so every lead goes in after the frame is built.
 Along each stretch on one link the lead is held by printed clips on that link's frame: one at
 each end of the stretch, next to the joint it crosses (the service loop's anchors), and one
 every CLIP_PITCH between. A clip is a U-channel standing on the frame, open away from it, the
-lead pressed in flat past two lips. The routes, clips and slots are written to
-description/harness_routes.yaml, which cad/frame.py reads to add them; cad/harness.py takes each
-lead's length from its route.
+lead pressed in flat past two lips.
+
+The electronics' cables (RUNS: the pack's lead, the USB leads, the IMU's cable, the camera's
+ribbon, the boost regulator's leads, the legs' 12 V feeds) are routed the same way between the
+boards (cad/electronics.py, which the routes keep clear of) and held by hook-and-loop ties:
+each through a strap loop, a printed bridge standing on the frame that the tie threads under
+and wraps round the cables lying on it, one every STRAP_PITCH and at each end of a joint's loop.
+
+The routes, clips, strap loops and slots are written to description/harness_routes.yaml, which
+cad/frame.py reads to add them; cad/harness.py takes each lead's length from its route.
 
 Routing builds the frame without the clips (frame.parts(wiring=False)). Rerun it when the frame,
 the servos or the shells move:
@@ -29,6 +36,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from . import electronics as el
 from . import harness as H
 from .layout import JOINTS, ORIGIN, SERVOS
 from .lib import union
@@ -37,13 +45,116 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "description" / "harness_routes.yaml"
 
 V = 2.0  # mm, the grid
-LO, HI = np.array([-80.0, -40.0, -330.0]), np.array([80.0, 140.0, 330.0])  # the left half
+LO, HI = np.array([-80.0, -60.0, -330.0]), np.array([80.0, 140.0, 330.0])  # the left half
 CLEAR = 1.6  # mm, a lead's half thickness and a little
 CLIP_PITCH = 35.0  # mm between clips along a stretch
 REACH = 7.0  # mm: a clip stands on frame at most this far from the route
 # a clip: the channel's inside (a lead 4.2 x 1.8 mm, two may share it), its walls and lips
 CH_W, CH_H, CH_L, WALL, LIP = 4.8, 4.0, 6.0, 1.2, 0.7
 SLOT = (9.0, 5.5)  # mm: a pass-through slot, the lead's plug through it
+STRAP_PITCH = 50.0  # mm between strap loops along a run
+WAIST_GAP = (37.7, 40.5)  # mm: the pelvis's deck top to just above the torso's floor (world z)
+# a strap loop: a bridge over a tunnel the tie threads through, across the run
+ST_W, ST_H, ST_L, ST_WALL, ST_TOP = 11.0, 2.6, 6.0, 2.0, 1.6
+
+# The electronics' cables: (name, kind, from, its link, to, its link, via points). World mm.
+RUNS = [
+    # the pack's XT60 lead out of its right end, through the hole in the chest plate behind the
+    # right lip, down behind the plate and back over the computer's top into the bay, to the
+    # servo fuse
+    (
+        "pack lead",
+        "power",
+        (28.0, -38.0, 181.0),
+        "torso_link",
+        (-36.0, -17.0, 127.0),
+        "torso_link",
+        [(14.0, -42.0, 172.0), (14.0, -30.0, 154.0), (-20.0, -30.0, 154.0)],
+    ),
+    # the computer's fuse out through the left side frame's window to the boost regulator
+    (
+        "boost in",
+        "power",
+        (-36.0, -17.0, 107.0),
+        "torso_link",
+        (-30.0, 47.0, 104.0),
+        "torso_link",
+        [(-20.0, 30.0, 96.0), (-20.0, 47.0, 96.0)],
+    ),
+    # its 19 V forward along the side frame's outside to the computer's jack, at the top of its
+    # ports (the jack's place to measure on the board)
+    (
+        "boost out",
+        "power",
+        (-26.0, 47.5, 110.0),
+        "torso_link",
+        (8.0, 47.0, 142.0),
+        "torso_link",
+        [],
+    ),
+    # the three USB leads: out of each adapter's USB-C, behind the boards, through the left
+    # side frame's window and forward along its outside to the computer's USB-A ports
+    (
+        "USB, upper",
+        "signal",
+        tuple(el.usb_c("upper")),
+        "torso_link",
+        (6.0, 47.0, 104.0),
+        "torso_link",
+        [(-20.0, 47.0, 102.0)],
+    ),
+    (
+        "USB, left leg",
+        "signal",
+        tuple(el.usb_c("left leg")),
+        "torso_link",
+        (6.0, 47.0, 102.0),
+        "torso_link",
+        [(-14.0, 30.0, 66.0), (-20.0, 47.0, 74.0)],
+    ),
+    (
+        "USB, right leg",
+        "signal",
+        tuple(el.usb_c("right leg")),
+        "torso_link",
+        (6.0, 47.0, 100.0),
+        "torso_link",
+        [(-14.0, 0.0, 88.0), (-14.0, 30.0, 94.0), (-20.0, 47.0, 94.0)],
+    ),
+    # the IMU's cable from the inside of the pelvis's back wall up through the deck's window and
+    # the waist into the bay, out through the right side frame's window and forward along its
+    # outside to the computer's 40-pin header (its place to measure on the board)
+    (
+        "IMU cable",
+        "signal",
+        (-40.0, 0.0, 30.0),
+        "pelvis",
+        (6.0, -38.0, 120.0),
+        "torso_link",
+        [(-20.0, -30.0, 64.0), (-20.0, -47.0, 94.0)],
+    ),
+    # the camera's ribbon from the head down through the neck to the computer's camera
+    # connector on its top edge
+    (
+        "camera ribbon",
+        "signal",
+        (24.0, 0.0, 280.0),
+        "head_link",
+        (0.0, 20.0, 152.0),
+        "torso_link",
+        [],
+    ),
+    # the e-stop's two wires to the relay's coil
+    (
+        "e-stop",
+        "signal",
+        (-20.0, 18.0, 160.0),
+        "torso_link",
+        (-36.0, -30.0, 132.0),
+        "torso_link",
+        [],
+    ),
+]
 
 
 def _vox(m, shape):
@@ -179,7 +290,11 @@ def route():
     mir = [F[n].mirror([0, 1, 0]) for n in F if n.startswith("left_")]
     srv = [sv.body(s) for s in SERVOS.values()]
     srv += [m.mirror([0, 1, 0]) for m in srv]
-    servo = _vox(union(*srv), shape)
+    from .lib import span
+
+    elec = [it.solid for it in el.torso_items() + el.pelvis_items()]
+    elec.append(span(*frame.COMPUTER))  # the computer, on end
+    servo = _vox(union(*srv, *elec), shape)  # neither a servo nor a board can be crossed
     names = list(F)
     label = np.zeros(shape, np.int16)  # 1 + the frame part's index; -1 a right-side part
     for i, n in enumerate(names):
@@ -197,11 +312,12 @@ def route():
     thru = ~ndimage.binary_dilation(servo) & ~free & (label > 0)  # a frame wall: a slot
     cost = np.where(thru, 300.0, cost)
 
-    everything = union(*srv, *shw, *mir)
+    everything = union(*srv, *elec, *shw, *mir)
     blockers = {n: union(everything, *[F[m] for m in names if m != n]) for n in names}
 
-    def _clip(P, i, link, lead, chain):
+    def _clip(P, i, link, lead, chain, solid=None):
         """A clip at route point i on a frame part of `link`, or None where none fits."""
+        solid = solid or clip_solid
         p, t = P[i], P[i + 1] - P[i - 1]
         t = t / np.linalg.norm(t)
         best = None
@@ -225,7 +341,17 @@ def route():
             return None
         n = n / np.linalg.norm(n)
         s_ = _surface(F[name], p, n)
-        if s_ is None or (clip_solid(s_, n, t) ^ blockers[name]).volume() > 0.05:
+        if s_ is None or (solid(s_, n, t) ^ blockers[name]).volume() > 0.05:
+            return None
+        # nothing hangs into the gap between the pelvis's deck and the torso's floor, which
+        # the waist turns across (the blockers are at the zero pose)
+        bb = solid(s_, n, t).bounding_box()
+        if (
+            link == "torso_link"
+            and bb[2] < WAIST_GAP[1]
+            or link == "pelvis"
+            and bb[5] > WAIST_GAP[0]
+        ):
             return None
         return dict(
             part=name,
@@ -316,6 +442,48 @@ def route():
             )
             print(f"{chain:9} {prev_name:20} -> {s:20} {_length(P):5.0f} mm", flush=True)
             prev, prev_link, prev_name = pb, SERVOS[s].link, s
+    runs, straps = [], []
+    for name, kind, a, a_link, b, b_link, via in RUNS:
+        pa, pb = np.asarray(a, float), np.asarray(b, float)
+        crossed = H.path(a_link, b_link)
+        # (the via points are on the far side of any joint the run crosses)
+        way = [_free_near(free, pa)] + [_crossing(free, j, pa, pb) for j in crossed]
+        way += [_free_near(free, np.asarray(v, float)) for v in via] + [_free_near(free, pb)]
+        segs = []
+        for u, w in zip(way[:-1], way[1:], strict=True):
+            seg = _astar(cost, u, w) if u and w else None
+            if seg is None:
+                raise RuntimeError(f"no route for {name}")
+            segs.append(seg)
+        P = _smooth([_pt(i) for seg in segs for i in seg])
+        d_along = np.cumsum(np.r_[0, np.linalg.norm(np.diff(P, axis=0), axis=1)])
+        # a strap loop about every STRAP_PITCH, on whichever link's frame is there
+        target = 15.0
+        while target < d_along[-1] - 10.0:
+            win = [i for i in range(1, len(P) - 1) if abs(d_along[i] - target) <= 12.0]
+            win.sort(key=lambda i, t=target: abs(d_along[i] - t))
+            for i in win:
+                got = None
+                for link in dict.fromkeys([a_link, b_link, *(JOINTS[j]["child"] for j in crossed)]):
+                    got = _clip(P, i, link, name, "", strap_solid)
+                    if got:
+                        break
+                if got:
+                    got.pop("both", None)
+                    got["run"] = got.pop("lead")
+                    straps.append(got)
+                    break
+            target += STRAP_PITCH
+        runs.append(
+            dict(
+                name=name,
+                kind=kind,
+                crosses=list(crossed),
+                routed_mm=round(_length(P), 1),
+                path=P[::3].round(1).tolist(),
+            )
+        )
+        print(f"{'run':9} {name:20} {_length(P):5.0f} mm, {crossed}", flush=True)
     merged = []
     for sl in slots:
         if not any(
@@ -323,7 +491,7 @@ def route():
             for m in merged
         ):
             merged.append(sl)
-    return dict(leads=leads, clips=clips, slots=merged)
+    return dict(leads=leads, clips=clips, slots=merged, runs=runs, straps=straps)
 
 
 def clip_solid(at, n, t):
@@ -347,6 +515,26 @@ def clip_solid(at, n, t):
         l0, l1 = sorted((s * (w - LIP), s * (w + 0.3)))  # into the wall
         parts.append(box((-CH_L / 2, l0, CH_H), (CH_L / 2, l1, CH_H + 0.8)))
     return union(*parts)
+
+
+def strap_solid(at, n, t):
+    """A strap loop standing on the frame at `at` (world), its tunnel across the run (along t):
+    a hook-and-loop tie threads through it and round the cables lying on its top."""
+    import manifold3d as mf
+
+    at, n, t = (np.asarray(v, float) for v in (at, n, t))
+    b = np.cross(n, t)
+    R = np.column_stack([t, b, n])
+
+    def box(lo, hi):
+        c = (np.asarray(lo) + np.asarray(hi)) / 2
+        m = mf.Manifold.cube(list(np.asarray(hi) - np.asarray(lo)), center=True)
+        return m.transform(np.column_stack([R, at + R @ c]))
+
+    w = ST_W / 2 + ST_WALL
+    outer = box((-w, -ST_L / 2, -1.0), (w, ST_L / 2, ST_H + ST_TOP))
+    tunnel = box((-ST_W / 2, -ST_L, 0.0), (ST_W / 2, ST_L, ST_H))
+    return outer - tunnel
 
 
 def slot_solid(at, along, n_hint=(0.0, 0.0, 1.0)):
@@ -383,6 +571,9 @@ def features(part: str, link_origin) -> tuple:
                     np.multiply(c["at"], m), np.multiply(c["n"], m), np.multiply(c["t"], m)
                 ).translate(list(o))
             )
+    for st in W.get("straps", []):
+        if st["part"] == part:
+            add.append(strap_solid(st["at"], st["n"], st["t"]).translate(list(o)))
     for sl in W["slots"]:
         if sl["part"] != part:
             continue
@@ -409,7 +600,8 @@ def main() -> int:
     OUT.write_text(head + yaml.safe_dump(data, sort_keys=False, width=100))
     print(
         f"wrote {OUT.relative_to(ROOT)}: {len(data['leads'])} leads, "
-        f"{len(data['clips'])} clips, {len(data['slots'])} slots"
+        f"{len(data['clips'])} clips, {len(data['slots'])} slots, {len(data['runs'])} runs, "
+        f"{len(data['straps'])} strap loops"
     )
     return 0
 

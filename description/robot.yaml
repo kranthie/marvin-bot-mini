@@ -100,6 +100,40 @@ motors:
   - {name: "{side}_wrist_yaw",      model: STS3215-C018, bus: upper,        drives: ["{side}_wrist_yaw"],      output: [0, 0, -1], length: [-1, 0, 0]}
   - {name: "{side}_gripper",        model: STS3215-C018, bus: upper,        drives: ["{side}_gripper"],        output: [0, 1, 0],  length: [0, 0, 1]}
 
+# Each servo's ID on its bus, set on the bench before it goes in (docs/assembly.md, Preparation).
+# Unique across the robot, so a servo plugged into the wrong chain still answers to its own name:
+# the tens are the chain (1 left leg, 2 right leg, 3 waist and neck, 4 left arm, 5 right arm),
+# the units the servo's place along it from the adapter or the power board. None is 1, the ID
+# every servo leaves the factory with, so a new one on a bus never takes another's.
+servo_ids:
+  left_hip_roll: 11
+  left_hip_pitch: 12
+  left_hip_yaw: 13
+  left_knee: 14
+  left_ankle_pitch: 15
+  left_ankle_roll: 16
+  right_hip_roll: 21
+  right_hip_pitch: 22
+  right_hip_yaw: 23
+  right_knee: 24
+  right_ankle_pitch: 25
+  right_ankle_roll: 26
+  waist_yaw: 31
+  neck_yaw: 32
+  neck_pitch: 33
+  left_shoulder_pitch: 41
+  left_shoulder_roll: 42
+  left_shoulder_yaw: 43
+  left_elbow: 44
+  left_wrist_yaw: 45
+  left_gripper: 46
+  right_shoulder_pitch: 51
+  right_shoulder_roll: 52
+  right_shoulder_yaw: 53
+  right_elbow: 54
+  right_wrist_yaw: 55
+  right_gripper: 56
+
 # Feetech serial buses: half-duplex TTL at 1 Mbit/s, one USB adapter each. Each control cycle
 # sends one sync write (goal positions) and one sync read (position, speed, load) per bus.
 # Timing model in tools/check_description.py: 10 bits per byte on the wire, one USB round trip

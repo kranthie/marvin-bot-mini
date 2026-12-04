@@ -60,7 +60,12 @@ sleeve and its two plates (the knee's) to test the fit before the rest.
 | Nylon-carbon (PA6-CF or PAHT-CF), printed dry | pelvis, hip roll and pitch brackets, thighs, shins, ankle brackets, feet | the leg's loads; dry the filament first and print with a hardened steel nozzle (0.6 mm recommended) |
 | PETG, white | torso frame, shoulder brackets and yokes, upper arms, forearms, neck yoke, head frame; the shells but those in black | |
 | PETG, black | palms and jaws; the hip girdle, the abdomen's bands, the head's face panel and side pods | |
-| TPU 95A | foot soles, finger pads | glued on |
+| TPU 95A | foot soles, the four finger pads (`finger_pad.stl`) | glued on |
+
+The STLs are generated, not kept in the repository: `python -m cad.export` writes one per part to
+`outputs/stl/` (the right side's as their own files; the finger pad once, printed four times) and
+removes any left from parts since renamed or dropped, and the BOM's Made parts sheet lists each with
+its quantity, material, mass and size. Rerun it after pulling a change to `cad/`.
 
 Print plates flat and sleeves standing on a side wall; the torso shells and the head's back piece upright.
 `python -m cad.export` writes each STL already turned that way: standing on the face that puts
@@ -74,9 +79,12 @@ The stress check (`python -m cad.fea`, below) takes the material's strength betw
 ## Preparation
 
 1. Set the shells' M2 x 3 heat-set inserts into their bosses (35).
-2. On the bench, give each servo its ID and limits on its bus (the left leg, the right leg, the
-   upper body: robot.yaml `motors`), and centre it. Set the two neck servos' torque limit to 30%
-   (robot.yaml `torque_limit`): the neck yoke is sized for that, not for their full stall torque.
+2. On the bench, one servo at a time on a bus adapter and the 12 V supply, give each servo its ID
+   (robot.yaml `servo_ids`: the left leg 11-16, the right 21-26, waist and neck 31-33, the left arm
+   41-46, the right 51-56, in chain order; [the buses](../electrical/README.md#the-buses-and-their-servos)),
+   write it on the case, set its limits and centre it. Set the two neck servos' torque limit to
+   30% (robot.yaml `torque_limit`): the neck yoke is sized for that, not for their full stall
+   torque.
 3. Fit both horns to each servo that has a follower plate, the drive horn square to the case at
    its centre position, and check the follower horn turns freely under its screw.
 4. Cut and label the bus leads (below).
@@ -106,12 +114,12 @@ in blue (tools/render_assembly.py)](media/assembly_steps.png)
 | 5 | shins, with the ankle pitch servos | 16 x M2 x 5; 16 x M3 x 8 |
 | 6 | ankle brackets, with the ankle roll servos | 16 x M2 x 5; 16 x M3 x 8 |
 | 7 | feet and soles | 8 x M3 x 8 (drive horns), 8 x M3 x 6 (follower horns); soles glued |
-| 8 | torso frame, with the shoulder pitch and neck yaw servos, the computer (on end, its ports to one side), the battery, the e-stop (its head through the round bezel in the back from outside, its base onto it from inside the torso, then the contact block clipped on) and the power board on its plate in the chest; the eye bolts' nuts up into the slots under the bosses on the back plate's corners, and the eye bolts screwed into them from outside until their eyes stand upright, a drop of threadlocker on each; onto the waist horn | 20 x M2 x 5, 4 x M3 x 12 (the waist horn, through the hub), 4 x M2.5 x 6 (computer), 2 M6 eye bolts and 2 M6 nuts, 2 hook-and-loop straps, 12.7 x 200 mm (battery) |
+| 8 | torso frame, with the shoulder pitch and neck yaw servos, the computer (on end, its ports to one side), the battery, the e-stop (its head through the round bezel in the back from outside, its base onto it from inside the torso, then the contact block clipped on) and the boards in the bay behind the computer, the pack on the chest plate (above); the eye bolts' nuts up into the slots under the bosses on the back plate's corners, and the eye bolts screwed into them from outside until their eyes stand upright, a drop of threadlocker on each; onto the waist horn | 20 x M2 x 5, 4 x M3 x 12 (the waist horn, through the hub), 4 x M2.5 x 6 (computer), 16 x M2.5 x 8 (boards), 2 M6 eye bolts and 2 M6 nuts, 2 hook-and-loop straps, 12.7 x 200 mm (battery) |
 | 9 | shoulder brackets, with the shoulder roll servos | 8 x M2 x 5; 8 x M3 x 6 |
 | 10 | shoulder yokes | 8 x M3 x 6, 16 x M3 x 8 |
 | 11 | upper arms, with the shoulder yaw and elbow servos | 32 x M2 x 5 |
 | 12 | forearms, with the wrist servos | 16 x M2 x 5; 8 x M3 x 6, 8 x M3 x 8 |
-| 13 | palms and jaws, with the gripper servos | 16 x M2 x 5; 16 x M3 x 6; 4 TPU finger pads glued |
+| 13 | palms and jaws, with the gripper servos | 16 x M2 x 5; 16 x M3 x 6; the 4 printed finger pads glued to the jaws' faces, near the tips |
 | 14 | neck yoke | 12 x M3 x 6 |
 | 15 | head frame, with the neck pitch servo and the camera | 8 x M2 x 5, 2 x M2 x 6 (camera) |
 | — | calibrate: hung from a stand by a rope through the eye bolts, every joint zeroed and run through its range at low torque | |
@@ -121,17 +129,51 @@ in blue (tools/render_assembly.py)](media/assembly_steps.png)
 
 In all: 27 servos, 192 M2 x 5 pan head screws (the cases; the STS3215s' can be their own PA2.0
 self-tappers), 60 M3 x 6, 104 M3 x 8 and 4 M3 x 12 button head screws (the horns), 35 M2 x 3
-heat-set inserts and 37 M2 x 6 screws (shells, camera), 4 M2.5 x 6 screws, 2 hook-and-loop
-straps and 4 TPU finger pads (the BOM's hardware line), and 2 M6 eye bolts with their nuts.
+heat-set inserts and 37 M2 x 6 screws (shells, camera), 4 M2.5 x 6 and 16 M2.5 x 8 screws (computer, boards) and 2 hook-and-loop
+straps (the BOM's hardware line), and 2 M6 eye bolts with their nuts.
+
+**The electronics, as the steps reach them** (the wiring itself is
+[electrical/README.md](../electrical/README.md)):
+
+- Step 1: the IMU on foam tape on the inside of the pelvis's back wall, behind the waist servo (reach it from below); note the axes printed on its board
+  as it sits, for the software to turn them into the pelvis's (x forward, z up). Plug its cable
+  in now and leave it hanging up, out of the way of the legs.
+- Step 8, before the torso goes onto the waist horn: in the bay behind the middle plate, the three
+  bus adapters and the power board, each on its four standoffs with four M2.5 x 8 screws, their
+  parts facing back (low on the left the left leg's adapter, its servo sockets outward; low on the
+  right the right leg's; above the left one the upper body's, its sockets inward; above the right
+  one the power board, its headers inward). Solder the power board first, on the bench. Plug the
+  USB leads into the adapters (right-angle heads, the leads turned back between the boards and
+  the middle plate) and the leg leads into the leg adapters, and run the legs' 12 V pairs, the
+  two leg leads, the waist's lead and the IMU's cable down through the floor's opening, each
+  with its loop round the waist's axis. Then the e-stop's two wires to the relay's coil.
+- Step 8, once the torso is on: the computer, then the USB leads out through the left side
+  frame's window and forward along its outside to the computer's ports; the boost regulator on
+  foam tape on the left side frame's outside, behind the ports, set to 19 V on the bench first,
+  its lead to the computer's jack; the IMU's cable out through the right side frame's window to
+  the computer's header. Last, the pack on the chest plate's ledge, between its lips, its BMS on
+  its front, its leads out of its right end and back through the plate's hole; the two straps
+  round the lips' front edges; the XT60 plugged in only for power-up.
+- Step 15: the camera's ribbon down through the neck yoke into the torso, to the computer's
+  camera connector on its top edge.
+
+Every board, the pack and every cable are drawn in the CAD (`cad/electronics.py`,
+`python -m cad.wiring`) and the clearance check holds them clear of the frame, the shells and
+each other through every pose: [the wiring](media/wiring.png).
 
 ## Wiring
 
 Each bus is a daisy chain of three-wire leads (ground, 12 V, data) with 5264-type three-pin
 plugs; each servo has two sockets side by side in its case's bottom face, beside the shaft,
 reached through the sleeve's open face. A plugged lead bends along the case's bottom face to
-the sleeve's far end; the follower plates stand off far enough to turn over it. The legs' chains start at their bus adapters on the pelvis's front, the arms' and the
-neck's at the power board in the chest, above the computer, which also feeds the waist servo and runs
-12 V and ground down through the waist to the leg adapters.
+the sleeve's far end; the follower plates stand off far enough to turn over it. The legs' chains
+start at their bus adapters and the arms', the neck's and the waist's at the power board's
+headers, all in the bay behind the computer; the legs' 12 V pairs run beside their first leads.
+
+The electronics' cables (the pack's lead, the USB leads, the IMU's cable, the boost regulator's
+leads, the e-stop's wires, the camera's ribbon, the legs' 12 V pairs) are held by 10 mm
+hook-and-loop ties, each through a printed strap loop on the frame: a bridge the tie threads
+under, then round the cables lying on it.
 
 Each lead lies along the frame in printed clips: a U-channel standing on the frame, open away
 from it, the lead pressed in flat past two lips (two leads can share one). A lead crosses each
@@ -142,8 +184,14 @@ and the middle, mirrored on the right). Where a lead must pass a frame wall (the
 bracket's and the shoulder yoke's) the wall has a slot its plug passes through, so every lead
 goes in after the frame is built: lay each chain from its start out to its last servo, plugging
 in as you go and pressing the lead into its clips, each joint at mid-range with its loop slack.
-The paired cable-tie slots either side of some joints take a tie where a loop wants one more.
+The paired cable-tie slots either side of some joints take a small cable tie where a loop wants
+one more.
 Some lead runs show on the frame where the shells leave it bare; none hangs loose.
+
+Lay the chains in this order, each from its start: the two legs (from their adapters, before
+the shins' shells), the waist, the neck (the camera's ribbon with it), then the arms. Use the
+leads at the lengths below: the servos come with 215 mm leads, which cover the 100-200 mm runs;
+the 300 and 400 mm ones are bought (the BOM's servo-cables line).
 
 `python -m cad.wiring` routes the leads through the frame and places the clips and slots
 (`description/harness_routes.yaml`, read by `cad/frame.py`); rerun it when the frame, servos or
@@ -152,13 +200,23 @@ the clips, plus the loop for every joint it crosses) and rounds it to a stock le
 
 | Chain (each side) | Leads |
 |---|---|
-| Leg: adapter, hip roll, hip pitch, hip yaw, knee, ankle pitch, ankle roll | 150, 200, 400, 100, 200, 150 mm |
+| Leg: adapter, hip roll, hip pitch, hip yaw, knee, ankle pitch, ankle roll | 300, 200, 400, 100, 200, 150 mm |
 | Arm: power board, shoulder pitch, roll, yaw, elbow, wrist, gripper | 100, 300, 400, 100, 150, 200 mm |
 | Neck: power board, neck yaw, neck pitch | 100, 400 mm |
-| Waist: power board, waist yaw | 400 mm |
+| Waist: power board, waist yaw | 300 mm |
 
-In all 27 leads: 7 x 100, 6 x 150, 6 x 200, 2 x 300 and 6 x 400 mm, and about 0.26 m of 12 V lead from
-the power board to the pelvis.
+In all 27 leads: 7 x 100, 4 x 150, 6 x 200, 5 x 300 and 5 x 400 mm, and for each leg about 0.3 m
+of 18 AWG pair from the power board, beside its first lead, to the hip roll servo.
+
+The electronics' cables, as routed (each with its loops; buy or cut them about 100 mm longer):
+the pack's lead to the power board 0.23 m (an XT60 extension), the boost regulator's input
+0.12 m and output 0.05 m, the USB leads 0.06-0.11 m (0.3 m leads, the spare coiled behind the
+boards), the IMU's cable 0.34 m, the camera's ribbon 0.29 m, the e-stop's wires 0.08 m.
+
+**Check**, before the shells go on: with the pack out and the robot on the 12 V bench supply
+(2 A limit), every servo answers at its ID on its bus; then move every joint through its range by
+hand, slowly, and watch that no lead pulls tight, catches on a plate or rubs a horn; then the
+first power-up in [electrical/README.md](../electrical/README.md#bench-and-first-power-up).
 
 ## Stress check
 

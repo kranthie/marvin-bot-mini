@@ -4,7 +4,9 @@ Writes:
   outputs/stl/<part>.stl            each printed part in millimetres, as built by cad/frame.py
                                     and cad/shells.py (the right side mirrored), for a slicer:
                                     laid on the face it stands on best (the most of it on the
-                                    bed) that fits the printer, centred on the bed
+                                    bed) that fits the printer, centred on the bed; STLs of
+                                    parts no longer made are removed
+  outputs/stl/finger_pad.stl        the grippers' pads (4, TPU, glued to the jaws' faces)
   bom/bom.xlsx "Made parts (CAD)"   one row per part: quantity, process, material, mass and size,
                                     from description/cad_model.yaml (python -m cad.build); the
                                     Status and Build notes columns are the builder's and are kept
@@ -45,6 +47,13 @@ MATERIALS = {
     "petg_black": ("PETG, black", "palms and jaws, hip girdle, abdomen, the head's trim"),
     "tpu": ("TPU 95A", "printed flexible"),
 }
+
+
+# The pads glued to the jaws' gripping faces (cad/frame.py palm, jaw), the four alike: the faces
+# stand 2 mm apart closed, so two 1 mm pads meet. Sized to the narrower moving jaw's face, near
+# the tips: 12 mm across (the faces taper from 16 to 12) and 14 mm along them.
+PAD_MM = (12.0, 14.0, 1.0)
+PAD_QTY = 4
 
 
 def lay_flat(mesh: trimesh.Trimesh, tries: int = 24) -> trimesh.Trimesh:
@@ -91,6 +100,19 @@ def part_rows() -> list[dict]:
                 notes=notes or None,
             )
         )
+    rows.append(
+        dict(
+            part="finger_pad",
+            qty=PAD_QTY,
+            process="print",
+            material=MATERIALS["tpu"][0],
+            form="FDM",
+            stock_mm=None,
+            mass_g=round(np.prod(PAD_MM) * 1.21e-3, 1),  # TPU 95A, 1.21 g/cm3
+            size_mm=" x ".join(f"{v:.0f}" for v in PAD_MM),
+            notes="glued to the jaws' gripping faces, near the tips",
+        )
+    )
     return rows
 
 
@@ -108,10 +130,20 @@ def main() -> int:
         print(f"bom/bom.xlsx: {PARTS} up to date")
         return 0
     STL_DIR.mkdir(parents=True, exist_ok=True)
+    made = set()
     for name, solid, *_ in parts():
         mesh = mesh_of(solid)
         mesh.apply_scale(1000.0)  # back to millimetres for a slicer
         lay_flat(mesh).export(STL_DIR / f"{name}.stl")
+        made.add(name)
+    pad = trimesh.creation.box(PAD_MM)
+    pad.apply_translation([0, 0, PAD_MM[2] / 2])
+    pad.export(STL_DIR / "finger_pad.stl")
+    made.add("finger_pad")
+    for old in sorted(STL_DIR.glob("*.stl")):
+        if old.stem not in made:  # a part renamed or dropped: don't leave it to be printed
+            old.unlink()
+            print(f"removed {old.relative_to(ROOT)}")
     changed = save(merge_generated(data, rows))
     print(f"wrote {len(rows)} STLs to {STL_DIR.relative_to(ROOT)}")
     print(f"bom/bom.xlsx {'updated' if changed else 'unchanged'}")

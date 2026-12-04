@@ -91,9 +91,11 @@ ARM_JOINTS = [
 ]
 FEET = ".*_foot_link"
 
-# IMU on the pelvis, as the MuJoCo model's site
+# IMU on the pelvis, as the MuJoCo model's site: on the inside of its back wall, behind the
+# waist servo (cad/electronics.py IMU). The actor reads only its gyro and orientation, which
+# are the same anywhere on the pelvis
 IMU_BODY = "pelvis"
-IMU_OFFSET = (0.0, 0.0, 0.02)
+IMU_OFFSET = (-0.045, 0.0, 0.018)
 
 
 def joint_models() -> dict[str, str]:

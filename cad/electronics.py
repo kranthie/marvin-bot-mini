@@ -1,0 +1,213 @@
+"""The bought electronics, drawn where they go: the pack and its BMS, the three bus adapters, the
+power board, the computer's boost regulator and the IMU.
+
+Each is a box at its board's outline and its tallest part's height (from the makers' drawings and
+listings; the ones marked `# to measure` are typical sizes), with the room its plugs need, drawn
+as `Item`s in the hardware of the part it is fixed to, so the clearance check (cad/check.py) holds
+them clear of the frame, the shells, the servos and each other through every pose. The cable runs
+between them (cad/wiring.py) start and end at the points named here. World frame, millimetres,
+zero pose.
+
+Where they go (docs/decisions.md, 2026-12-03):
+
+- the pack in the chest, in front of the computer's top, on the chest plate between two side
+  lips, held by two hook-and-loop straps round the lips' front edges; its BMS on its front,
+  between the straps;
+- behind the computer, on the middle plate's back face (the bay the pack had), the three bus
+  adapters and the power board, each on four printed standoffs, their parts facing back: the left
+  leg's adapter low on the left, the right leg's low on the right, the upper body's above the
+  left one, the power board above the right one;
+- the boost regulator outside the left side frame, behind the computer's ports, under the belly
+  shell, its 19 V lead forward to the computer's jack;
+- the IMU on the inside of the pelvis's back wall, behind the waist servo, on foam tape.
+"""
+
+from __future__ import annotations
+
+import manifold3d as mf
+import numpy as np
+
+from .hardware import Item
+
+
+def _box(x, y, z) -> mf.Manifold:
+    (x0, x1), (y0, y1), (z0, z1) = x, y, z
+    return mf.Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0])
+
+
+def _union(*ms) -> mf.Manifold:
+    return mf.Manifold.batch_boolean(list(ms), mf.OpType.Add)
+
+
+def _item(name, *boxes, link="") -> Item:
+    solid = _union(*[_box(*b) for b in boxes])
+    grown = _union(*[_box(*[(lo - 0.1, hi + 0.1) for lo, hi in b]) for b in boxes])
+    return Item(name, solid, grown, link=link)
+
+
+# -------------------------------------------------------------------------------- the chest
+
+# The chest plate (cad/frame.py CHEST_PLATE_X): the pack stands on its front face, on a ledge
+PACK = ((19.4, 38.4), (-35.0, 35.0), (152.1, 207.1))  # 3S1P 18650: 19 x 70 x 55 # to measure
+PACK_LEADS_Y = -35.0  # the XT60 and balance leads leave its right end (the cells' ends)
+BMS = ((38.6, 43.0), (-26.0, 26.0), (167.6, 190.6))  # on the pack's front, foam tape # to measure
+# the two straps across its front, round the lips' front edges (12.7 mm wide)
+STRAPS_Z = ((153.5, 166.2), (192.6, 205.3))
+LIP_Y = (35.3, 37.8)  # the side lips, either side of the pack
+LIP_FRONT = 42.0  # the lips' front edge: the post each strap goes round
+STRAP_SLOT_X = (38.5, 40.0)  # the slot behind each post
+STRAP_T = 1.5
+
+# ---------------------------------------------------------------------------- the back bay
+
+MID_FACE = -11.6  # the middle plate's back face (cad/frame.py MID_X)
+STANDOFF = 7.0  # printed standoffs: the boards' backs this far behind it, room for the cables
+PCB = 1.6
+# Waveshare Bus Servo Adapter (A): 42 x 33 mm, four 2.5 mm holes 37 x 28 apart, 2.5 mm in from
+# the edges; the DC jack is its tallest part, 11 mm. One long edge carries the two servo sockets
+# (top entry), the other the DC jack, the power terminal and the USB-C socket.
+ADAPTER = (33.0, 42.0)  # across (y) and up (z), standing on end
+ADAPTER_H = 11.0
+HOLE_IN = 2.5
+# where each stands on the middle plate: (y range, z range, the servo edge's side, the USB-C's
+# end). The two leg adapters' servo sockets face out, to the side frames, where their leads go
+# down through the floor; the upper one's faces in, beside the power board's headers.
+ADAPTERS = {
+    "upper": ((6.0, 39.0), (96.5, 138.5), -1, "low"),
+    "left leg": ((6.0, 39.0), (52.5, 94.5), +1, "low"),
+    "right leg": ((-39.0, -6.0), (52.5, 94.5), -1, "high"),
+}
+# The power board: a 33 x 42 perfboard on the same standoffs, its holes 3 mm in from the corners,
+# carrying the relay, the two fuse holders, the terminal strip and the upper bus's four headers.
+POWER = ((-39.0, -6.0), (96.5, 138.5))
+POWER_HOLE_IN = 3.0
+RELAY = ((-38.5, -23.5), (115.0, 137.5), 16.0)  # a PCB automotive relay, 15 x 22.5 x 16
+FUSES = [((-21.0, -14.0), (117.5, 136.5), 16.0), ((-21.0, -14.0), (97.5, 116.5), 16.0)]
+TERMINALS = ((-38.5, -23.5), (97.5, 113.0), 10.0)  # screw terminal blocks
+HEADERS = ((-11.0, -6.1), (97.5, 130.5), 10.0)  # four 5267-type three-pin headers, a column
+
+# -------------------------------------------------------------------- the left side, outside
+
+# Pololu U3V70A-class boost regulator, 15.2 x 40.6 x 5.6 mm, on foam tape on the left side frame's
+# outside, behind the computer's ports, under the belly shell
+BOOST = ((-42.0, -26.8), (44.6, 50.3), (84.0, 125.0))
+
+# ------------------------------------------------------------------------------- the pelvis
+
+# Adafruit BNO085 breakout, 25.6 x 22.7 x 4.6 mm, on 0.8 mm foam tape on the inside of the
+# pelvis's back wall (its face at x -48), behind the waist servo, below the deck, its long side
+# across (the front plate carries the hip girdle's mounts)
+IMU = ((-47.2, -42.6), (-12.8, 12.8), (7.0, 29.7))
+
+
+def _pcb_x():
+    back = MID_FACE - STANDOFF  # the board's back
+    return back - PCB, back  # (front of the parts: back - PCB - height)
+
+
+def adapter_holes(name: str) -> list[tuple[float, float]]:
+    (y0, y1), (z0, z1), *_ = ADAPTERS[name]
+    return [(y, z) for y in (y0 + HOLE_IN, y1 - HOLE_IN) for z in (z0 + HOLE_IN, z1 - HOLE_IN)]
+
+
+def power_holes() -> list[tuple[float, float]]:
+    (y0, y1), (z0, z1) = POWER
+    i = POWER_HOLE_IN
+    return [(y, z) for y in (y0 + i, y1 - i) for z in (z0 + i, z1 - i)]
+
+
+def standoffs() -> list[tuple[float, float]]:
+    """(y, z) of every board's standoff on the middle plate's back face."""
+    return [p for n in ADAPTERS for p in adapter_holes(n)] + power_holes()
+
+
+def usb_c(name: str) -> np.ndarray:
+    """Where an adapter's USB-C plug's lead leaves it (its socket on the power edge)."""
+    (y0, y1), (z0, z1), servo_side, end = ADAPTERS[name]
+    pcb0, _ = _pcb_x()
+    y = y0 if servo_side > 0 else y1  # the power edge: opposite the servo edge
+    z = z0 + 6.0 if end == "low" else z1 - 6.0
+    return np.array([pcb0 - 1.6, y, z])
+
+
+def servo_socket(name: str) -> np.ndarray:
+    """Where an adapter's servo plugs' leads leave it (top entry, on the servo edge)."""
+    (y0, y1), (z0, z1), servo_side, end = ADAPTERS[name]
+    pcb0, _ = _pcb_x()
+    y = y1 - 3.0 if servo_side > 0 else y0 + 3.0
+    z = (z0 + z1) / 2 + (-8.0 if end == "low" else 8.0)
+    return np.array([pcb0 - ADAPTER_H - 6.0, y, z])
+
+
+def headers() -> np.ndarray:
+    """Where the upper bus's four chains start: the power board's headers."""
+    pcb0, _ = _pcb_x()
+    (y0, y1), (z0, z1), h = HEADERS
+    return np.array([pcb0 - h - 6.0, (y0 + y1) / 2, (z0 + z1) / 2])
+
+
+# The e-stop switch behind its panel (cad/frame.py ESTOP_*): a 40 mm square base in the pod, then
+# the 30 x 29 mm contact block, 42 mm in all behind the 3 mm panel
+ESTOP = (
+    ((-51.0, -41.0), (-20.0, 20.0), (138.0, 170.0)),  # the base, its corners chamfered 4 mm
+    ((-51.0, -41.0), (-16.0, 16.0), (134.0, 174.0)),
+    ((-41.0, -12.2), (-15.0, 15.0), (139.5, 168.5)),  # the contact block
+)  # (a square-cornered base would touch the back shell where it curves in below the pod)
+
+
+def torso_items() -> list[Item]:
+    """The torso's electronics, drawn (world, zero pose)."""
+    pcb0, pcb1 = _pcb_x()
+    items = [
+        _item("battery pack", PACK),
+        _item("BMS board", BMS),
+        _item("boost regulator", BOOST),
+        _item("e-stop switch", *ESTOP),
+    ]
+    for z0, z1 in STRAPS_Z:  # across the pack's front, through the slots and round the posts
+        x0 = PACK[0][1]
+        bands = [((x0, x0 + STRAP_T), (-LIP_Y[0], LIP_Y[0]), (z0, z1))]
+        for sy in (1, -1):
+            a, b = sorted((sy * LIP_Y[0], sy * LIP_Y[1]))  # through the slot
+            bands.append(((STRAP_SLOT_X[0] + 0.1, STRAP_SLOT_X[1] - 0.1), (a, b), (z0, z1)))
+            a, b = sorted((sy * LIP_Y[1], sy * (LIP_Y[1] + STRAP_T)))  # round the post's outside
+            bands.append(((STRAP_SLOT_X[0], LIP_FRONT + STRAP_T), (a, b), (z0, z1)))
+            a, b = sorted((sy * LIP_Y[0], sy * (LIP_Y[1] + STRAP_T)))  # and its front
+            bands.append(((LIP_FRONT, LIP_FRONT + STRAP_T), (a, b), (z0, z1)))
+        items.append(_item("hook-and-loop strap, 12.7 x 200 mm (battery)", *bands))
+    for name, ((y0, y1), (z0, z1), servo_side, _end) in ADAPTERS.items():
+        board = ((pcb0, pcb1), (y0, y1), (z0, z1))
+        parts = ((pcb0 - ADAPTER_H, pcb0), (y0 + 1.0, y1 - 1.0), (z0 + 1.0, z1 - 1.0))
+        # the servo plugs, standing out of their top-entry sockets, leads bent along the edge
+        sy = (y1 - 7.0, y1) if servo_side > 0 else (y0, y0 + 7.0)
+        zc = (z0 + z1) / 2
+        plugs = ((pcb0 - ADAPTER_H - 7.0, pcb0 - ADAPTER_H), sy, (zc - 14.0, zc + 6.0))
+        # the USB-C plug: a right-angle head, its lead turned back towards the middle plate
+        u = usb_c(name)
+        dy = -1.0 if servo_side > 0 else 1.0
+        head_y = sorted((u[1], u[1] + dy * 9.0))
+        head = ((pcb0 - 3.4, MID_FACE - 0.5), tuple(head_y), (u[2] - 6.0, u[2] + 6.0))
+        items.append(_item(f"bus adapter ({name})", board, parts, plugs, head))
+    (y0, y1), (z0, z1) = POWER
+    items.append(_item("power board", ((pcb0, pcb1), (y0, y1), (z0, z1))))
+    for name, ((a0, a1), (b0, b1), h) in [
+        ("relay", RELAY),
+        ("fuse holder (servos, 20 A)", FUSES[0]),
+        ("fuse holder (computer, 5 A)", FUSES[1]),
+        ("terminal strip", TERMINALS),
+        ("bus headers", HEADERS),
+    ]:
+        items.append(_item(name, ((pcb0 - h, pcb0), (a0, a1), (b0, b1))))
+    return items
+
+
+def pelvis_items() -> list[Item]:
+    return [_item("IMU", IMU)]
+
+
+def counts(items: list[Item]) -> dict:
+    """The drawn electronics as a part's hardware count."""
+    out: dict = {}
+    for it in items:
+        out[it.name] = out.get(it.name, 0) + 1
+    return out

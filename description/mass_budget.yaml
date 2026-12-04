@@ -6,13 +6,13 @@
 
 items:
   leg_frame:         {mass: 0.5687, basis: cad, note: "cad/frame.py: pelvis, hip roll and pitch brackets, thighs, shins, ankle brackets, feet (nylon-carbon) and TPU soles, with their mounting features"}
-  torso_frame:       {mass: 0.2086, basis: cad, note: "cad/frame.py: the torso frame (PETG): floor on the waist horn (deep under the computer), side frames, the shoulder and neck servos' sleeves, the computer's (on end) and battery's middle plate, back and top plates, the e-stop's pod and bezel, the power board's plate, the eye bolts' bosses"}
-  arm_frame:         {mass: 0.2774, basis: cad, note: "cad/frame.py: shoulder brackets and yokes, upper arms, forearms, palms and jaws (PETG), both arms"}
-  head_frame:        {mass: 0.0449, basis: cad, note: "cad/frame.py: the neck yoke and the head frame with the camera mount (PETG)"}
-  shells:            {mass: 0.3459, basis: cad, add_on: true, note: "cad/shells.py: chest front and back, the abdomen's bands front and back, hip girdle, thighs and shins (front and back pieces), hip pods, toe and heel caps, shoulder caps, upper arms, forearms, hand caps, head, its face panel and side pods"}
+  torso_frame:       {mass: 0.2390, basis: cad, note: "cad/frame.py: the torso frame (PETG): floor on the waist horn (deep under the computer), side frames, the shoulder and neck servos' sleeves, the middle plate (the computer on end in front, the boards' standoffs behind), back and top plates, the e-stop's pod and bezel, the pack's chest plate with its ledge and lips, the eye bolts' bosses, the clips and strap loops"}
+  arm_frame:         {mass: 0.2785, basis: cad, note: "cad/frame.py: shoulder brackets and yokes, upper arms, forearms, palms and jaws (PETG), both arms"}
+  head_frame:        {mass: 0.0459, basis: cad, note: "cad/frame.py: the neck yoke and the head frame with the camera mount (PETG)"}
+  shells:            {mass: 0.3464, basis: cad, add_on: true, note: "cad/shells.py: chest front and back, the abdomen's bands front and back, hip girdle, thighs and shins (front and back pieces), hip pods, toe and heel caps, shoulder caps, upper arms, forearms, hand caps, head, its face panel and side pods"}
   compute:           {mass: 0.175, basis: datasheet, note: "Jetson Orin Nano Super developer kit (carrier board, module, heatsink and fan): 0.175 kg in NVIDIA's carrier board specification SP-11324-001; its plastic base is left off; to weigh"}
   battery:           {mass: 0.22, basis: estimate, note: "3S 3.3 Ah Li-ion pack (three 18650s, no protection board of its own) and its 3S BMS"}
-  electronics:       {mass: 0.17, basis: estimate, note: "three USB servo bus adapters, IMU board, power board (fuses, e-stop relay, boost regulator for the computer), the 22 mm e-stop switch (about 50 g); the computer's four USB ports take the three adapters"}
+  electronics:       {mass: 0.17, basis: estimate, note: "three USB servo bus adapters and the power board (fuses, e-stop relay) behind the computer, the boost regulator for the computer, the IMU board, the 22 mm e-stop switch (about 50 g); the computer's four USB ports take the three adapters (cad/electronics.py)"}
   harness:           {mass: 0.08, basis: estimate, note: "servo daisy-chain cables, power leads, connectors"}
   eye_bolts:         {mass: 0.043, basis: estimate, note: "two M6 stainless eye bolts on the back (cad/frame.py back_eyes), 19 g each as drawn, and their nuts; to weigh"}
   camera:            {mass: 0.01, basis: estimate, note: "wide-angle CSI camera module and cable"}

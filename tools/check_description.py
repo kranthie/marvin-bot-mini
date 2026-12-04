@@ -129,6 +129,19 @@ def main() -> int:
     for j, ms in drivers.items():
         if len(ms) != 1:
             errors.append(f"joint {j}: driven by {ms or 'nothing'}")
+    # servo IDs: one per servo, unique, within the protocol's 0-253 and never the factory's 1
+    ids = robot.get("servo_ids", {})
+    names = {m["name"] for m in motors}
+    for n in sorted(names - ids.keys()):
+        errors.append(f"motor {n}: no servo_ids entry")
+    for n in sorted(ids.keys() - names):
+        errors.append(f"servo_ids: {n} is not a motor")
+    for n, i in ids.items():
+        if not (isinstance(i, int) and 2 <= i <= 253):
+            errors.append(f"servo_ids: {n} has ID {i}, not 2-253")
+    dup = [i for i, k in Counter(ids.values()).items() if k > 1]
+    if dup:
+        errors.append(f"servo_ids: IDs used twice: {sorted(dup)}")
     print(f"joints: {len(joints)}, servos: {len(motors)}")
 
     d = robot["dimensions"]

@@ -30,7 +30,7 @@ from dataclasses import dataclass
 import manifold3d as mf
 import numpy as np
 
-from . import frame, hardware
+from . import electronics, frame, hardware
 from . import servo as sv
 from .hardware import Hw, Item
 from .layout import JOINTS, ORIGIN, RANGES, SERVOS, to_link
@@ -338,14 +338,26 @@ def servo_case(j):
 
 def torso_contents(frames):
     """What the torso shell is fitted round: the frame (inside the side walls), the computer,
-    battery and neck servo. The e-stop's bezel goes through the back; the power board sits
-    in the room the chest's bulge leaves (torso_shells checks it)."""
+    the pack and the neck servo. The e-stop's bezel goes through the back; the pack sits in the
+    room the chest's bulge leaves (torso_shells checks it)."""
     tor = frames["torso"] ^ span((-BIG, BIG), (-55.0, 55.0), (-BIG, BIG))
     tor = tor - span((-BIG, frame.BACK_X), (-BIG, BIG), _pod_z(0.0))
+    # the pack's lips and ledge in front of the chest plate are left out: the chest is shaped
+    # round the frame, and the pack and its lips fit in its bulge (torso_shells checks it)
+    tor = tor - span((frame.CHEST_PLATE_X + 2.6, BIG), (-39.0, 39.0), (150.0, 208.0))
+    # and so are the strap loops on its faces: the cables they hold run under the shells
+    from . import wiring
+
+    loops = [
+        wiring.strap_solid(st["at"], st["n"], st["t"]).minkowski_sum(mf.Manifold.sphere(0.3, 8))
+        for st in wiring.load().get("straps", [])
+        if st["part"] == "torso"
+    ]
+    if loops:
+        tor = tor - union(*loops)
     return [
         tor,
         span(*[(lo + 0.5, hi - 0.5) for lo, hi in frame.COMPUTER]),  # the computer, on end
-        span(*frame.BATTERY),
         servo_case("neck_yaw"),
     ]
 
@@ -564,8 +576,8 @@ def torso_shells(frames):
     # the e-stop's pod trimmed 0.3 mm clear of the shell where the shell curves in under it
     near = span((-BIG, frame.BACK_X), (-BIG, BIG), _pod_z(2.0))
     frames["torso"] = frames["torso"] - (white ^ near).minkowski_sum(mf.Manifold.sphere(0.3, 8))
-    board = span(*frame.POWER_BOARD)
-    assert (board ^ white).volume() < 1e-3 and (board - inner).volume() < 1e-3, "power board"
+    pack = union(span(*electronics.PACK), span(*electronics.BMS))
+    assert (pack ^ white).volume() < 1e-3 and (pack - inner).volume() < 1e-3, "pack"
     dark = (union(*bo, core_o) - inner - co) ^ half("z", 1, 41.0)
     ws = frame.WAIST_SIDE_Y + 3.0
     rim = ws + frame.PORT_RIM, 3.0 + frame.PORT_RIM  # the left front snaps go through the rim

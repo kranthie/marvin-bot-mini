@@ -3,9 +3,9 @@
 Each Feetech bus is a daisy chain of three-wire cables (ground, 12 V, data) with 5264-type
 three-pin plugs, each servo carrying two sockets side by side in the bottom face of its case,
 beside the shaft (cad/sts.py), the plugs standing out of the sleeve's open face. A leg's chain
-starts at its bus adapter on the pelvis's front; the upper body's three chains (each arm, the
-neck) start at the power board in the chest, which also feeds the waist servo and
-carries 12 V down through the waist to the leg adapters.
+starts at its bus adapter, the upper body's four (each arm, the neck, the waist) at the power
+board's headers, all on the middle plate's back face behind the computer (cad/electronics.py);
+the legs' 12 V runs from the power board down through the waist beside each leg's first lead.
 
 A cable's length is its run between the two connectors (its route through the frame,
 cad/wiring.py, plus SLACK for laying it into the clips; or, unrouted, the straight distance at
@@ -26,6 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import electronics as el
 from . import sts
 from .layout import JOINTS, RANGES, SERVOS
 
@@ -34,8 +35,8 @@ SLACK = 1.1
 LOOP_R, LOOP_SLACK = 15.0, 25.0  # mm
 STOCK = (100, 150, 200, 300, 400, 600, 900)  # mm, the common lengths of 5264 three-pin leads
 
-LEG_ADAPTER = np.array([28.0, 0.0, 12.0])  # pelvis front (skeleton.yaml: electronics)
-POWER_BOARD = np.array([30.0, 0.0, 170.0])  # the chest, on its plate (frame.POWER_BOARD), world
+LEG_ADAPTER = el.servo_socket("left leg")  # world: behind the computer, on the middle plate
+POWER_BOARD = el.headers()  # the power board's headers, beside it
 
 CHAINS = {
     "left leg": (
@@ -72,11 +73,7 @@ def connector(j: str) -> np.ndarray:
 
 
 def link_of_point(name) -> str:
-    return (
-        "pelvis"
-        if name is LEG_ADAPTER
-        else ("torso_link" if name is POWER_BOARD else SERVOS[name].link)
-    )
+    return "torso_link" if name is LEG_ADAPTER or name is POWER_BOARD else SERVOS[name].link
 
 
 def path(a: str, b: str) -> list[str]:
@@ -132,18 +129,23 @@ def table() -> list[dict]:
                 )
             )
             prev_p, prev_link, prev_name = p, SERVOS[s].link, s
-    # 12 V and ground for the legs, from the power board through the waist to the pelvis
-    run = float(np.linalg.norm(LEG_ADAPTER - POWER_BOARD)) * ROUTE + loop_mm("waist_yaw")
-    rows.append(
-        dict(
-            chain="leg power",
-            frm="power board",
-            to="leg adapters",
-            crosses=["waist_yaw"],
-            mm=run,
-            stock=None,
+    # 12 V and ground for each leg, from the power board through the waist beside the leg's
+    # first lead, spliced into it at the hip roll servo's plug: as long as that lead
+    first = next(r for r in rows if r["chain"] == "left leg")
+    rows.append(dict(first, chain="leg power", frm="power board", stock=None))
+    # the electronics' cables
+    for r in wiring.load().get("runs", []):
+        loops = sum(loop_mm(j) for j in r["crosses"])
+        rows.append(
+            dict(
+                chain=r["name"],
+                frm=r["kind"],
+                to="",
+                crosses=r["crosses"],
+                mm=r["routed_mm"] * SLACK + loops,
+                stock=None,
+            )
         )
-    )
     return rows
 
 
