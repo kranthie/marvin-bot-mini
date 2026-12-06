@@ -60,6 +60,8 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] The e-stop in the CAD: a 22 mm switch flush in a round bezel in the torso's back, the power board on a plate in the chest (decisions 2026-11-29, 2026-11-30)
 - [x] Two steel eye bolts on the back, almost flush, in place of the carry handle: a rope ties through them to secure the robot; the e-stop's head stands past them, so a fall on the back latches it off, which is accepted (decisions 2026-11-30, 2026-12-02)
 - [x] Flat v9c, on the model with the handle: passes all ten MuJoCo checks with and without the shells (decisions 2026-11-30)
+- [x] The docs' renders path traced in Isaac Sim (`tools/render_isaac.py`, the MuJoCo renders kept as the way without it) and the 30 skill clips replayed on the current 4.08 kg model: all upright, within 0.1 cm of their earlier figures (decisions 2026-12-05)
+- [ ] Flat walking retrained on the current 4.08 kg model: v9c still passes its checks, but runs hotter (41-64% of rated RMS) and turns and sidesteps in short, quick steps (decisions 2026-12-05)
 - [ ] Getting up from the floor (R13): the task gets to kneeling, not to standing; recorded get-up clips for the tracker cannot be balanced on the mini and failed (decisions 2026-11-30); next, a get-up keyframed on the robot's own model. Parked
 - [ ] Lights: an LED strip and a diffuser behind the chest's slot and the head's two eye slots, and their wiring (decisions 2026-11-27)
 

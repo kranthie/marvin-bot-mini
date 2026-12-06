@@ -33,7 +33,7 @@ getting up in MuJoCo with its servos modelled.
 
 ```bash
 python -m cad.build                          # part meshes and masses (git-ignored outputs)
-MUJOCO_GL=egl python tools/render_robot.py   # the MuJoCo renders on the overview page
+MUJOCO_GL=egl python tools/render_robot.py   # MuJoCo renders (the overview's are path traced: tools/render_isaac.py)
 ```
 
 Or open the [3-D model](/marvin-bot-mini/model/) in your browser: it is generated from the same

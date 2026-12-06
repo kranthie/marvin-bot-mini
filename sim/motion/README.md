@@ -20,7 +20,7 @@ The clips, with the reference as a ghost, are on the [skills page](../../docs/sk
 | Convert, package | ProtoMotions' `convert_pyroki_retargeted_robot_motions_to_proto.py`, `motion_lib.py` | `fix_sole_height.py`, `weight_motions.py` (how often each clip is drawn) |
 | Track | [ProtoMotions](https://github.com/NVlabs/ProtoMotions) on Newton, BeyondMimic-style rewards | `setup_protomotions.py`, `check_tracking.py` |
 | Check | each reference frame against the joints, the floor and the servos; the tracker in MuJoCo on the servo model | `check_feasibility.py`, `replay_mujoco.py` |
-| Clips | renders with the reference as a ghost | `render_tracking.py`, `check_clips.py` |
+| Clips | renders with the reference as a ghost, path traced in Isaac Sim | `render_tracking.py`, `tools/render_isaac.py`, `check_clips.py` |
 
 ## What changes for the mini
 
@@ -150,7 +150,11 @@ $P deployment/export_bm_tracker_onnx.py --checkpoint results/mini_track/last.ckp
 $P $M/sim/motion/replay_mujoco.py $W/onnx/unified_pipeline.onnx $W/mini_motions.pt $W/mujoco.pt --covers
 $P $M/sim/motion/check_tracking.py $W/mujoco.pt $W/mini_motions.pt
 $P $M/sim/motion/render_tracking.py export $W/mujoco.pt $W/mini_motions.pt $W/v.npz   # the clips show the MuJoCo replay
-MUJOCO_GL=egl python sim/motion/render_tracking.py render $W/v.npz docs/media/skills   # this repo's env
+python sim/motion/render_tracking.py scene $W/v.npz $W/scenes   # this repo's env: one scene per clip
+for f in $W/scenes/*.npz; do   # the docs' clips, in the Isaac Lab environment (sim/isaaclab/README.md)
+  python tools/render_isaac.py $f docs/media/skills/$(basename $f .npz).webp
+done
+MUJOCO_GL=egl python sim/motion/render_tracking.py render $W/v.npz <dir>   # or in MuJoCo, no Isaac Sim
 ```
 
 The human clips were checked before Marvin Bot was trained on them (`check_clips.py human`; all 25

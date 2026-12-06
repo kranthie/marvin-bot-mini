@@ -1,5 +1,5 @@
 """Render motion-tracking clips for the docs: the trained tracker (solid) with its reference
-motion as a translucent blue ghost in the same scene, one animated WebP per clip. Marvin Bot's
+motion as a translucent magenta ghost in the same scene, one animated WebP per clip. Marvin Bot's
 renderer on the mini's model (sim/mujoco/model.py) and camera.
 
 Two steps, in two environments:
@@ -11,7 +11,10 @@ Two steps, in two environments:
   render (this repo's environment, with the sim extra and the CAD meshes; MUJOCO_GL=egl without
       a display): draws each clip with the robot as the renders draw it (sim/mujoco/model.py)
       and writes
-      <out dir>/<clip>.webp. A MuJoCo replay in the .npz is drawn as a translucent orange robot
+      <out dir>/<clip>.webp;
+  scene (this repo's environment): writes <out dir>/<clip>.npz instead, the robot with its shells
+      and the reference as its ghost, for the path-traced renders (tools/render_isaac.py), which
+      draw the docs' clips. A MuJoCo replay in the .npz is drawn as a translucent orange robot
       over the solid (Newton) one, so where the two simulators part is visible. With --plot, a
       strip under the scene plots how far the tracker is from its reference, frame by frame: the
       hands, the feet and the head, each in the pelvis frame (heading-aligned, as
@@ -21,6 +24,7 @@ Usage:
   python sim/motion/render_tracking.py export <predicted_motion_lib.pt> <motions.pt> <out.npz> \
       [--mujoco <rollout.pt>]
   python sim/motion/render_tracking.py render <motions.npz> <out dir> [clip ...] [--plot]
+  python sim/motion/render_tracking.py scene <motions.npz> <out dir> [clip ...]
 """
 
 from __future__ import annotations
@@ -164,7 +168,7 @@ def render(npz: str, out_dir: str, clips: list[str], plot: bool = False) -> None
             # both start at the origin, so the ghost shows where the robot should be
             pose(data, tp[ti[k]], tq[ti[k]], tj[ti[k]], tp[0] * [1, 1, 0])
             pose(ghost, rp[ri[k]], rq[ri[k]], rj[ri[k]], rp[0] * [1, 1, 0])
-            ghosts = [(ghost, [0.35, 0.6, 1.0, 0.28])]  # the reference: translucent blue
+            ghosts = [(ghost, [0.93, 0.3, 0.7, 0.28])]  # the reference: translucent magenta
             if mj:
                 mp, mq, mjq, mdt = mj
                 mi = min(round(ts[k] / mdt), len(mp) - 1)
@@ -223,6 +227,45 @@ def render(npz: str, out_dir: str, clips: list[str], plot: bool = False) -> None
         print(f"wrote {path} ({path.stat().st_size // 1024} kB)", flush=True)
 
 
+def scene(npz: str, out_dir: str, clips: list[str]) -> None:
+    """Each clip as a scene file for tools/render_isaac.py: the tracker and its reference, timed and
+    placed as render() draws them, the camera on the same side."""
+    sys.path.insert(0, str(ROOT))
+    import mujoco  # noqa: PLC0415
+
+    from sim.mujoco.model import Robot  # noqa: PLC0415
+    from sim.mujoco.scene import Recorder, View  # noqa: PLC0415
+
+    model = Robot(visual=True, covers=True).model
+    data, ghost = mujoco.MjData(model), mujoco.MjData(model)
+    d = np.load(npz)
+    adr = [model.jnt_qposadr[model.joint(str(n)).id] for n in d["joints"]]
+    names = sorted({k.split("|")[1] for k in d.files if k.startswith("track|")})
+    Path(out_dir).mkdir(parents=True, exist_ok=True)
+
+    def pose(dd, kind, clip, t):
+        p = f"{kind}|{clip}|"
+        pos, i = d[p + "pos"], min(round(t / float(d[p + "dt"])), len(d[p + "pos"]) - 1)
+        dd.qpos[:] = 0
+        dd.qpos[:3] = pos[i] - pos[0] * [1, 1, 0]  # both start at the origin
+        x, y, z, w = d[p + "quat"][i]
+        dd.qpos[3:7] = [w, x, y, z]
+        for a, v in zip(adr, d[p + "q"][i], strict=True):
+            dd.qpos[a] = v
+        mujoco.mj_forward(model, dd)
+
+    for clip in clips or names:
+        rec = Recorder(model, FPS, View(azimuth=215, elevation=-8))
+        n = int(len(d[f"ref|{clip}|pos"]) * float(d[f"ref|{clip}|dt"]) * FPS)
+        for k in range(n):
+            pose(data, "track", clip, k / FPS)
+            pose(ghost, "ref", clip, k / FPS)
+            rec.add(data, ghost)
+        path = Path(out_dir) / f"{clip}.npz"
+        rec.save(path, label=clip.replace("_", " "))
+        print(f"wrote {path} ({n} frames)", flush=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -236,9 +279,15 @@ def main() -> None:
     r.add_argument("out_dir")
     r.add_argument("clips", nargs="*")
     r.add_argument("--plot", action="store_true", help="add the error strip under the scene")
+    c = sub.add_parser("scene")
+    c.add_argument("npz")
+    c.add_argument("out_dir")
+    c.add_argument("clips", nargs="*")
     args = ap.parse_args()
     if args.cmd == "export":
         export(args.pred, args.ref, args.out, args.mujoco)
+    elif args.cmd == "scene":
+        scene(args.npz, args.out_dir, args.clips)
     else:
         render(args.npz, args.out_dir, args.clips, args.plot)
 

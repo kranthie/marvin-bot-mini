@@ -4,9 +4,14 @@ Writes docs/media/robot.png (the stance from four sides, the bare frame and with
 animated WebP per moving case of sim/mujoco/check_torques.py (docs/media/<case>.webp), played by the
 simulated servos at the pack's empty voltage, as the check runs them.
 
+With --scene DIR it writes scene files instead (sim/mujoco/scene.py) for the path-traced renders
+the docs show (tools/render_isaac.py): DIR/stance_bare.npz and DIR/stance_covers.npz, the stance
+three-quarter on, and DIR/<case>.npz.
+
 Usage:
   MUJOCO_GL=egl python tools/render_robot.py              # still and every animation
   MUJOCO_GL=egl python tools/render_robot.py --case squat  # one animation
+  python tools/render_robot.py --scene <dir> [--case squat]
 
 Needs: pip install -e ".[sim]" pillow; MUJOCO_GL=egl without a display.
 """
@@ -24,6 +29,7 @@ sys.path.insert(0, str(ROOT))
 
 from sim.mujoco import check_torques  # noqa: E402
 from sim.mujoco.model import Robot  # noqa: E402
+from sim.mujoco.scene import Recorder, View  # noqa: E402
 
 MEDIA = ROOT / "docs" / "media"
 W, H = 360, 360
@@ -61,12 +67,28 @@ def still() -> Path:
     return out
 
 
-def animate(case: str, azimuth: float = 140) -> Path:
+def stance_scenes(out_dir: Path) -> list[Path]:
+    """The stance as two scene files, the bare frame and with the shells."""
+    paths = []
+    for name, covers in (("bare", False), ("covers", True)):
+        r = Robot(visual=True, covers=covers)
+        r.set_pose(check_torques.STANCE)
+        r.place_on_floor()
+        rec = Recorder(r.model, 1, View(azimuth=146, elevation=-10, distance=1.9, fov=25))
+        rec.add(r.data)
+        paths.append(out_dir / f"stance_{name}.npz")
+        rec.save(paths[-1])
+    return paths
+
+
+def animate(case: str, azimuth: float = 140, scene_dir: Path | None = None) -> Path:
     r = Robot(v_supply=check_torques.V_EMPTY, visual=True)
     frames = []
     every = int(round(1 / (FPS * r.model.opt.timestep)))
-    rd = mujoco.Renderer(r.model, H, W)
-    cam = camera(azimuth, z=0.2 if case in ("push-up", "sit-up") else 0.27)
+    rd = None if scene_dir else mujoco.Renderer(r.model, H, W)
+    aim = 0.2 if case in ("push-up", "sit-up") else 0.27
+    cam = camera(azimuth, z=aim)
+    rec = Recorder(r.model, FPS, View(azimuth, elevation=-12, distance=1.6, aim_z=aim))
     plain_run = check_torques.run
 
     def recording_run(robot, goals_at, duration, settle=0.5):
@@ -75,7 +97,9 @@ def animate(case: str, azimuth: float = 140) -> Path:
         for i in range(n):
             t = i * robot.model.opt.timestep
             tau = robot.step(goals_at(t))
-            if i % every == 0:
+            if i % every == 0 and rd is None:
+                rec.add(robot.data)
+            elif i % every == 0:
                 frames.append(Image.fromarray(frame(robot, rd, cam)))
             if t >= settle:
                 taus.append(tau)
@@ -86,7 +110,12 @@ def animate(case: str, azimuth: float = 140) -> Path:
         check_torques.CASES[case](r)
     finally:
         check_torques.run = plain_run
-        rd.close()
+        if rd is not None:
+            rd.close()
+    if scene_dir:
+        out = scene_dir / f"{case}.npz"
+        rec.save(out)
+        return out
     out = MEDIA / f"{case}.webp"
     frames[0].save(
         out, save_all=True, append_images=frames[1:], duration=1000 // FPS, loop=0, quality=70
@@ -97,11 +126,20 @@ def animate(case: str, azimuth: float = 140) -> Path:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--case", choices=sorted(check_torques.CASES), action="append")
+    ap.add_argument("--scene", type=Path, help="write scene files to this directory instead")
     args = ap.parse_args()
+    cases = args.case or [c for c in check_torques.CASES if c != "stand"]
+    if args.scene:
+        args.scene.mkdir(parents=True, exist_ok=True)
+        for path in ([] if args.case else stance_scenes(args.scene)) + [
+            animate(c, scene_dir=args.scene) for c in cases
+        ]:
+            print(f"wrote {path}")
+        return 0
     MEDIA.mkdir(parents=True, exist_ok=True)
     if not args.case:
         print(f"wrote {still().relative_to(ROOT)}")
-    for case in args.case or [c for c in check_torques.CASES if c != "stand"]:
+    for case in cases:
         print(f"wrote {animate(case).relative_to(ROOT)}")
     return 0
 

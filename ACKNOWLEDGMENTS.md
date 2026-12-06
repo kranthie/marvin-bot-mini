@@ -17,7 +17,7 @@ Marvin Bot Mini is designed from scratch, but it learns from open projects, publ
 
 ## Software and models
 
-- **NVIDIA Isaac Lab** (https://github.com/isaac-sim/IsaacLab, BSD-3-Clause) and **Newton**: training environments. The walking tasks, PPO settings and terrain config in `sim/isaaclab/` come from Marvin Bot's, which adapt Isaac Lab's G1 velocity tasks; those files keep Isaac Lab's notice (`LICENSES/BSD-3-Clause-IsaacLab.txt`).
+- **NVIDIA Isaac Lab** (https://github.com/isaac-sim/IsaacLab, BSD-3-Clause) and **Newton**: training environments. The walking tasks, PPO settings and terrain config in `sim/isaaclab/` come from Marvin Bot's, which adapt Isaac Lab's G1 velocity tasks; those files keep Isaac Lab's notice (`LICENSES/BSD-3-Clause-IsaacLab.txt`). The docs' renders are path traced in NVIDIA Isaac Sim (`tools/render_isaac.py`), NVIDIA software under its own licence, not open source; the MuJoCo renders need nothing beyond the repo's environment.
 - **rsl_rl** (ETH Zurich Robotic Systems Lab, https://github.com/leggedrobotics/rsl_rl, BSD-3-Clause): PPO training, used as a library.
 - **MuJoCo** (Google DeepMind, https://github.com/google-deepmind/mujoco, Apache-2.0): the simulation cross-checks.
 - **ProtoMotions** (NVIDIA, https://github.com/NVlabs/ProtoMotions, Apache-2.0): the motion pipeline in `sim/motion/` runs its keypoint extraction, PyRoki retargeter (G1 version, with the mini's link map and scaling), converters, motion library, motion-tracking training and ONNX export; `setup_protomotions.py` writes an edited copy of its BeyondMimic experiment into the user's checkout. Its own sample motions (BONES-SEED) are not used.

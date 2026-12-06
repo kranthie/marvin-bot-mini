@@ -27,6 +27,7 @@ Usage:
   python sim/mujoco/check_policy.py <dir> --fast 0.4 --voltage 10.5
   python sim/mujoco/check_policy.py <dir> --stairs 0.04 --steer
   MUJOCO_GL=egl python sim/mujoco/check_policy.py <dir> --render docs/media/walk.webp
+  python sim/mujoco/check_policy.py <dir> --covers --scene walk.npz   # for tools/render_isaac.py
 
 Needs: pip install -e ".[sim]" onnxruntime
 """
@@ -184,6 +185,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("policy_dir", type=Path)
     ap.add_argument("--render", type=Path, help="save an MP4 of the run")
+    ap.add_argument(
+        "--scene", type=Path, help="save the run as a scene file for tools/render_isaac.py"
+    )
     ap.add_argument("--fast", type=float, help="add a walk at this speed, m/s")
     ap.add_argument("--stairs", type=float, help="walk over stairs with this step height, m")
     ap.add_argument("--steer", action="store_true", help="on the stairs, hold the heading")
@@ -349,6 +353,25 @@ def main() -> None:
         cam = mujoco.MjvCamera()
         cam.distance, cam.azimuth, cam.elevation = 1.2, 135, -12
 
+    rec, scene_every = None, 2 * round(0.5 / meta["control_dt"] / 6)  # about 6 frames a second
+    if args.scene:
+        from sim.mujoco.scene import Recorder, View
+
+        rec = Recorder(
+            model,
+            1 / (scene_every * meta["control_dt"]),
+            View(azimuth=135, elevation=-12, distance=2.0, aim_z=0.27),
+        )
+
+    def caption(name: str, cmd, rot: np.ndarray) -> str:
+        yaw = np.arctan2(rot[1, 0], rot[0, 0])
+        vx = np.cos(yaw) * data.qvel[0] + np.sin(yaw) * data.qvel[1]
+        wz = (rot @ data.qvel[3:6])[2]
+        return (
+            f"{name}\ncommand  vx {cmd[0]:+.2f} m/s  wz {cmd[2]:+.2f} rad/s\n"
+            f"measured vx {vx:+.2f} m/s  wz {wz:+.2f} rad/s"
+        )
+
     print(
         f"policy: {args.policy_dir}, trained on {meta['physics']}, {1 / meta['control_dt']:.0f} Hz"
     )
@@ -489,19 +512,12 @@ def main() -> None:
                 cam.lookat[:] = [data.qpos[0], data.qpos[1], data.qpos[2] - 0.02]
                 renderer.update_scene(data, cam)
                 img = Image.fromarray(renderer.render())
-                yaw = np.arctan2(rot[1, 0], rot[0, 0])
-                vx = np.cos(yaw) * data.qvel[0] + np.sin(yaw) * data.qvel[1]
-                wz = (rot @ data.qvel[3:6])[2]
                 draw = ImageDraw.Draw(img)
                 draw.rectangle((8, 8, 470, 92), fill=(255, 255, 255))
-                draw.text(
-                    (16, 12),
-                    f"{name}\ncommand  vx {cmd[0]:+.2f} m/s  wz {cmd[2]:+.2f} rad/s\n"
-                    f"measured vx {vx:+.2f} m/s  wz {wz:+.2f} rad/s",
-                    fill=(20, 20, 20),
-                    font_size=22,
-                )
+                draw.text((16, 12), caption(name, cmd, rot), fill=(20, 20, 20), font_size=22)
                 frames.append(np.asarray(img))
+            if rec is not None and k % scene_every == 0:
+                rec.add(data, caption=caption(name, cmd, rot))
         if fell:
             print(f"{name:14} FELL at x {data.qpos[0]:.2f} m, y {data.qpos[1]:+.2f} m")
             failures.append(f"fell during '{name}'")
@@ -611,6 +627,9 @@ def main() -> None:
         if not cmd.any() and (np.linalg.norm(v) > 0.03 or abs(w) > 0.1):
             failures.append(f"'{name}': still moving ({np.linalg.norm(v):.2f} m/s, {w:.2f} rad/s)")
 
+    if rec is not None:
+        rec.save(args.scene)
+        print(f"saved {args.scene}")
     if renderer is not None and frames:
         fps = 0.5 / meta["control_dt"]  # every other control step
         if args.render.suffix == ".webp":

@@ -2,6 +2,30 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-05: the docs' renders path traced in Isaac Sim; the clips replayed on the current model
+
+The README's still and every animation in the docs are now path traced in Isaac Sim
+(`tools/render_isaac.py`) instead of drawn with MuJoCo's rasterizer: a plain studio sweep with a key,
+a fill and a rim light, the floor in faint 10 cm squares so a walk shows its travel, and the
+tracker's reference as a translucent magenta ghost (7% opacity per surface, matte and without
+reflections: at 8% with glassy reflections, or at 0 but still drawn, it hid the robot; a light blue
+at 4% was too faint against the grey-blue backdrop). The scenes are written in
+this repo's environment (`sim/mujoco/scene.py`, through `render_tracking.py scene`,
+`render_robot.py --scene` and `check_policy.py --scene`), so the MuJoCo renders stay as the way to
+draw the same scenes without Isaac Sim, which is NVIDIA software under its own licence, not open
+source. Also compared and not taken: Blender Cycles (no better than Isaac Sim's look here) and the
+tuned MuJoCo renderer (fast, but flat next to path tracing); real-world scenes (NVIDIA's own and
+photo backdrops), which read the robot's size well but whose assets mostly have no licence to
+publish renders of.
+
+The skill clips were rendered from tracker v4 on the 4.06 kg model and were never redrawn after
+tracker v8b replaced it (the 2026-12-01 entry). They are now v8b's MuJoCo replay on the current
+model (4.08 kg, the pack in the chest): all 30 clips upright, hands and feet within 0.1 cm of
+v8b's figures at 4.06 kg, and the hardest-working joint 24-62% of rated (58% at most before). The
+walking policy (flat v9c) also still passes all its checks on the current model, but runs hotter
+(the hardest-working joint 41-64% of rated, against 39-44% at 4.06 kg) and turns and sidesteps
+in short, quick steps (6-7 a second): it should be retrained on the current model.
+
 ## 2026-12-03: the electronics' places checked against their makers' drawings
 
 The electronics fit (the entry below) took several places as guesses. Checked against the makers'
