@@ -210,6 +210,10 @@ pressing against each other and the joints followed their targets more closely. 
   hardest-working joint runs at 40-43% of rated in these clips, and the torque check takes the
   robot down to a deep squat, knee 120°, within the torque rule). `replay_mujoco.py` counts a pelvis 0.10 m *below* the reference as a
   fall; it used to count 0.10 m either way and so flagged these two, though the robot stayed up.
+  Raising the hip pitch's and knee's action scale to 1.0 took the squat to 0.18 m and the pick-up
+  to 0.22 m, with the hardest-working joint at up to 75% of rated. A load penalty twice as strong
+  on top cooled it to 48% but put the squat back at 0.25 m and dropped the jog (decisions
+  2026-12-06).
 
 ## Getting up (not working)
 

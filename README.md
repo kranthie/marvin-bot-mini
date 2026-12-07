@@ -32,7 +32,7 @@ One motion-tracking policy plays the skills: the solid robot is the trained poli
 
 ![Flat walking v9c in the MuJoCo cross-check on the current model with the shells (4.08 kg), path traced in Isaac Sim: stand, walk 0.2 m/s, turn, walk while turning, sidestep, stop](docs/media/flat_walk.webp)
 
-A separate walking policy (flat v9c) is trained in Isaac Lab and replayed in MuJoCo with the servo model, sensor noise and a command delay: it walks at 0.2-0.3 m/s, turns and stops on an empty, a nominal or a full pack, with and without the shells, the hardest-working joints at 39-44% of their rated torque on the 4.06 kg robot it was trained on. On the current 4.08 kg robot, with the pack moved into the chest, it still passes, but runs hotter (41-64%) and turns and sidesteps in short, quick steps. Its training and results are in [sim/isaaclab/README.md](sim/isaaclab/README.md).
+A separate walking policy (flat v9c) is trained in Isaac Lab and replayed in MuJoCo with the servo model, sensor noise and a command delay: it walks at 0.2-0.3 m/s, turns and stops on an empty, a nominal or a full pack, with and without the shells, on the current 4.08 kg robot as on the 4.06 kg one it was trained on: walking, the knees work at 50-65% of their rated torque, and the hip rolls at up to 67% in a sidestep. Its training and results are in [sim/isaaclab/README.md](sim/isaaclab/README.md).
 
 | Squat | Rising from a crouch | Sitting up on the hands |
 |---|---|---|

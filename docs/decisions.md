@@ -2,6 +2,25 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-06: tracker v8b stays; the deeper-squat trackers run too hot or fall
+
+Two trackers were tried against v8b on the current model (4.08 kg). In both, the hip pitch and
+knee get an action scale of 1.0, so the policy reaches a deep squat's targets with about 2 units
+of action rather than about 5. Both were scored on the MuJoCo replay with the shells:
+
+- **v11** was warm-started on the fitted clips for 800 epochs at the 4.06 kg model. It goes deeper:
+  the pelvis reaches 0.18 m in the squat and 0.22 m in the pick-up, against 0.24 and 0.25 m.
+  It also tracks as well as v8b, with the hands and feet 3.2 and 2.3 cm off on average, and all
+  30 clips stay upright. But it works the servos harder. The hardest-working joint runs at 30-75%
+  of rated RMS against v8b's 24-62%, the jog's hip pitch being the worst.
+- **v12** was warm-started from v11 on the current model for 1,200 epochs. The servo-load
+  penalty was doubled to a weight of 1.0, and it charges from 40% of rated rather than 50%. The
+  penalty cooled it to 19-48% of rated, but the tracking got worse. The jog falls at 7.6 s, the
+  squat stops at 0.25 m again, and the hands are 4.8 cm off on average.
+
+v8b stays the tracker. Training v12 was cut to 4,096 robots at once because other training shared
+the GPU.
+
 ## 2026-12-05: the docs' renders path traced in Isaac Sim; the clips replayed on the current model
 
 The README's still and every animation in the docs are now path traced in Isaac Sim
@@ -22,9 +41,17 @@ The skill clips were rendered from tracker v4 on the 4.06 kg model and were neve
 tracker v8b replaced it (the 2026-12-01 entry). They are now v8b's MuJoCo replay on the current
 model (4.08 kg, the pack in the chest): all 30 clips upright, hands and feet within 0.1 cm of
 v8b's figures at 4.06 kg, and the hardest-working joint 24-62% of rated (58% at most before). The
-walking policy (flat v9c) also still passes all its checks on the current model, but runs hotter
-(the hardest-working joint 41-64% of rated, against 39-44% at 4.06 kg) and turns and sidesteps
-in short, quick steps (6-7 a second): it should be retrained on the current model.
+walking policy (flat v9c) also passes all ten of its checks on the current model.
+
+Corrected on 2026-12-06: this entry first said v9c runs hotter on the current model and should be
+retrained, comparing it with the 39-44% of its first results. Those came from the check before
+the 2026-12-01 review (no sidestep, the commands a step late, the braking capped). Run with
+today's check on the 4.06 kg model it was trained on, v9c gives the same figures as on the current
+one: the knees at 50-65% of rated while walking, the hip rolls up to 67% in the sidestep, and the
+turn and the sidestep at 5-8 steps a second. The model's changes did not make it hotter. A
+fine-tune on the current model (flat v10, 1000 iterations from v9c) was no cooler and fails one
+check (with the shells on a full pack, a knee above the rule for 52 ms), so v9c stays the walking
+policy.
 
 ## 2026-12-03: the electronics' places checked against their makers' drawings
 
