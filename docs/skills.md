@@ -1,6 +1,6 @@
 # Skills in simulation
 
-Every skill the motion tracker has learned, replayed on the current model (4.08 kg with the
+Every skill the motion tracker has learned, replayed on the 4.08 kg model (since the servos were weighed, 4.23 kg: all 30 clips still upright, the hands and feet within 0.1 cm, the hardest-working joint 26-64% of rated; 4.08 kg with the
 shells, the pack in the chest since 2026-12-03; the tracker was trained at 4.06 kg with the carry
 handle and the pack behind the computer). The solid robot is the trained policy; the translucent
 magenta robot is the reference motion it follows (a human motion generated with Kimodo and retargeted to

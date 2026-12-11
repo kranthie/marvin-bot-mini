@@ -2,6 +2,26 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-11: the servos weighed; the mass limit raised to 4.3 kg
+
+One STS3250 was measured against the CAD (`cad/sts.py`): the case's length, width and depth, the
+raised end, both label covers, both horns' faces, diameter and hole circle, the shaft's place and
+the face holes' places all match the figures the frame was drawn round, so no part changes. The
+plugs and the face holes' depth were not measured and stay as drawn; the STS3215 shares the case.
+
+Weighed with both horns, the STS3250 is 80 g and the STS3215 60 g, against the 74.5 and 55 g of
+the datasheet and the listing. The horns were not counted anywhere else, so the servos' masses in
+`actuators.yaml` are the weighed ones. That adds 0.14 kg: 3.88 kg bare and 4.23 kg with the
+shells, over the 4.1 kg limit (R2). The limit was set where the torque checks only just passed
+(the sit-up's shoulder at 1.56 of its 1.57 N·m rated RMS at 4.06 kg); since the hand poses were
+eased (2026-12-03) the checks pass with margin, and at 4.23 kg on an empty pack the sit-up's
+shoulder is at 1.22 N·m. The limit goes to 4.3 kg, the torque checks still deciding.
+
+On the heavier model the policies hold without retraining. Flat v9c passes all ten walking checks,
+the knees at 49-66% of rated while walking (48-65% before) and no time over the torque rule
+longer than 26 ms. Tracker v8b keeps all 30 clips upright, the hands and feet within 0.1 cm of
+their figures at 4.08 kg and the hardest-working joint at 26-64% of rated (24-62%).
+
 ## 2026-12-06: tracker v8b stays; the deeper-squat trackers run too hot or fall
 
 Two trackers were tried against v8b on the current model (4.08 kg). In both, the hip pitch and

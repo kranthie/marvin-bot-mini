@@ -28,7 +28,7 @@ STS3250:
   stall_current: 4.2          # A at 12 V
   gear_ratio: 345
   encoder_steps: 4096         # magnetic, 360°
-  mass: 0.0745
+  mass: 0.080                 # weighed with both horns (2026-12-11); the datasheet gives 74.5 g
   interface: serial
   protocols: [feetech_sts]
   envelope_mm: [45.22, 35.0, 24.72]
@@ -58,7 +58,7 @@ STS3215-C018:
   stall_current: 2.7          # A at 12 V
   gear_ratio: 345
   encoder_steps: 4096
-  mass: 0.055                 # to weigh
+  mass: 0.060                 # weighed with both horns (2026-12-11); the listing gives 55 g
   interface: serial
   protocols: [feetech_sts]
   envelope_mm: [45.23, 35.0, 24.73]  # Feetech's STS3215 drawing: the STS3250's case

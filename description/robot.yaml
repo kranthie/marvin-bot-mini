@@ -14,10 +14,10 @@ robot:
   version: "0.1"
   height: 0.600           # sole to the top of the head, standing straight
   mass_target_kg: 3.6      # bare; 3.0 before the wrists, grippers and the stress check's frame
-  mass_limit_kg: 4.1      # the full robot as it runs, battery and shells included. The torque
-                          # checks pass at its 4.06 kg with the shells, only just: the sit-up's
-                          # shoulder at 1.56 of its 1.57 N·m rated rms (check_torques.py --covers,
-                          # which decides; this figure is the requirement's)
+  mass_limit_kg: 4.3      # the full robot as it runs, battery and shells included. The torque
+                          # checks pass at its 4.23 kg with the shells, the sit-up's shoulder at
+                          # 1.22 of its 1.57 N·m rated rms (check_torques.py --covers, which
+                          # decides; this figure is the requirement's)
 
 # v0 targets, from the design brief; phase 1's CAD sets the real values. Proportions follow
 # Marvin Bot's (hip axis at about half the height, shoulders at about 0.8 of it).
