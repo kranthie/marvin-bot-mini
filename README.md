@@ -74,7 +74,7 @@ Every source, with its licence and what was used from it, is in [ACKNOWLEDGMENTS
 | Compute | Jetson Orin Nano Super 8 GB onboard: control loop, policies, light vision; desktop GPU for training |
 | Sensing | pelvis IMU, wide-angle head camera, the servos' position, load, voltage and temperature |
 | Power | 3S Li-ion, 3.3 Ah (37 Wh), straight to the 12 V servos through a fuse and the e-stop relay; a boost regulator for the computer ([electrical/README.md](electrical/README.md)) |
-| Frame | printed (nylon-carbon legs and pelvis, PETG arms, torso and head): every joint a sleeve screwed to its servo's faces and a plate on its horn, the loaded ones also carried on the servo's second (follower) horn on the far side; clip-on PETG shells, hooked and screwed |
+| Frame | printed (nylon-carbon legs and pelvis, PETG arms, torso and head): every joint a sleeve screwed to its servo's faces and a plate on its horn, the loaded ones also carried on the servo's second (follower) horn on the far side; clip-on PETG or PLA shells, hooked and screwed |
 | Software | Isaac Lab for training with the servo model, MuJoCo as a cross-check, ProtoMotions for motion tracking |
 
 The joint list, ranges and servos are defined in [description/robot.yaml](description/robot.yaml), the single source of truth for everything else.

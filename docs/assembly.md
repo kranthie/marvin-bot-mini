@@ -58,8 +58,10 @@ sleeve and its two plates (the knee's) to test the fit before the rest.
 | Material | Parts | Notes |
 |---|---|---|
 | Nylon-carbon (PA6-CF or PAHT-CF), printed dry | pelvis, hip roll and pitch brackets, thighs, shins, ankle brackets, feet | the leg's loads; dry the filament first and print with a hardened steel nozzle (0.6 mm recommended) |
-| PETG, white | torso frame, shoulder brackets and yokes, upper arms, forearms, neck yoke, head frame; the shells but those in black | |
-| PETG, black | palms and jaws; the hip girdle, the abdomen's bands, the head's face panel and side pods | |
+| PETG, white | torso frame, shoulder brackets and yokes, upper arms, forearms, neck yoke, head frame | screwed to the servos or beside the computer: not PLA, which softens from 55-60 °C, below the case temperature of a hard-working servo (its overheat cutoff is about 70 °C), and cracks in a fall; nylon-carbon does instead |
+| PETG, black | palms and jaws | as the white PETG parts |
+| PETG or PLA, white | the shells but those in black | they carry no load; PLA's snap hooks are brittle and may crack after many fittings, so keep a spare or two |
+| PETG or PLA, black | the hip girdle, the abdomen's bands, the head's face panel and side pods | as the white shells |
 | TPU 95A | foot soles, the four finger pads (`finger_pad.stl`) | glued on |
 
 The STLs are generated, not kept in the repository: `python -m cad.export` writes one per part to
