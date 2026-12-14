@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marvin Mini · BOM checklist</title>
+<style>
+:root {color-scheme:light; --ink:#19332c; --green:#206b4b; --muted:#54685f; --line:#d8e3da; --paper:#fafcf9; font:15px/1.45 "Inter","Segoe UI",sans-serif;color:var(--ink);background:#edf2eb}
+* {box-sizing:border-box}
+body {margin:0}
+main {width:min(1160px,100%);margin:auto;padding:38px 24px 60px}
+header {background:#153f33;color:white;border-radius:15px;padding:32px 36px}
+h1 {font-size:clamp(28px,4vw,44px);letter-spacing:-.045em;line-height:1.1;margin:0 0 24px}
+.summary,.tools,.filters,.tabs {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.summary {gap:24px;font-size:14px;color:#d3ecdb}
+progress {height:9px;width:180px;border:none;border-radius:8px;overflow:hidden;appearance:none;background:#3f6256;color:#a4dcb4}
+progress::-webkit-progress-bar {background:#3f6256}
+progress::-webkit-progress-value {background:#a4dcb4}
+progress::-moz-progress-bar {background:#a4dcb4}
+.tools {justify-content:space-between;margin:18px 0 26px}
+button,input,select {font:inherit;color:inherit}
+button,select,input[type=search],input[type=text] {border:1px solid #bdcec2;border-radius:7px;background:white;padding:8px 12px}
+button,select,input[type=checkbox],summary {cursor:pointer}
+button:hover {background:#e8f0e8}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible {outline:3px solid #659d74;outline-offset:2px}
+#notice {font-size:13px;color:var(--muted)}
+.tools button {font-size:13px}
+.panel {background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.filters {justify-content:space-between;padding:18px;border-bottom:1px solid var(--line)}
+.tabs {background:#e8efe7;border-radius:8px;padding:3px;gap:3px}
+.tabs button {border:0;background:transparent;color:var(--muted);font-weight:600}
+.tabs button[aria-pressed=true] {background:white;color:var(--ink);box-shadow:0 1px 4px #17382020}
+.inputs {display:flex;gap:8px;flex-wrap:wrap}
+input[type=search] {width:200px}
+.scroll {overflow:auto}
+table {width:100%;border-collapse:collapse;text-align:left;table-layout:fixed}
+th {font-size:12px;color:var(--muted);background:#f2f6f0;padding:11px 12px}
+td {padding:12px;border-top:1px solid var(--line);vertical-align:middle}
+th:first-child,td:first-child {padding-left:20px}
+th:first-child {width:42%}
+th:nth-child(2) {width:10%}
+th:nth-child(3),th:nth-child(4) {width:9%}
+th:nth-child(n+2):nth-child(-n+4),td:nth-child(n+2):nth-child(-n+4) {text-align:center}
+.group,.spare {display:block;color:var(--muted);font-size:12px}
+details summary {font-weight:600;overflow-wrap:anywhere}
+details p {font-size:13px;color:var(--muted);margin:7px 0 0;overflow-wrap:anywhere}
+input[type=checkbox] {accent-color:var(--green);width:20px;height:20px;vertical-align:middle}
+input[type=text] {width:100%;background:#fff;font-size:13px}
+tr.received {background:#edf6ef}
+#empty {text-align:center;color:var(--muted);padding:30px}
+footer {display:flex;justify-content:space-between;align-items:start;gap:20px;margin:12px 4px;color:var(--muted);font-size:13px}
+footer details {max-width:600px}
+@media(max-width:760px){
+ main {padding:14px 10px 30px}header {padding:22px}.summary {gap:12px}.tools {gap:6px}.filters {padding:12px;gap:10px}
+ table {min-width:610px}th:first-child {width:35%}th:nth-child(3),th:nth-child(4){width:11%}
+ td {padding:9px}footer {flex-direction:column;gap:8px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Marvin Mini BOM checklist</h1>
+<div class="summary"><progress id="progress" aria-label="All BOM items in hand"></progress><strong id="total"></strong><span id="waiting"></span></div></header>
+<div class="tools"><span role="status" id="notice">Start the local checklist with python tools/bom/checklist.py and open the address it prints.</span>
+<div><button id="retry" type="button" hidden>Retry save</button> <button id="backup" disabled type="button">Back up progress</button> <button id="restore" disabled type="button">Restore backup</button><input id="file" type="file" accept=".json,application/json" hidden></div></div>
+<section class="panel" aria-label="Inventory">
+<div class="filters"><div class="tabs" role="group" aria-label="Item type"><button data-type="buy" aria-pressed="true"></button><button data-type="make" aria-pressed="false"></button></div>
+<div class="inputs"><input id="search" type="search" placeholder="Search items…" aria-label="Search items">
+<select id="status" aria-label="Filter by progress"><option value="">All statuses</option><option value="needed">Still needed</option><option value="waiting">Ordered, awaiting arrival</option><option value="received">In hand</option></select></div></div>
+<div class="scroll"><table><thead><tr><th scope="col">Item</th><th scope="col">Qty</th><th scope="col">Ordered</th><th scope="col">In hand</th><th scope="col">Your notes</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="empty" hidden>No matching items.</div></section>
+<footer><span id="count"></span><details><summary>How to maintain this checklist</summary><p>Check Ordered when you place an order and In hand when you have the quantity you need. Use notes for partial deliveries. For parts you print yourself, check In hand once printed.</p><p>Progress saves to <code>bom/checklist.local.json</code> in this checkout. Back up and restore progress to move it to another checkout. Reload the page after the BOM changes.</p></details></footer>
+</main>
+<script>
+'use strict';
+let items = [];
+const storageKey = 'marvin-bot-mini.bom-checklist.v1';
+const $ = id => document.getElementById(id);
+const groups = document.querySelectorAll('button[data-type]');
+let type = 'buy';
+let updates = Object.create(null);
+let pending = {};
+let saving = false;
+function unpack(text) {
+  const data = JSON.parse(text);
+  if (data?.format !== storageKey || !data.items || typeof data.items !== 'object' || Array.isArray(data.items)) throw Error('Invalid backup');
+  for (const [key, v] of Object.entries(data.items)) {
+    if (!/^(buy|make)\/.+/.test(key) || !v || typeof v.ordered !== 'boolean' || typeof v.inHand !== 'boolean' || typeof v.note !== 'string') throw Error('Invalid item');
+  }
+  return data.items;
+}
+function packed() { return JSON.stringify({format:storageKey, items:updates}, null, 2); }
+function state(item) { return updates[item.key] ?? {ordered:false, inHand:false, note:''}; }
+function save(changes) {
+  for (const [key, fields] of Object.entries(changes)) {
+    updates[key] = {...state({key}), ...fields};
+    pending[key] = {...pending[key], ...fields};
+  }
+  flush();
+}
+async function flush() {
+  if (saving) return;
+  saving = true;
+  $('retry').hidden = true;
+  try {
+    while (Object.keys(pending).length) {
+      const batch = pending;
+      pending = {};
+      $('notice').textContent = 'Saving progress…';
+      try {
+        const response = await fetch('/api/progress', {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(batch)
+        });
+        if (!response.ok) throw Error('Save failed');
+      } catch {
+        for (const key of Object.keys(batch)) pending[key] = {...batch[key], ...pending[key]};
+        $('notice').textContent = 'Save failed. Restart the local server and retry, or back up your progress.';
+        $('retry').hidden = false;
+        return;
+      }
+    }
+    $('notice').textContent = 'Saved to bom/checklist.local.json';
+  } finally { saving = false; }
+}
+$('retry').addEventListener('click',flush);
+window.addEventListener('beforeunload', event => {
+  if (saving || Object.keys(pending).length) { event.preventDefault(); event.returnValue = ''; }
+});
+function phase(s) { return s.inHand ? 'received' : s.ordered ? 'waiting' : 'needed'; }
+function summary() {
+  const received = items.filter(i => state(i).inHand).length;
+  $('progress').max = items.length; $('progress').value = received;
+  $('total').textContent = received+' of '+items.length+' items in hand';
+  $('waiting').textContent = items.filter(i => phase(state(i)) === 'waiting').length+' awaiting arrival';
+}
+function elem(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function row(item) {
+  const s = state(item), tr = elem('tr');
+  tr.dataset.key = item.key; tr.classList.toggle('received', s.inHand);
+  const info = tr.insertCell();
+  info.append(elem('span',item.group,'group'));
+  const details = elem('details');
+  const title = item.name.split(/[:,;]/,1)[0];
+  details.append(elem('summary',title),elem('p',item.name === title ? item.key.split('/')[1] : item.name));
+  if (item.detail) details.append(elem('p',item.detail));
+  info.append(details);
+  const qty = tr.insertCell(); qty.textContent = item.qty;
+  if (item.spares) qty.append(elem('span','+'+item.spares+' spare','spare'));
+  for (const [field,label] of [['ordered','Ordered'],['inHand','In hand']]) {
+    const box = elem('input'); box.type = 'checkbox'; box.checked = s[field];
+    box.setAttribute('aria-label',label+' — '+item.name);
+    box.addEventListener('change', () => {
+      save({[item.key]:{[field]:box.checked}});
+      tr.classList.toggle('received',state(item).inHand);
+      if ($('status').value) render(); else summary();
+    });
+    tr.insertCell().append(box);
+  }
+  const note = elem('input'); note.type = 'text'; note.value = s.note; note.placeholder = 'Add note…';
+  note.setAttribute('aria-label','Notes — '+item.name);
+  note.addEventListener('input', () => save({[item.key]:{note:note.value}}));
+  tr.insertCell().append(note);
+  return tr;
+}
+function render() {
+  const q = $('search').value.trim().toLowerCase(), filter = $('status').value;
+  const visible = items.filter(i => i.key.startsWith(type+'/') && (!filter || phase(state(i)) === filter) &&
+    [i.key,i.group,i.name,i.detail].join(' ').toLowerCase().includes(q));
+  $('rows').replaceChildren(...visible.map(row)); $('empty').hidden = visible.length !== 0;
+  $('count').textContent = visible.length+' '+(type === 'buy' ? 'purchased item' : 'printed part')+(visible.length === 1 ? '' : 's')+' shown';
+  summary();
+}
+$('search').addEventListener('input',render); $('status').addEventListener('change',render);
+$('backup').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([packed()],{type:'application/json'}));
+  const link = elem('a'); link.href=url; link.download='marvin-mini-progress-'+new Date().toISOString().slice(0,10)+'.json';
+  link.click(); setTimeout(() => URL.revokeObjectURL(url),1000);
+});
+$('restore').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', async () => {
+  const file=$('file').files[0]; if (!file) return;
+  try {
+    const restored=unpack(await file.text());
+    if (confirm('Apply saved checkboxes and notes from this backup? Matching entries will use the backed-up values.')) {
+      save(restored); render();
+    }
+  } catch { $('notice').textContent='This file is not a valid Marvin Mini progress backup.'; }
+  $('file').value='';
+});
+async function start() {
+  if (location.protocol === 'file:') return;
+  try {
+    const response = await fetch('/api/checklist');
+    if (!response.ok) throw Error('Load failed');
+    const data = await response.json();
+    items = data.catalog;
+    updates = data.items;
+    $('notice').textContent = 'Progress saves to bom/checklist.local.json';
+    $('backup').disabled = false;
+    $('restore').disabled = false;
+    for (const button of groups) {
+      const t = button.dataset.type;
+      button.textContent = (t === 'buy' ? 'Purchased' : 'Printed')+' · '+items.filter(i => i.key.startsWith(t+'/')).length;
+      button.addEventListener('click', () => { type=t; for (const b of groups) b.setAttribute('aria-pressed',String(b === button)); render(); });
+    }
+    render();
+  } catch {
+    $('notice').textContent = 'Could not load the BOM or local progress. Check the files and reload.';
+  }
+}
+start();
+</script>
+</body>
+</html>

@@ -17,6 +17,18 @@ build. It has these sheets:
   STLs go to `outputs/stl/`). CI checks that it is current. Its Status and Build notes columns
   are yours, and the export keeps them.
 
+## Track your build
+
+From the repository root, with the project's Python environment active, run
+`python tools/bom/checklist.py` and open the loopback address it prints. Leave the process
+running while you use the checklist. It reads the current workbook on each page load.
+
+Mark bought and printed items **Ordered** or **In hand**, and use notes for partial quantities.
+Progress saves automatically in `bom/checklist.local.json` for this checkout. The HTML and BOM
+are shared project files. Git ignores local progress and exported checklist backups.
+To move progress between checkouts, use **Back up progress** and **Restore backup**.
+The tracker can also restore a JSON backup from the earlier browser-only checklist.
+
 ## Editing
 
 `tools/bom/book.py` (Marvin Bot's tool, without its Lite column) keeps the workbook consistent.

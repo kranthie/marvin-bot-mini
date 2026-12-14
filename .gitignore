@@ -19,3 +19,12 @@ bench/data/
 
 # Vendor CAD fetched by scripts (not redistributable)
 cad/vendor/
+
+# Personal BOM tracker
+/bom/marvin-mini-personal-checklist.html
+/tools/bom/refresh_personal_checklist.py
+
+# Local progress, temporary saves and exported checklist backups
+/bom/checklist.local.json
+/bom/checklist.local.json.*
+marvin-mini-progress-*.json
