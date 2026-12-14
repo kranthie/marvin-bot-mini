@@ -27,6 +27,7 @@ training model with the shells:
 Usage (in the ProtoMotions environment, after setup_protomotions.py --covers):
   python sim/motion/check_feasibility.py <motions.pt>
   python sim/motion/check_feasibility.py <motions.pt> --clip wave_both   # frame by frame
+  python sim/motion/check_feasibility.py <motions.pt> --reject-collisions
 """
 
 import argparse
@@ -291,6 +292,11 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("motions", type=Path)
     ap.add_argument("--clip", help="one clip, frame by frame")
+    ap.add_argument(
+        "--reject-collisions",
+        action="store_true",
+        help="exit with failure if self-collision boxes overlap by at least 2 mm",
+    )
     args = ap.parse_args()
     lib = torch.load(args.motions, weights_only=False, map_location="cpu")
     mod = Model()
@@ -299,10 +305,12 @@ def main() -> None:
         f"{'clip':15} {'unbal':>6} {'max':>5} {'>avail':>6} {'>60%':>5}"
         f" {'peak torque':>24} {'rms/rated':>24}  limits, collisions"
     )
+    checked, collisions = 0, []
     for i, f in enumerate(lib["motion_files"]):
         name = re.sub(r"^(soma|proto)_|_keypoints.*$", "", Path(f).stem)
         if args.clip and name != args.clip:
             continue
+        checked += 1
         s, n = int(lib["length_starts"][i]), int(lib["motion_num_frames"][i])
         dt = float(lib["motion_dt"][i])
         sl = slice(s, s + n)
@@ -324,6 +332,7 @@ def main() -> None:
             notes.append("at " + ", ".join(f"{j} {c:.0%}" for j, c in r["at"].items()))
         if r["coll"]:
             notes.append("hits " + ", ".join(f"{p} {c:.0%}" for p, c in r["coll"].items()))
+            collisions.append(name)
         if r["sink"] > SINK:
             notes.append(f"sinks {100 * r['sink']:.1f}cm")
         if r["lifted"] > 0.05:
@@ -346,6 +355,10 @@ def main() -> None:
         " the held-pose rule;"
         " at: share of frames within 2° of a joint limit"
     )
+    if not checked:
+        sys.exit(f"No matching clips in {args.motions}")
+    if args.reject_collisions and collisions:
+        sys.exit(f"Self-collisions in {len(collisions)}/{checked} clips: {', '.join(collisions)}")
 
 
 if __name__ == "__main__":

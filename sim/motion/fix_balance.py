@@ -16,6 +16,11 @@ it is. Run it between the retarget and the
 conversion to ProtoMotions' format, which computes the bodies from the joint angles. Edits the
 .npz files in place.
 
+With --thigh-clearance the solve also separates the covered torso and thigh collision boxes.
+Outside a stance the solve targets the original moving foot poses. It smooths the corrections
+over four frames and reapplies the retargeter's joint speed limits. Check the final NPZs with
+cad.check_thigh_clearance and the converted library with check_feasibility.py --reject-collisions.
+
 Usage (in the ProtoMotions environment, after setup_protomotions.py --covers):
   python sim/motion/fix_balance.py /path/to/ProtoMotions <retargeted dir>
 """
@@ -31,7 +36,9 @@ from scipy.ndimage import gaussian_filter1d
 from scipy.optimize import least_squares
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fit_servos import rate_limit  # noqa: E402
 from retarget_mini import MARGIN as RANGE_MARGIN  # noqa: E402
+from retarget_mini import SPEED_SHARE, servo_speed  # noqa: E402
 
 FEET = ("left_foot_link", "right_foot_link")
 LEG = tuple(
@@ -45,6 +52,7 @@ DOWN = 0.025  # m, a foot below its standing height plus this is down
 STILL = 0.1  # m/s, and they and the pelvis moving slower than this: the frame is a stance
 LEVEL = 0.003  # m, a stance foot further than this from its standing height is moved to it
 SMOOTH = 2.0  # frames, the time smoothing of the changes (Gaussian sigma)
+THIGH_CLEARANCE = 0.012  # m between the box proxies; check the resulting poses on the CAD
 
 
 def quat_mul(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -73,6 +81,19 @@ class Pose:
         self.feet = [m.body(n).id for n in FEET]
         # the middle of each foot's sole in its frame (the collision box's centre)
         self.sole = [m.geom_pos[np.flatnonzero(m.geom_bodyid == b)[0]] for b in self.feet]
+        torso_geoms = np.flatnonzero(m.geom_bodyid == m.body("torso_link").id)
+        thighs = [m.body(f"{s}_thigh_link").id for s in ("left", "right")]
+        self.thigh_pairs = [
+            (t, b) for t in np.flatnonzero(np.isin(m.geom_bodyid, thighs)) for b in torso_geoms
+        ]
+
+    def thigh_gaps(self) -> np.ndarray:
+        return np.array(
+            [
+                mujoco.mj_geomDistance(self.m, self.d, t, b, THIGH_CLEARANCE + 0.002, None)
+                for t, b in self.thigh_pairs
+            ]
+        )
 
     def set(self, pos, wxyz, q, x=None):
         """Pose the model; x = [forward shift, height shift, pitch, 12 leg joints]."""
@@ -106,58 +127,74 @@ class Pose:
         return np.array([rel @ fwd, rel @ np.array([-fwd[1], fwd[0]])])
 
 
-def fix(pose: Pose, pos, wxyz, q, fps: float) -> tuple[np.ndarray, np.ndarray, int, np.ndarray]:
+def fix(
+    pose: Pose, pos, wxyz, q, fps: float, thigh_clearance: bool = False
+) -> tuple[np.ndarray, np.ndarray, int, np.ndarray]:
     """Per-frame changes [forward, height, pitch, 12 leg joint deltas], the double-support
     frames, how many were changed, and the feet's standing heights."""
     n = len(q)
     feet = []
+    close = np.zeros(n, dtype=bool)
     for i in range(n):
         pose.set(pos[i], wxyz[i], q[i])
         feet.append([pose.d.xpos[b].copy() for b in pose.feet])
+        if thigh_clearance:
+            close[i] = pose.thigh_gaps().min() < THIGH_CLEARANCE
     feet = np.array(feet)  # (n, 2, 3)
     speed = np.linalg.norm(np.gradient(feet[..., :2], 1.0 / fps, axis=0), axis=-1)
     # both feet down and still: a stance the robot holds, where the centre of mass must stay over
     # the feet (in walking it leaves them, as it should)
     pelvis = np.linalg.norm(np.gradient(pos[:, :2], 1.0 / fps, axis=0), axis=-1)
     still = (speed < STILL).all(axis=1) & (pelvis < STILL)
-    if not still.any():
-        return np.zeros((n, 15)), still, 0, np.zeros(2)
     # the feet's standing height: where they are in the still frames with the pelvis highest,
     # the lower of the two (each at its own, a foot the retarget left hovering through the clip,
     # 1.1 cm in the drink, counted as standing)
-    tall = still & (pos[:, 2] >= np.median(pos[still, 2]))
-    level = np.full(2, np.median(feet[tall, :, 2], axis=0).min())
+    level = np.zeros(2)
+    if still.any():
+        tall = still & (pos[:, 2] >= np.median(pos[still, 2]))
+        level[:] = np.median(feet[tall, :, 2], axis=0).min()
     down = still & (feet[..., 2] < level + DOWN).all(axis=1)
     delta = np.zeros((n, 15))
     changed = 0
-    for i in np.flatnonzero(down):
+    # Deep folds allow several leg configurations for the same pair of soles. Keep nearby
+    # frames on similar solutions and limit abrupt changes in pelvis height.
+    max_rise = 0.03 if thigh_clearance else 0.1
+    leg_weight = 0.8 if thigh_clearance else 0.1
+    for i in np.flatnonzero(down | close):
         pose.set(pos[i], wxyz[i], q[i])
         c = pose.com_offset()
         sunk = np.abs(feet[i, :, 2] - level).max()
-        if abs(c[0]) <= MARGIN and abs(c[1]) <= SIDE and sunk <= LEVEL:
+        if not close[i] and abs(c[0]) <= MARGIN and abs(c[1]) <= SIDE and sunk <= LEVEL:
             continue
         target = pose.feet_pose()
-        target[[2, 14]] = level  # the feet's heights, in [position, rotation matrix] x 2
+        if down[i]:
+            target[[2, 14]] = level  # the feet's heights, in [position, rotation matrix] x 2
         x0 = np.r_[0.0, 0.0, 0.0, q[i, pose.leg]]
+        previous = delta[i - 1] if i and thigh_clearance else np.zeros_like(x0)
 
-        def residual(x, i=i, target=target, x0=x0):
+        def residual(x, i=i, target=target, x0=x0, previous=previous):
             pose.set(pos[i], wxyz[i], q[i], x)
             c = pose.com_offset()
             return np.r_[
                 30.0 * (pose.feet_pose() - target),
-                100.0 * max(abs(c[0]) - MARGIN, 0.0),
-                100.0 * max(abs(c[1]) - SIDE, 0.0),
+                100.0 * np.maximum(np.abs(c) - [MARGIN, SIDE], 0.0) * down[i],
+                200.0 * np.maximum(THIGH_CLEARANCE - pose.thigh_gaps(), 0.0)
+                if thigh_clearance
+                else [],
                 [1.0, 3.0, 0.3] * x[:3],  # prefer shifting back over rising
-                0.1 * (x[3:] - x0[3:]),
+                leg_weight * (x[3:] - x0[3:]),
+                0.3 * (x - x0 - previous) if thigh_clearance else [],
             ]
 
-        lo = np.r_[-0.1, -0.1, -0.6, pose.lo]
-        hi = np.r_[0.1, 0.1, 0.6, pose.hi]
-        sol = least_squares(residual, np.clip(x0, lo, hi), bounds=(lo, hi), x_scale="jac")
+        lo = np.r_[-0.1, -max_rise, -0.6, pose.lo]
+        hi = np.r_[0.1, max_rise, 0.6, pose.hi]
+        sol = least_squares(
+            residual, np.clip(x0 + previous, lo, hi), bounds=(lo, hi), x_scale="jac"
+        )
         delta[i] = sol.x - x0
         changed += 1
     # smooth the changes in time, which also fades them in and out
-    delta = gaussian_filter1d(delta, SMOOTH, axis=0, mode="nearest")
+    delta = gaussian_filter1d(delta, 4.0 if thigh_clearance else SMOOTH, axis=0, mode="nearest")
     return delta, down, changed, level
 
 
@@ -165,6 +202,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("protomotions", type=Path)
     ap.add_argument("retargeted", type=Path)
+    ap.add_argument("--thigh-clearance", action="store_true", help="keep thighs clear of the torso")
     a = ap.parse_args()
     assets = a.protomotions / "protomotions/data/assets"
     m = mujoco.MjModel.from_xml_path(str(assets / "mjcf/marvin_bot_mini.xml"))
@@ -173,6 +211,8 @@ def main() -> None:
         n for n, t in re.findall(r'<joint name="([^"]+)" type="([^"]+)"', text) if t != "fixed"
     ]
     pose = Pose(m, order)
+    if a.thigh_clearance:
+        vmax = SPEED_SHARE * np.array([servo_speed(n) for n in order])
     for path in sorted(a.retargeted.glob("*_retargeted.npz")):
         if "getup" in path.name:  # lying, the feet are down and still too: left as is
             continue
@@ -185,21 +225,28 @@ def main() -> None:
             pose.set(pos[i], wxyz[i], q[i])
             before.append(pose.com_offset())
             feet_before.append([pose.d.xpos[b][2] for b in pose.feet])
-        delta, down, changed, level = fix(pose, pos, wxyz, q, float(d["fps"]))
+        delta, down, changed, level = fix(pose, pos, wxyz, q, float(d["fps"]), a.thigh_clearance)
         if not changed:
             continue
-        after, feet_after = [], []
         for i in range(len(q)):
             x = np.r_[delta[i, :3], np.clip(q[i, pose.leg] + delta[i, 3:], pose.lo, pose.hi)]
             pose.set(pos[i], wxyz[i], q[i], x)
             pos[i], wxyz[i] = pose.d.qpos[:3], pose.d.qpos[3:7]
             q[i, pose.leg] = x[3:]
+        if a.thigh_clearance:
+            q = rate_limit(q, vmax, 1.0 / float(d["fps"]))
+        after, feet_after = [], []
+        for i in range(len(q)):
+            pose.set(pos[i], wxyz[i], q[i])
             after.append(pose.com_offset())
             feet_after.append([pose.d.xpos[b][2] for b in pose.feet])
         d["base_frame_pos"] = pos.astype(np.float32)
         d["base_frame_wxyz"] = wxyz.astype(np.float32)
         d["joint_angles"] = q.astype(np.float32)
         np.savez(path, **d)
+        if not down.any():
+            print(f"{path.name}: adjusted {changed} moving frames for thigh clearance")
+            continue
         b = np.abs(np.array(before)[down]).max(axis=0)
         f = np.abs(np.array(after)[down]).max(axis=0)
         sunk_before = np.abs(np.array(feet_before)[down] - level).max()

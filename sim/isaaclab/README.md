@@ -11,7 +11,8 @@ Marvin Bot Mini's Isaac Lab 3.0 package: the articulation config with the servo 
 | `../mujoco/check_getup.py` | The MuJoCo check of an exported get-up policy: dropped face down and face up, does it stand within the torque rule |
 | `check_stairs.py` | Isaac Lab's own stairs check of a rough-ground checkpoint: how many robots climb out of a stair pit at one step height (cross-checks the MuJoCo one) |
 | `export_policy.py` | Exports a checkpoint to `policy.onnx` plus `policy.json` (joint order, default pose, action scale, observation layout) |
-| `../mujoco/check_policy.py` | The MuJoCo cross-check of an exported policy with the same servo model: walk, turn, stop, fast walk or steps; `--render` saves an animation |
+| `scale_walk_commands.py` | Builds a separate ONNX export with calibrated forward, sideways and yaw commands |
+| `../mujoco/check_policy.py` | Cross-checks a walking policy in MuJoCo. `--all-directions` adds reverse walking, right sidestepping and clockwise turning. `--summary` saves results as JSON and `--render` saves an animation |
 
 ## The servo actuator
 
@@ -94,6 +95,45 @@ python sim/mujoco/check_policy.py <IsaacLab>/logs/rsl_rl/marvin_bot_mini_flat/<r
 
 A run takes about 0.47 s an iteration on the GPU above (about 25 minutes for 3000), with rsl_rl's
 default seed. Trained policies are not committed.
+
+### Flat-ground command calibration
+
+Flat v9c consistently walks and sidesteps faster than requested on the 4.23 kg model with
+shells. Multiplying the policy's forward and sideways command inputs by 0.90 and 0.85
+improved tracking. Yaw gain is 1.00. The scaling is part of the exported graph, so callers
+continue to send the desired speed in m/s and yaw rate in rad/s. The network weights are
+those of flat v9c.
+
+From the repository root, use Python with `onnx` and `numpy` (both ship in the Isaac Lab
+environment) to write the calibrated export to a new directory. Then run the checker with
+this repository's simulation dependencies.
+
+```bash
+python sim/isaaclab/scale_walk_commands.py <v9c-export> outputs/walking/v9c-calibrated --gains 0.90 0.85 1
+python sim/mujoco/check_policy.py outputs/walking/v9c-calibrated --all-directions --covers --summary walk.json
+```
+
+Both exports passed ten development trials with and without shells at 11.1 V / 10 ms
+(sensor-noise seeds 0–2), 10.5 V / 20 ms and 12.6 V / 5 ms (seed 0 for both).
+The empty-pack trials included `--fast 0.3`. Flat v10 passed eight of ten, exceeding the
+50 ms burst limit with a 52 ms left-knee burst on the full pack, with and without shells.
+
+For the held-out comparison, seeds 3–5 ran at all three voltage/delay settings with both
+shell configurations. The table averages the absolute difference between the commanded and
+measured speed over segments commanding that axis. Velocity is measured during the second
+half of each segment. Torque metrics include the transitions.
+
+| Held-out MuJoCo result | Flat v9c | Flat v9c with command calibration |
+| --- | ---: | ---: |
+| Trials passing all tracking and torque checks | 18/18 | 18/18 |
+| Forward/reverse speed error (m/s) | 0.0324 | 0.0155 |
+| Sideways speed error (m/s) | 0.0220 | 0.0085 |
+| Yaw rate error (rad/s) | 0.0543 | 0.0536 |
+| Longest continuous burst above the torque rule | 48 ms | 40 ms |
+| Highest segment RMS torque as a share of rated | 69.6% | 69.0% |
+
+The calibration covers the tested flat-ground commands on the provisional servo model.
+Repeat the comparison once bench measurements replace the datasheet constants.
 
 ## Getting up
 

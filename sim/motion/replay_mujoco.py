@@ -8,9 +8,11 @@ voltage (--voltage) and command delay (--delay-ms): the servo's firmware loop an
 which Newton's built-in PD only approximates. Adapted from Marvin Bot's replay. The
 observations are built as ProtoMotions' deployment/test_tracker_mujoco.py builds them (its
 deployment helpers are imported from the checkout), plus the torso's position in the world,
-which this tracker reads (EXPERIMENT_ALL in setup_protomotions.py): MuJoCo's ground truth here,
-an odometry estimate on the robot. Sensor noise (--noise, a fraction of the walking check's
-level) goes on the joint angles and speeds and the pelvis rate.
+which this tracker reads (EXPERIMENT_ALL in setup_protomotions.py). The default uses ground
+truth. With --odometry feet the policy gets a flat-ground estimate from the simulated pelvis
+orientation and joint encoders. Ground-truth translation scores the estimate. Sensor noise
+(--noise, a fraction of the walking check's level) goes on the joint angles and speeds and
+the pelvis rate.
 
 Each clip starts on its reference's first frame and plays to its end. The rollout is written in
 ProtoMotions' motion-library format, so sim/motion/check_tracking.py scores it as it scores a
@@ -54,8 +56,10 @@ from deployment.tracker_inputs import (  # noqa: E402
     get_tracker_input_requirements,
     init_tracker_alignment,
 )
+from mirror_skills import JointMirror, SagittalPlane, mirror_policy_inputs  # noqa: E402
 from setup_protomotions import NAME, URDF, V_NOMINAL, joint_specs, mjcf  # noqa: E402
 
+from sim.motion.foot_odometry import FootOdometry  # noqa: E402
 from sim.servo_model import joint_servos, servo_torque  # noqa: E402
 
 FELL = 0.10  # m below the reference's pelvis height: fallen (ProtoMotions' 0.25 m, scaled)
@@ -91,6 +95,17 @@ def main() -> None:
     ap.add_argument("motions")
     ap.add_argument("out")
     ap.add_argument("--noise", type=float, default=0.5, help="fraction of the walking check's")
+    ap.add_argument("--odometry", choices=("truth", "feet"), default="truth")
+    ap.add_argument(
+        "--mirror-policy",
+        action="store_true",
+        help="track opposite-hand references using a reflected v8b policy",
+    )
+    ap.add_argument(
+        "--reference-grip",
+        action="store_true",
+        help="command both grippers from the clip's aperture schedule",
+    )
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--clips", nargs="*", help="clip indices (default: all)")
     ap.add_argument("--voltage", type=float, default=V_NOMINAL, help="pack voltage, V")
@@ -126,6 +141,16 @@ def main() -> None:
     vadr = np.array([model.jnt_dofadr[model.joint(n).id] for n in names])
     aid = np.array([model.actuator(n).id for n in names])
     bid = np.array([model.body(b).id for b in bodies])
+    joint_map = (
+        JointMirror(names, np.array([model.joint(n).axis for n in names]))
+        if args.mirror_policy
+        else None
+    )
+    grippers = (
+        [names.index(f"{side}_gripper") for side in ("left", "right")]
+        if args.reference_grip
+        else []
+    )
     torso = bid[anchor]
     rng = np.random.default_rng(args.seed)
 
@@ -153,32 +178,61 @@ def main() -> None:
         data.qpos[3:7] = f0["body_rot"][0][[3, 0, 1, 2]]
         data.qpos[qadr] = f0["dof_pos"]
         mujoco.mj_forward(model, data)
+        odom = FootOdometry(model, qadr, torso) if args.odometry == "feet" else None
+        if odom:
+            anchor_pos, anchor_quat = odom.update(data.qpos[3:7], data.qpos[qadr])
+            origin_delta = anchor_pos - data.xpos[torso]
+            max_xy_error = 0.0
+        else:
+            anchor_pos, anchor_quat = data.xpos[torso], data.xquat[torso]
         align = init_tracker_alignment(
-            robot_anchor_pos=data.xpos[torso],
-            robot_anchor_rot=xyzw(data.xquat[torso]),
+            robot_anchor_pos=anchor_pos,
+            robot_anchor_rot=xyzw(anchor_quat),
             motion_anchor_pos=f0["body_pos"][anchor],
             motion_anchor_rot=f0["body_rot"][anchor],
         )
+        if joint_map:
+            plane = SagittalPlane(anchor_pos, xyzw(data.qpos[3:7]))
         prev = None
         pending = [data.qpos[qadr].copy()] * lag  # servo targets in flight on the bus
         peak, heat, fell = np.zeros(len(names)), np.zeros(len(names)), None
         off = np.zeros(len(bid))  # each body's largest distance from its reference
         pos, rot, q = [], [], []
         for k in range(player.total_frames):
+            # mj_step integrates qpos after updating xpos. Refresh both at time k * control_dt.
+            mujoco.mj_kinematics(model, data)
+            now = player.get_state_at_frame(k)
+            pos.append(data.xpos[bid].copy())
+            rot.append(xyzw(data.xquat[bid]))
+            q.append(data.qpos[qadr].copy())
+            if fell is None and now["body_pos"][0][2] - data.qpos[2] > FELL:
+                fell = k * control_dt
+            gap = local(pos[-1], rot[-1][0]) - local(
+                np.asarray(now["body_pos"]), np.asarray(now["body_rot"])[0]
+            )
+            off = np.maximum(off, np.linalg.norm(gap, axis=1))
             noise = args.noise
             nj = len(names)
             dof_pos = data.qpos[qadr] + noise * SENSOR_NOISE["joint_pos"] * rng.uniform(-1, 1, nj)
             dof_vel = data.qvel[vadr] + noise * SENSOR_NOISE["joint_vel"] * rng.uniform(-1, 1, nj)
             ang = data.qvel[3:6] + noise * SENSOR_NOISE["base_ang_vel"] * rng.uniform(-1, 1, 3)
+            if odom:
+                anchor_pos, anchor_quat = odom.update(data.qpos[3:7], dof_pos)
+                xy_error = np.linalg.norm((anchor_pos - data.xpos[torso] - origin_delta)[:2])
+                max_xy_error = max(max_xy_error, xy_error)
+            else:
+                anchor_pos, anchor_quat = data.xpos[torso], data.xquat[torso]
+            if k == player.total_frames - 1:
+                break
             refs = align_future_motion_refs(player.get_future_references(k, future), align)
-            cur = player.get_state_at_frame(k)["body_pos"][anchor] - align.motion_anchor_start_pos
+            cur = now["body_pos"][anchor] - align.motion_anchor_start_pos
             ref_anchor = align.robot_anchor_start_pos + quat_rotate_np(align.heading_offset, cur)
             inputs = build_tracker_onnx_inputs(
                 onnx_input_names=[n for n in in_names if to_key[n] != "current.anchor_pos"],
                 onnx_name_to_key=to_key,
                 dof_pos=dof_pos.astype(np.float32),
                 dof_vel=dof_vel.astype(np.float32),
-                anchor_rot=xyzw(data.xquat[torso]).astype(np.float32),
+                anchor_rot=xyzw(anchor_quat).astype(np.float32),
                 root_local_ang_vel=ang.astype(np.float32),
                 future_refs=refs,
                 anchor_body_index=anchor,
@@ -188,8 +242,14 @@ def main() -> None:
             )
             for n in in_names:
                 if to_key[n] == "current.anchor_pos":
-                    inputs[n] = data.xpos[torso][None].astype(np.float32)
+                    inputs[n] = anchor_pos[None].astype(np.float32)
+            if joint_map:
+                inputs = mirror_policy_inputs(inputs, to_key, joint_map, plane)
             target = session.run(out_names, inputs)[1][0]
+            if joint_map:
+                target = joint_map(target)
+            if grippers:
+                target[grippers] = now["dof_pos"][grippers]
             prev = target.copy()
             for _ in range(substeps):
                 pending.append(target)
@@ -202,18 +262,7 @@ def main() -> None:
                 peak = np.maximum(peak, np.abs(data.ctrl[aid]) / effort)
                 heat += np.square(data.ctrl[aid] / rated) / substeps
                 mujoco.mj_step(model, data)
-            pos.append(data.xpos[bid].copy())
-            rot.append(xyzw(data.xquat[bid]))
-            q.append(data.qpos[qadr].copy())
-            now = player.get_state_at_frame(k)
-            ref_z = now["body_pos"][0][2]
-            if fell is None and ref_z - data.qpos[2] > FELL:
-                fell = k * control_dt
-            gap = local(pos[-1], rot[-1][0]) - local(
-                np.asarray(now["body_pos"]), np.asarray(now["body_rot"])[0]
-            )
-            off = np.maximum(off, np.linalg.norm(gap, axis=1))
-        heat = np.sqrt(heat / player.total_frames)
+        heat = np.sqrt(heat / max(player.total_frames - 1, 1))
         hot, top = int(np.argmax(heat)), int(np.argmax(peak))
         label = Path(ref["motion_files"][ci]).name.split("__")[0]
         label = label.removeprefix("soma_").removeprefix("proto_").split("_keypoints")[0]
@@ -224,6 +273,10 @@ def main() -> None:
             f"{names[top]:>16} {peak[top]:4.0%} {names[hot]:>20} {heat[hot]:5.0%}",
             flush=True,
         )
+        if odom:
+            print(
+                f"  odometry XY error: max {100 * max_xy_error:.1f} cm, end {100 * xy_error:.1f} cm"
+            )
         if fell is not None:
             falls.append(label)
         elif off[far] > OFF:

@@ -51,3 +51,26 @@ def overlaps(urdf: Path) -> list[str]:
 @pytest.mark.parametrize("name", ["marvin_bot_mini", "marvin_bot_mini_covers"])
 def test_boxes_clear_where_the_parts_do(name):
     assert overlaps(ROOT / "description" / "urdf" / f"{name}.urdf") == []
+
+
+def test_retargeted_thigh_clearance_counts_frames_and_sides(tmp_path, capsys):
+    pytest.importorskip("trimesh")
+    from cad.check_thigh_clearance import ThighClearance
+
+    clearance = ThighClearance()
+    angles = np.zeros((3, len(clearance.order)))
+    angles[1, clearance.order.index("left_hip_pitch")] = np.radians(120)
+    angles[2, clearance.order.index("right_hip_pitch")] = np.radians(120)
+    path = tmp_path / "soma_deep_keypoints_retargeted.npz"
+    np.savez(path, joint_angles=angles)
+
+    assert clearance.check(path) == 2
+    assert "2/3 frames overlap, 2/3 above" in capsys.readouterr().out
+
+    # A truncated archive and a partial set of frames must both fail the check.
+    path.write_bytes(path.read_bytes()[:40])
+    assert clearance.check(path) != 0
+    assert "invalid retargeted NPZ" in capsys.readouterr().err
+    np.savez(path, joint_angles=angles[:1], base_frame_pos=np.zeros((3, 3)))
+    assert clearance.check(path) != 0
+    assert "same frames" in capsys.readouterr().err

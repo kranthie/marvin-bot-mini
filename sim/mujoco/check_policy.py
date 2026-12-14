@@ -21,10 +21,14 @@ gets to the top and down the other side; --steer turns the yaw command to hold t
 way (a policy that drifts off the stairs' side is otherwise not told apart from one that cannot
 climb). --save-torques FILE saves every joint's torque and speed at each physics step, with the
 segment each belongs to.
+--all-directions extends the flat script with reverse walking, a right sidestep and a clockwise
+turn. It also checks unintended motion on the uncommanded axes during flat-ground movement.
+--summary FILE writes segment speeds, torque metrics and failures as JSON.
 
 Usage:
   python sim/mujoco/check_policy.py <dir with policy.onnx and policy.json>
   python sim/mujoco/check_policy.py <dir> --fast 0.4 --voltage 10.5
+  python sim/mujoco/check_policy.py <dir> --all-directions --covers
   python sim/mujoco/check_policy.py <dir> --stairs 0.04 --steer
   MUJOCO_GL=egl python sim/mujoco/check_policy.py <dir> --render docs/media/walk.webp
   python sim/mujoco/check_policy.py <dir> --covers --scene walk.npz   # for tools/render_isaac.py
@@ -36,6 +40,7 @@ import argparse
 import json
 import re
 import sys
+from dataclasses import fields
 from pathlib import Path
 
 import mujoco
@@ -46,7 +51,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from sim.mujoco.model import COVERS_URDF, URDF  # noqa: E402
-from sim.servo_model import joint_servos, servo_torque  # noqa: E402
+from sim.servo_model import ServoParams, joint_servos, servo_torque  # noqa: E402
 
 PHYSICS_DT = 0.002
 AIR_MIN = 0.04  # s
@@ -65,6 +70,11 @@ SCRIPT = [
     ("walk and turn", 5.0, (0.2, 0.0, -0.4)),
     ("sidestep", 4.0, (0.0, 0.1, 0.0)),
     ("stop", 4.0, (0.0, 0.0, 0.0)),
+]
+OTHER_DIRECTIONS = [
+    ("reverse", 6.0, (-0.15, 0.0, 0.0)),
+    ("right sidestep", 4.0, (0.0, -0.1, 0.0)),
+    ("clockwise turn", 4.0, (0.0, 0.0, -0.6)),
 ]
 STAIRS = dict(start=0.5, steps=5, tread=0.12, platform=0.5, half=1.0)  # m; half: half the width
 STEER_GAIN, STEER_MAX = 2.0, 1.0  # --steer: yaw rate per rad of heading error, and its limit
@@ -189,9 +199,16 @@ def main() -> None:
         "--scene", type=Path, help="save the run as a scene file for tools/render_isaac.py"
     )
     ap.add_argument("--fast", type=float, help="add a walk at this speed, m/s")
-    ap.add_argument("--stairs", type=float, help="walk over stairs with this step height, m")
+    course = ap.add_mutually_exclusive_group()
+    course.add_argument("--stairs", type=float, help="walk over stairs with this step height, m")
+    course.add_argument(
+        "--all-directions",
+        action="store_true",
+        help="also test reverse, rightward and clockwise motion",
+    )
     ap.add_argument("--steer", action="store_true", help="on the stairs, hold the heading")
     ap.add_argument("--save-torques", type=Path, help="save joint torques and speeds (.npz)")
+    ap.add_argument("--summary", type=Path, help="write segment results and failures as JSON")
     ap.add_argument(
         "--noise",
         type=float,
@@ -208,6 +225,8 @@ def main() -> None:
     ap.add_argument("--delay-ms", type=float, default=10.0, help="servo command delay")
     args = ap.parse_args()
     script = list(STAIRS_SCRIPT if args.stairs else SCRIPT)
+    if args.all_directions:
+        script[-1:-1] = OTHER_DIRECTIONS
     if args.fast and not args.stairs:
         script.insert(-1, ("fast walk", 6.0, (args.fast, 0.0, 0.0)))
 
@@ -217,7 +236,10 @@ def main() -> None:
         how = "with" if args.covers else "without"
         print(f"note: trained on the {trained} model, checked {how} the shells")
     rng = np.random.default_rng(args.seed)
-    session = ort.InferenceSession(str(args.policy_dir / "policy.onnx"))
+    # One robot per process: thread-pool overhead dominates these small batch-one MLPs.
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 1
+    session = ort.InferenceSession(str(args.policy_dir / "policy.onnx"), options)
     in_name = session.get_inputs()[0].name
 
     servos = joint_servos()
@@ -225,22 +247,28 @@ def main() -> None:
     data = mujoco.MjData(model)
 
     # policy joint order (from the training backend) -> MuJoCo addresses
-    names = meta["joint_names"]
+    policy_names = meta["joint_names"]
+    # Older policies predate the wrists and grippers. Hold them at zero and include every
+    # installed actuator in the torque checks, keeping the exported observation order.
+    extra = [
+        model.actuator(i).name
+        for i in range(model.nu)
+        if model.actuator(i).name not in policy_names
+    ]
+    names = policy_names + extra
+    observed = slice(0, len(policy_names))
     qadr = np.array([model.jnt_qposadr[model.joint(n).id] for n in names])
     vadr = np.array([model.jnt_dofadr[model.joint(n).id] for n in names])
     aid = np.array([model.actuator(n).id for n in names])
-    default = np.array(meta["default_joint_pos"])
-    act_idx = np.array([names.index(n) for n in meta["action_joint_names"]])
-    # joints the policy was not trained with (the wrists and grippers, added after the walking
-    # policies) are held at zero by their servos
-    extra = [model.joint(i).name for i in range(model.njnt) if model.joint(i).name in servos]
-    extra = [n for n in extra if n not in names]
-    x_qadr = np.array([model.jnt_qposadr[model.joint(n).id] for n in extra], dtype=int)
-    x_vadr = np.array([model.jnt_dofadr[model.joint(n).id] for n in extra], dtype=int)
-    x_aid = np.array([model.actuator(n).id for n in extra], dtype=int)
-    x_params = [servos[n][1] for n in extra]
+    default = np.pad(meta["default_joint_pos"], (0, len(extra)))
+    act_idx = np.array([policy_names.index(n) for n in meta["action_joint_names"]])
     scale = meta["action_scale"]
-    params = [servos[n][1] for n in names]
+    params = ServoParams(
+        **{
+            f.name: np.array([getattr(servos[n][1], f.name) for n in names])
+            for f in fields(ServoParams)
+        }
+    )
     rated = np.array([servos[n][2]["rated_torque"] for n in names])
     # "peak" in the reports: stall at this supply voltage
     effort = np.array(
@@ -312,8 +340,8 @@ def main() -> None:
             "base_ang_vel": data.qvel[3:6],  # free joint angular velocity is in the body frame
             "projected_gravity": rot.T @ np.array([0.0, 0.0, -1.0]),
             "velocity_commands": cmd,
-            "joint_pos": data.qpos[qadr] - default,
-            "joint_vel": data.qvel[vadr],
+            "joint_pos": data.qpos[qadr[observed]] - default[observed],
+            "joint_vel": data.qvel[vadr[observed]],
             "actions": last_action,
         }
         for key, amp in SENSOR_NOISE.items():  # uniform, like the training corruption
@@ -387,10 +415,12 @@ def main() -> None:
         return float(np.clip(min(up, down), 0, n) * args.stairs)
 
     failures, fell, beside = [], False, False
+    results = []
     log = {k: [] for k in ("torque", "speed", "segment")}
     # stair rise is measured from the pelvis's walking height on the flat approach (from its
     # standing height it would count the dip of walking against the climb)
     approach, top_z, z_start = [], 0.0, data.qpos[2]
+    run_now = np.zeros(len(names), dtype=int)  # a burst can span a change of command
     for segment, (name, seconds, cmd) in enumerate(script):
         cmd = np.array(cmd, dtype=np.float32)
         steps = round(seconds / meta["control_dt"])
@@ -399,7 +429,7 @@ def main() -> None:
         heat, heat_n = np.zeros(len(names)), 0  # sum of (torque / rated torque)^2
         over = np.zeros(len(names))  # peak torque against the torque rule's limit
         # time above the rule's limit: total physics steps, and the longest unbroken stretch
-        above, run_now, run_max = np.zeros(len(names)), np.zeros(len(names)), np.zeros(len(names))
+        above, run_max = np.zeros(len(names)), np.zeros(len(names), dtype=int)
         # per-foot gait: swing and stance times, step length along the heading, swing height
         ground, lift = [0, 0], [None, None]
         swing, stance, length, height, tilt = ([[], []] for _ in range(5))
@@ -424,17 +454,7 @@ def main() -> None:
                 pending.append(target)
                 goal = pending.pop(0)
                 q, qd = data.qpos[qadr], data.qvel[vadr]
-                data.ctrl[aid] = [
-                    servo_torque(p, g, qi, di, args.voltage)
-                    for p, g, qi, di in zip(params, goal, q, qd, strict=True)
-                ]
-                if len(extra):
-                    data.ctrl[x_aid] = [
-                        servo_torque(p, 0.0, qi, di, args.voltage)
-                        for p, qi, di in zip(
-                            x_params, data.qpos[x_qadr], data.qvel[x_vadr], strict=True
-                        )
-                    ]
+                data.ctrl[aid] = servo_torque(params, goal, q, qd, args.voltage)
                 peak = np.maximum(peak, np.abs(data.ctrl[aid]) / effort)
                 over = np.maximum(over, np.abs(data.ctrl[aid]) / rule_peak)
                 hot_now = np.abs(data.ctrl[aid]) > rule_peak
@@ -522,6 +542,9 @@ def main() -> None:
         if fell:
             print(f"{name:14} FELL at x {data.qpos[0]:.2f} m, y {data.qpos[1]:+.2f} m")
             failures.append(f"fell during '{name}'")
+            results.append(
+                {"name": name, "command": cmd.tolist(), "fell_at_s": (k + 1) * meta["control_dt"]}
+            )
             break
         v, w = np.mean(vel, axis=0), float(np.mean(yaw_rate))
         rate = touchdowns / seconds
@@ -548,6 +571,17 @@ def main() -> None:
         worst = int(over.argmax())
         frac = above / max(heat_n, 1)
         longest = int(run_max.argmax())
+        results.append(
+            {
+                "name": name,
+                "command": cmd.tolist(),
+                "measured": [*v.tolist(), w],
+                "steps_per_s": rate,
+                "max_rms_fraction_of_rated": float(rms.max()),
+                "max_above_share": float(frac.max()),
+                "longest_burst_s": float(run_max[longest] * PHYSICS_DT),
+            }
+        )
         print(
             f"{'':14} torque rule: worst {names[worst]} {over[worst]:.0%} of the rule's peak; "
             f"above it {frac.max():.1%} of the time ({names[int(frac.argmax())]}), longest "
@@ -600,7 +634,7 @@ def main() -> None:
                 f"{'':14} feet (toe down +): swing pitch up to L {sw[0]:.0f} R {sw[1]:.0f} deg, "
                 f"at touchdown L {ld[0]:+.0f} R {ld[1]:+.0f} deg"
             )
-        if (cmd[0] > 0 or cmd[1] != 0) and rate < 1.0:
+        if (cmd[0] != 0 or cmd[1] != 0) and rate < 1.0:
             failures.append(f"'{name}': {rate:.1f} steps/s, the feet are sliding, not stepping")
         if name == "stairs":
             end = STAIRS["start"] + 2 * STAIRS["steps"] * STAIRS["tread"] + STAIRS["platform"]
@@ -627,6 +661,12 @@ def main() -> None:
             failures.append(f"'{name}': yaw rate {w:.2f} rad/s for {cmd[2]:.2f}")
         if not cmd.any() and (np.linalg.norm(v) > 0.03 or abs(w) > 0.1):
             failures.append(f"'{name}': still moving ({np.linalg.norm(v):.2f} m/s, {w:.2f} rad/s)")
+        if args.all_directions and cmd.any():
+            for i, axis in enumerate(("forward", "sideways")):
+                if cmd[i] == 0 and abs(v[i]) > SPEED_TOL:
+                    failures.append(f"'{name}': uncommanded {axis} speed {v[i]:.2f} m/s")
+            if cmd[2] == 0 and abs(w) > 0.1:
+                failures.append(f"'{name}': uncommanded yaw rate {w:.2f} rad/s")
 
     if rec is not None:
         rec.save(args.scene)
@@ -662,6 +702,20 @@ def main() -> None:
             dt=PHYSICS_DT,
         )
         print(f"saved {args.save_torques}")
+    if args.summary:
+        summary = {
+            "policy": str(args.policy_dir),
+            "covers": args.covers,
+            "voltage_v": args.voltage,
+            "delay_ms": args.delay_ms,
+            "noise": args.noise,
+            "seed": args.seed,
+            "stairs_m": args.stairs,
+            "steer": args.steer,
+            "segments": results,
+            "failures": failures,
+        }
+        args.summary.write_text(json.dumps(summary, indent=2) + "\n")
     if failures:
         sys.exit("FAIL: " + "; ".join(failures))
     print("PASS")

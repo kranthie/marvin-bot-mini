@@ -35,9 +35,13 @@ What works and what does not yet:
   raises the shoulders to about 90° where the reference goes to about 145°.
 - **Walking and turning track closely:** hands 2.5–3.4 cm and feet 1.9–2.5 cm off on the walks,
   turns and start-stop. The sidesteps and walking back cover 89–103% of the reference's distance.
-- **The wrists and pincers:** pouring, handing over and turning a knob put the hand within 2.7 cm
-  of the reference; drinking and screwing in a bulb overhead within 3.7 cm. The pincer follows its
-  schedule (open on the way to an object, closed on it, open to let go) on the right hand.
+- **Wrists and pincers.** Mean error over both hands is at most 2.7 cm for pour, hand-over and
+  turn knob, and 3.7 cm for drink and screw bulb. In the hand-over and knob replays shown here,
+  the right gripper misses its aperture schedule by 24.6° and 34.8° RMS, respectively.
+- **Left-hand variants.** A reflected controller also tracks a left-hand wave, hand-over and knob
+  turn. Sending the scheduled aperture to the gripper servos brings the left hand-over and knob
+  errors to 1.3° and 2.0° RMS at nominal voltage. These are free-space motions.
+  [Reproduction steps and measurements](../sim/motion/README.md#left-hand-wave-hand-over-and-knob-turn).
 - **The squat and pick-up stop high.** The reference lowers the pelvis to 0.15 m; the robot goes to
   0.24 m in the squat and 0.25 m in the pick-up (0.23 and 0.24 m before the clips were fitted).
   The deep squat is not learned yet.
@@ -153,8 +157,8 @@ What works and what does not yet:
 
 ## Wrists and hands
 
-The five clips made for the wrists and pincers. The wrist turns with the person's hand; the right
-pincer opens and closes on a schedule per clip.
+The five references use the person's wrist twist and a programmed aperture for the right pincer.
+The policy panel shows the resulting motion under servo dynamics.
 
 **Pour** · hands 2.6 cm, feet 1.4 cm
 

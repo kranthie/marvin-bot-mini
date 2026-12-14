@@ -9,16 +9,16 @@ through cases that load the joints hardest short of walking:
 - push-up: lying face down on the hands and toes, elbows bent 55°, as when getting up from the
   front (at 60° the elbows' RMS goes past rated with the shells on, so a get-up keeps them
   straighter);
-- sit-up: sitting on the floor leaning back on straight arms, as when getting up from the back
+- sit-up: leaning back on straight arms with both heels down, as when getting up from the back
   (base pitched back 50°; at 55° and past it the shoulders' and elbows' RMS goes past rated
   with the shells on, so a get-up from the back must not lean that far onto its hands);
-- crouch-rise: from a crouch with the hands on the floor (knee 130°, the pose a get-up passes
-  through) up to the stance over 3 s.
+- crouch-rise: from a feet-supported crouch (knee 130°) up to the stance over 3 s.
 
 Each case reports per joint the peak and RMS torque, against the rule's peak limit (60% of
 stall at the empty voltage) and the servo's rated torque. These are quasi-static holds and slow
 moves without a balance controller; the dynamic peaks of a trained get-up policy are checked
-again when it exists. Passes if every case stays within the rule and stand and squat stay up.
+again when it exists. Each hold must load its intended supports. Stand, squat and crouch-rise
+must finish standing.
 
 Usage:
   python sim/mujoco/check_torques.py
@@ -45,6 +45,8 @@ from sim.servo_model import joint_servos  # noqa: E402
 RULE = ROBOT["torque_rule"]
 V_EMPTY = ROBOT["power"]["pack"][RULE["at"]]
 STANCE = ROBOT["stance"]
+FEET = {"left_foot_link", "right_foot_link"}
+HANDS_AND_FEET = FEET | {"left_palm_link", "right_palm_link"}
 
 
 def foot_flat_quat(r: Robot) -> np.ndarray:
@@ -98,26 +100,56 @@ def foot_geom(r: Robot) -> int:
     )
 
 
-def run(r: Robot, goals_at, duration: float, settle: float = 0.5):
-    """Step the robot towards goals_at(t) for duration seconds; torques after settle."""
+def floor_loads(r: Robot) -> dict[str, float]:
+    """Sum floor-normal contact forces (N) per link on the torque check's horizontal plane."""
+    m, d = r.model, r.data
+    floor = m.geom("floor").id
+    loads = {}
+    force = np.empty(6)
+    for i, contact in enumerate(d.contact):
+        if floor not in (contact.geom1, contact.geom2):
+            continue
+        other = contact.geom2 if contact.geom1 == floor else contact.geom1
+        link = m.body(m.geom_bodyid[other]).name
+        mujoco.mj_contactForce(m, d, i, force)
+        loads[link] = loads.get(link, 0.0) + force[0]
+    return loads
+
+
+def run(r: Robot, goals_at, duration: float, supports: set[str], *, on_step=None):
+    """Measure torque after settling and check load-bearing contacts throughout the hold."""
     n = int(duration / r.model.opt.timestep)
     taus = []
+    support_error = None
+    # Ignore grazing contacts bearing under 1% of body weight.
+    min_load = 0.01 * r.mass * abs(r.model.opt.gravity[2])
     for i in range(n):
         t = i * r.model.opt.timestep
         tau = r.step(goals_at(t))
-        if t >= settle:
-            taus.append(tau)
-    return np.abs(np.array(taus))
+        if on_step is not None:
+            on_step(i)
+        if t < 0.5:
+            continue
+        taus.append(tau)
+        if support_error is None:
+            loads = floor_loads(r)
+            loaded = {name for name, load in loads.items() if load >= min_load}
+            if loaded != supports:
+                observed = ", ".join(f"{name} {loads[name]:.1f} N" for name in sorted(loaded))
+                support_error = (
+                    f"at {t:.3f} s expected {', '.join(sorted(supports))} on the floor; "
+                    f"loaded: {observed or 'none'}"
+                )
+    return np.abs(np.array(taus)), support_error
 
 
-def case_stand(r: Robot):
+def case_stand(r: Robot, *, on_step=None):
     g = r.set_pose(STANCE)
     r.place_on_floor()
-    taus = run(r, lambda t: g, 3.0)
-    return taus, r.tilt_deg() < 15
+    return run(r, lambda t: g, 3.0, FEET, on_step=on_step)
 
 
-def case_squat(r: Robot, depth: float = 120.0):
+def case_squat(r: Robot, depth: float = 120.0, *, on_step=None):
     knees = np.linspace(STANCE["knee"], depth, 21)
     poses = [r.pose_vector(balanced_squat(r, k)) for k in knees]
     start = poses[0]
@@ -134,8 +166,7 @@ def case_squat(r: Robot, depth: float = 120.0):
         i = min(int(s), len(path) - 2)
         return path[i] + (s - i) * (path[i + 1] - path[i])
 
-    taus = run(r, goals, 9.0)
-    return taus, r.tilt_deg() < 20
+    return run(r, goals, 9.0, FEET, on_step=on_step)
 
 
 def quat_pitch(deg: float) -> np.ndarray:
@@ -143,27 +174,25 @@ def quat_pitch(deg: float) -> np.ndarray:
     return np.array([math.cos(a), 0.0, math.sin(a), 0.0])
 
 
-def case_pushup(r: Robot):
+def case_pushup(r: Robot, *, on_step=None):
     # face down, the body tilted onto the hands (base pitched forward past horizontal), the arms
     # reaching down to the floor: shoulder pitch 90° is the arm forward, here towards the floor
     pose = {"shoulder_pitch": 70, "elbow": 55, "shoulder_roll": 10, "ankle_pitch": 30}
     g = r.set_pose(pose, root_quat=quat_pitch(75))
     r.place_on_floor()
-    taus = run(r, lambda t: g, 2.0)
-    return taus, True
+    return run(r, lambda t: g, 2.0, HANDS_AND_FEET, on_step=on_step)
 
 
-def case_situp(r: Robot):
-    # sitting on the floor leaning back on the hands, arms 30° behind the trunk: the base
+def case_situp(r: Robot, *, on_step=None):
+    # leaning back on the hands, arms 30° behind the trunk: the base
     # pitched back 50°, the deepest lean the arms hold within rated (decisions, 2026-12-03)
     pose = {"hip_pitch": 30, "shoulder_pitch": -30, "shoulder_roll": 10}
     g = r.set_pose(pose, root_quat=quat_pitch(-50))
     r.place_on_floor()
-    taus = run(r, lambda t: g, 2.0)
-    return taus, True
+    return run(r, lambda t: g, 2.0, HANDS_AND_FEET, on_step=on_step)
 
 
-def case_crouch_rise(r: Robot):
+def case_crouch_rise(r: Robot, *, on_step=None):
     crouch = {**balanced_squat(r, 130.0), "shoulder_pitch": 40, "elbow": 10}
     start = r.set_pose(crouch)
     r.data.qpos[3:7] = foot_flat_quat(r)
@@ -175,8 +204,7 @@ def case_crouch_rise(r: Robot):
         s = min(max(t - 0.5, 0.0) / 3.0, 1.0)
         return start + s * (end - start)
 
-    taus = run(r, goals, 4.0)
-    return taus, r.tilt_deg() < 20
+    return run(r, goals, 4.0, FEET, on_step=on_step)
 
 
 CASES = {
@@ -186,7 +214,7 @@ CASES = {
     "sit-up": case_situp,
     "crouch-rise": case_crouch_rise,
 }
-MUST_STAY_UP = {"stand", "squat"}
+FINISH_TILT = {"stand": 15.0, "squat": 20.0, "crouch-rise": 20.0}
 
 
 def main() -> int:
@@ -199,7 +227,17 @@ def main() -> int:
     errors = []
     for name in args.case or CASES:
         r = Robot(v_supply=V_EMPTY, covers=args.covers)
-        taus, upright = CASES[name](r)
+        taus, support_error = CASES[name](r)
+        if support_error:
+            errors.append(f"{name}: {support_error}")
+        tilt, height = r.tilt_deg(), r.data.qpos[2]
+        # Same minimum standing height as the trained get-up check.
+        if name in FINISH_TILT and (
+            tilt >= FINISH_TILT[name] or height < 0.9 * ROBOT["stance_pelvis_height"]
+        ):
+            errors.append(
+                f"{name}: did not finish standing (tilt {tilt:.1f}°, pelvis {height:.3f} m)"
+            )
         peak, rms = taus.max(axis=0), np.sqrt((taus**2).mean(axis=0))
         limit = np.array(
             [
@@ -212,7 +250,10 @@ def main() -> int:
         )
         rated = np.array([servos[n][2]["rated_torque"] for n in r.names])
         use = peak / limit
-        print(f"\n{name}: {'upright' if upright else 'FELL'}, tilt {r.tilt_deg():.0f}°")
+        print(
+            f"\n{name}: tilt {tilt:.0f}°, pelvis {height:.3f} m, "
+            f"floor support {'failed' if support_error else 'verified'}"
+        )
         print(f"  {'joint':22} {'peak':>5} {'limit':>5} {'use':>5} {'rms':>5} {'rated':>5}")
         order = np.argsort(-use)
         shown = order if args.verbose else order[:6]
@@ -227,8 +268,6 @@ def main() -> int:
                 errors.append(f"{name}: {r.names[i]} peaks {peak[i]:.2f} > {limit[i]:.2f} N·m")
             if RULE["rms_within_rated"] and rms[i] > rated[i]:
                 errors.append(f"{name}: {r.names[i]} RMS {rms[i]:.2f} > rated {rated[i]:.2f} N·m")
-        if name in MUST_STAY_UP and not upright:
-            errors.append(f"{name}: the robot fell")
     mass = Robot(covers=args.covers).mass
     print(f"\nservos at {V_EMPTY} V (the pack's {RULE['at']}), mass {mass:.2f} kg")
     for e in errors:

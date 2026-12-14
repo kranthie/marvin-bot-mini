@@ -163,6 +163,55 @@ MUJOCO_GL=egl python sim/motion/render_tracking.py render $W/v.npz <dir>   # or 
 The human clips were checked before Marvin Bot was trained on them (`check_clips.py human`; all 25
 pass); `check_clips.py robot` reruns the skill checks on the mini's references.
 
+### Fitting deep poses around the belly cover
+
+Start with copies of the fitted, balanced squat and pick-up NPZs in a separate directory. From
+the ProtoMotions checkout with the covered model installed, run the additional clearance fit.
+It adjusts pelvis and leg poses, keeps the feet near their targets, and limits the final joint
+speeds. The 12 mm target between the simple boxes allows room for details of the printed parts.
+The CAD check measures the actual remaining overlap in each pose.
+
+```bash
+$P $M/sim/motion/fix_balance.py . "$CROUCH/retargeted" --thigh-clearance
+(cd "$M" && .venv/bin/python -m cad.check_thigh_clearance "$CROUCH"/retargeted/*_retargeted.npz)
+```
+
+Use absolute paths for `M` and `CROUCH`. Convert the revised NPZs with their original contact
+labels, run the sole-height correction, and package them as in the steps above. Then run
+`check_feasibility.py <revised-library.pt> --reject-collisions`. Its exit code checks for
+self-collision. Read the speed, torque, balance and sliding-foot columns separately.
+
+Across the 570 revised frames the CAD checker found zero thigh-to-torso overlap. At empty
+pack voltage both reference clips stayed within available torque and joint speed at every
+sample. The squat still had three unbalanced frames. A foot labeled planted traveled up to
+6.1 cm in the squat and 2.9 cm in the pick-up. In nominal v8b replay with foot odometry, the
+pelvis reached 24.0 cm against a 13.7 cm squat target and 23.0 cm against a 17.1 cm pick-up
+target. Correcting the labels and rewarding accurate depth within the servo limits are open
+training tasks.
+
+### Replaying with stance-foot odometry
+
+The v8b tracker expects a torso position in world coordinates. On level ground the joint encoders
+and pelvis orientation can estimate that position. Forward kinematics gives the position of each
+sole corner relative to the pelvis. A corner staying near the floor across consecutive samples
+gets more weight when estimating how far the pelvis moved. Height comes from the lowest corner.
+The estimator starts a local coordinate frame for each clip. The default replay uses simulator
+position for comparison. Both modes score the recorded pose at the same timestamp as the reference.
+
+```bash
+$P $M/sim/motion/replay_mujoco.py $W/onnx/unified_pipeline.onnx $W/mini_motions.pt $W/feet.pt --covers --odometry feet
+$P $M/sim/motion/check_tracking.py $W/feet.pt $W/mini_motions.pt
+```
+
+All 30 clips passed with the 4.23 kg covered model at 11.1 V, 10 ms delay, seed 0, and at
+10.5 V, 20 ms delay, seed 1. At nominal voltage the mean of the per-clip mean hand and foot errors
+was 3.2 cm and 2.2 cm respectively with either source of torso position. The median of the
+per-clip peak horizontal odometry errors was 1.1 cm and the worst was 10.9 cm (right sidestep).
+The worst at 10.5 V was 11.6 cm. These are 8–9.5 s clips with half the walking check's encoder
+noise and simulator orientation standing in for a fused IMU reading. A sliding sole, loss of foot
+contact or accumulated heading error can move the estimate. Long runs and measured IMU and
+encoder timing are the next checks.
+
 ## Results
 
 One tracker plays all 30 clips (the [skills page](../../docs/skills.md) has each one). The
@@ -217,6 +266,53 @@ pressing against each other and the joints followed their targets more closely. 
   to 0.22 m, with the hardest-working joint at up to 75% of rated. A load penalty twice as strong
   on top cooled it to 48% but put the squat back at 0.25 m and dropped the jog (decisions
   2026-12-06).
+
+## Left-hand wave, hand-over and knob turn
+
+Three additional references reflect the fitted right-hand clips across the robot's initial
+sagittal plane. The generator swaps foot contacts and uses the URDF joint axes to determine
+which angles reverse sign. The existing v8b tracker can play them without retraining.
+`--mirror-policy` reflects the measured state and reference before inference, then maps the
+command back to the physical joints. The servo dynamics, voltage, command delay and contact
+simulation act on the actual left side of the covered model. A physical machine with unequal
+left and right servo response or load may track differently.
+
+The motion data and trained weights live in the external work folder. From the ProtoMotions
+checkout, set `L` to a fresh output directory and `ONNX` to the v8b export. Use the fitted,
+balance-corrected right-hand sources in `$W` from the steps above.
+
+```bash
+L="$W/left_skills"
+ONNX="$W/onnx_v8b/unified_pipeline.onnx"
+$P "$M/sim/motion/mirror_skills.py" "$W" "$L" wave hand_over turn_knob
+$P data/scripts/convert_pyroki_retargeted_robot_motions_to_proto.py \
+    --retargeted-motion-dir "$L/retargeted" --output-dir "$L/proto" --robot-type marvin_bot_mini \
+    --contact-labels-dir "$L/contacts" --apply-motion-filter --force-remake
+$P "$M/sim/motion/fix_sole_height.py" . "$L/proto"
+$P protomotions/components/motion_lib.py --motion-path "$L/proto" --output-file "$L/left_skills.pt" --device cpu
+$P "$M/sim/motion/replay_mujoco.py" "$ONNX" "$L/left_skills.pt" "$L/replay.pt" \
+    --covers --voltage 11.1 --delay-ms 10 --seed 0 --mirror-policy --reference-grip
+$P "$M/sim/motion/check_tracking.py" "$L/replay.pt" "$L/left_skills.pt" --active-hand left --max-grip-rms 5
+```
+
+In three paired runs, the unmodified tracker fell during hand-over and knob turn and missed
+the wave reference by 24 cm at the jaw. With the reflected policy all nine replays stayed upright
+and within the 20 cm body-error limit. Grip accuracy was a separate problem.
+`--reference-grip` sends the clip's two gripper angles to the simulated position servos
+and feeds the issued targets back to the tracker. The table shows errors at nominal pack voltage.
+
+| Left-hand clip | Mean active hand error | Wrist yaw RMS | Learned gripper RMS | Scheduled gripper RMS |
+|---|---:|---:|---:|---:|
+| Wave | 3.0 cm | 15.7° | 7.7° | 0.0° |
+| Hand-over | 4.0 cm | 7.5° | 24.5° | 1.3° |
+| Turn knob | 3.9 cm | 8.8° | 34.8° | 2.0° |
+
+Hand and wrist columns use the scheduled-grip run. Across 10.5 V / 20 ms (seed 1),
+11.1 V / 10 ms (seed 0) and 12.6 V / 5 ms (seed 2), each clip passed both gates with
+scheduled grip and the default sensor noise. The largest gripper RMS error was 2.4°.
+Replacing ground-truth position with `--odometry feet` also passed all three at 10.5 V /
+20 ms. These clips model the hand motion in free space. Held-object contact, release under
+load, torque against a real knob and hardware tracking remain unmeasured.
 
 ## Getting up (not working)
 

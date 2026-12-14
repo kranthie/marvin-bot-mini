@@ -2,6 +2,43 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-14 — Verify the load path in the torque check and screen deep hip flexion
+
+The five quasi-static MuJoCo cases now check which links bear weight at every physics step
+after the first 0.5 s. A link counts when its floor-normal load reaches 1% of body weight.
+The push-up and sit-up require both palms and both feet. Stand, squat and crouch-rise require
+both feet and must finish within their standing tilt and height limits. The crouch-rise starts
+with its palms about 14 cm above the floor. An empty-pack regression with the shoulder and elbow
+drives disabled showed why the support check matters. The push-up settled onto a forearm while
+every reported peak and RMS torque stayed within the rule.
+
+All five cases pass at 10.5 V on both the 3.88 kg bare and 4.23 kg covered models. At the end
+of the covered push-up, each palm carries about 11 N and the elbows run at 0.95 N·m RMS over
+the hold (rated 0.98 N·m). Each palm carries about 18 N in the covered sit-up, with the
+shoulders at 1.22 N·m RMS (rated 1.57 N·m).
+
+The v8b squat and pick-up references reach 120° hip pitch. On the covered model, the thigh
+and torso collision boxes overlap by more than 2 mm in 61 of the squat's 285 frames and 38
+of the pick-up's 285 frames. Intersecting the solids built from the CAD source in their posed link
+frames finds 74 squat and 46 pick-up frames above the existing 0.05 cm³ per-pair tolerance.
+In both clips the worst pair is the right thigh frame against the front belly shell
+(0.423 cm³ in the squat, 0.255 cm³ in the pick-up). The other 28 v8b references have no
+thigh-to-torso overlap. With neutral hip roll and yaw, the left thigh cover starts to overlap
+the belly by 108° of hip pitch. At 112° both the frame and its cover exceed the tolerance.
+Hip roll, yaw and torso rotation affect the clearance. The v8b replay reaches only 49.1°
+of hip pitch in the squat and 50.2° in the pick-up.
+
+Run `python -m cad.check_thigh_clearance /path/to/*_retargeted.npz` after fitting a new
+reference. It reports the frame counts, peak volume and part pair and fails above the CAD
+tolerance. A trial fit that cleared the simulation boxes still exceeded the CAD tolerance in
+26 squat frames and four pick-up frames.
+
+The accepted reference fit uses a 12 mm target between the torso and thigh boxes and constrains
+pelvis height corrections to 3 cm during the solve. Smoothing across neighboring poses and
+reapplying the servo speed limits kept both revised motions within the empty-pack torque and
+speed envelopes. The printed thigh and torso parts cleared in every frame of both clips. The
+current tracker still stops high on both motions. [Reference fit, remaining foot slip and replay measurements](../sim/motion/README.md#fitting-deep-poses-around-the-belly-cover)
+
 ## 2026-12-11: the servos weighed; the mass limit raised to 4.3 kg
 
 One STS3250 was measured against the CAD (`cad/sts.py`): the case's length, width and depth, the

@@ -164,27 +164,17 @@ def animate(case: str, azimuth: float = 140, scene_dir: Path | None = None) -> P
     aim = 0.2 if case in ("push-up", "sit-up") else 0.27
     cam = camera(azimuth, z=aim)
     rec = Recorder(r.model, FPS, View(azimuth, elevation=-12, distance=1.6, aim_z=aim))
-    plain_run = check_torques.run
 
-    def recording_run(robot, goals_at, duration, settle=0.5):
-        n = int(duration / robot.model.opt.timestep)
-        taus = []
-        for i in range(n):
-            t = i * robot.model.opt.timestep
-            tau = robot.step(goals_at(t))
-            if i % every == 0 and rd is None:
-                rec.add(robot.data)
-            elif i % every == 0:
-                frames.append(Image.fromarray(frame(robot, rd, cam)))
-            if t >= settle:
-                taus.append(tau)
-        return np.abs(np.array(taus))
+    def record(i):
+        if i % every == 0:
+            if rd is None:
+                rec.add(r.data)
+            else:
+                frames.append(Image.fromarray(frame(r, rd, cam)))
 
-    check_torques.run = recording_run
     try:
-        check_torques.CASES[case](r)
+        check_torques.CASES[case](r, on_step=record)
     finally:
-        check_torques.run = plain_run
         if rd is not None:
             rd.close()
     if scene_dir:

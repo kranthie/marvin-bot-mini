@@ -20,6 +20,7 @@ Usage (in the ProtoMotions environment, from the checkout, which has the mini's 
 import argparse
 import math
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import torch
@@ -48,23 +49,54 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("rollout")
     ap.add_argument("reference")
+    ap.add_argument(
+        "--active-hand",
+        choices=("left", "right"),
+        help="also score this hand, wrist yaw and gripper separately",
+    )
+    ap.add_argument(
+        "--max-grip-rms",
+        type=float,
+        metavar="DEGREES",
+        help="fail a clip when its active gripper exceeds this RMS error",
+    )
     args = ap.parse_args()
+    if args.max_grip_rms is not None and (
+        not args.active_hand or not math.isfinite(args.max_grip_rms) or args.max_grip_rms < 0
+    ):
+        ap.error("--max-grip-rms requires --active-hand and a finite nonnegative angle")
     pred = torch.load(args.rollout, weights_only=False, map_location="cpu")
     ref = torch.load(args.reference, weights_only=False, map_location="cpu")
-    mjcf = Path("protomotions/data/assets/mjcf/marvin_bot_mini.xml").read_text()
-    bodies = re.findall(r'<body name="([^"]+)"', mjcf)
+    mjcf = ET.parse(Path("protomotions/data/assets/mjcf/marvin_bot_mini.xml"))
+    bodies = [b.attrib["name"] for b in mjcf.findall(".//worldbody//body")]
     hands = [bodies.index(f"{s}_hand_link") for s in ("left", "right")]
     feet = [bodies.index(f"{s}_foot_link") for s in ("left", "right")]
+    if args.active_hand:
+        joints = [
+            j.attrib["name"] for j in mjcf.findall(".//worldbody//joint") if j.get("type") != "free"
+        ]
+        hand = bodies.index(f"{args.active_hand}_hand_link")
+        wrist = joints.index(f"{args.active_hand}_wrist_yaw")
+        jaw = joints.index(f"{args.active_hand}_gripper")
     print(
         f"{'clip':32} {'s':>5} {'travel':>7} {'path':>6} {'joint':>6} {'body':>6} {'hands':>6} "
         f"{'feet':>6} {'pelvis':>7}"
     )
     # a rollout of some clips only (replay_mujoco.py --clips) lists the ones it has
     where = {str(f): i for i, f in enumerate(ref["motion_files"])}
+    misses = []
     for i, name in enumerate(pred.get("motion_files", ref["motion_files"])):
         name = str(name)
         p, pdt = clip(pred, i)
-        r, rdt = clip(ref, where.get(name, i))
+        if name in where:
+            ref_index = where[name]
+        else:
+            # Libraries may move between machines. Match the basename only if it is unique.
+            matches = [j for path, j in where.items() if Path(path).name == Path(name).name]
+            if len(matches) != 1:
+                ap.error(f"cannot match rollout clip {name!r} to a unique reference")
+            ref_index = matches[0]
+        r, rdt = clip(ref, ref_index)
         n = p["gts"].shape[0]
         idx = (torch.arange(n) * pdt / rdt).round().long().clamp(max=r["gts"].shape[0] - 1)
         r = {k: v[idx] for k, v in r.items()}
@@ -85,10 +117,23 @@ def main() -> None:
             f"{body[:, hands].mean() * 100:4.1f}cm {body[:, feet].mean() * 100:4.1f}cm "
             f"{p['gts'][:, 0, 2].min():6.3f}m"
         )
+        if args.active_hand:
+            joint_rms = torch.rad2deg((p["dps"] - r["dps"]).square().mean(0).sqrt())
+            print(
+                f"  {args.active_hand} hand {100 * body[:, hand].mean():.1f} cm mean, "
+                f"wrist yaw {joint_rms[wrist]:.1f}° RMS, gripper {joint_rms[jaw]:.1f}° RMS"
+            )
+            if args.max_grip_rms is not None and not float(joint_rms[jaw]) <= args.max_grip_rms:
+                misses.append(label)
     print("travel, path: the robot's against the reference's; joint: RMS error; body, hands, feet:")
     print(
         "mean position error relative to the pelvis; pelvis: its lowest height (under 0.15 m: fell)"
     )
+    if misses:
+        raise SystemExit(
+            f"FAIL: {args.active_hand} grip exceeds {args.max_grip_rms:g}° RMS "
+            f"in {', '.join(misses)}"
+        )
 
 
 if __name__ == "__main__":
