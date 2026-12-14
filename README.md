@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/kranthie/marvin-bot-mini/actions/workflows/ci.yml/badge.svg)](https://github.com/kranthie/marvin-bot-mini/actions/workflows/ci.yml) ![Software: Apache-2.0](https://img.shields.io/badge/software-Apache--2.0-blue) ![Hardware: CERN-OHL-S-2.0](https://img.shields.io/badge/hardware-CERN--OHL--S--2.0-blue) ![Stage: simulation](https://img.shields.io/badge/stage-simulation%20only-orange)
 
-A small, low-cost open humanoid for trying locomotion and skills: about 0.6 m tall and 3.9 kg, with 27 powered joints on Feetech serial-bus servos (wrists and pincer grippers included), a fully printed frame with clip-on shells (a wide chest plate over a dark banded abdomen, smooth box-section limbs), and an NVIDIA Jetson Orin Nano Super 8 GB onboard, for about $1.7k in parts. It is the miniature of [Marvin Bot](https://github.com/kranthie/marvin-bot), the 1.41 m open humanoid, and keeps its architecture: one description drives everything else, the frame is drawn in code, every change is checked in MuJoCo, walking and skills are trained in Isaac Lab and ProtoMotions, and the servos' own firmware loop is modelled in every simulation so the policies are trained on the servo the robot will have.
+A small, low-cost open humanoid for trying locomotion and skills: about 0.6 m tall, weighing 4.23 kg with shells, with 27 powered joints on Feetech serial-bus servos (wrists and pincer grippers included), a fully printed frame with clip-on shells (a wide chest plate over a dark banded abdomen, smooth box-section limbs), and an NVIDIA Jetson Orin Nano Super 8 GB onboard, for about $1.7k in parts. It is the miniature of [Marvin Bot](https://github.com/kranthie/marvin-bot), the 1.41 m open humanoid, and keeps its architecture: one description drives everything else, the frame is drawn in code, every change is checked in MuJoCo, walking and skills are trained in Isaac Lab and ProtoMotions, and the servos' own firmware loop is modelled in every simulation so the policies are trained on the servo the robot will have.
 
-**Status:** phase 1, robot in simulation. Nothing has been built yet; the parts are priced and not yet ordered. The whole frame and its clip-on shells are drawn in code-CAD, ready to assemble: screw holes, snap hooks, cable passages and service-loop gaps, checked clear through every joint's range and stress-checked for landings, falls and the servos' stall torques ([assembly](docs/assembly.md)); the URDF is generated from them. In MuJoCo the simulated servos hold the robot through standing, squatting and the poses of getting up, within their torque limits on an empty battery. A walking policy trained in Isaac Lab on the current model walks, turns and stops in a MuJoCo cross-check on the servo model, with its shells on or off, and one motion-tracking policy plays 30 skills from human motion, five of them for the wrists and pincers (pouring, drinking, a door knob, a light bulb, handing over), upright in 29 of the 30 in MuJoCo on the servo model (see the [skills page](docs/skills.md)). See [docs/roadmap.md](docs/roadmap.md).
+**Status:** phase 1, robot in simulation. The [bill of materials](bom/README.md) lists the parts and their estimated cost. The whole frame and its clip-on shells are drawn in code-CAD, ready to assemble: screw holes, snap hooks, cable passages and service-loop gaps, checked clear through every joint's range and stress-checked for landings, falls and the servos' stall torques ([assembly](docs/assembly.md)); the URDF is generated from them. In MuJoCo the simulated servos hold the robot through standing, squatting and the poses of getting up, within their torque limits on an empty battery. A walking policy trained in Isaac Lab on the current model walks, turns and stops in a MuJoCo cross-check on the servo model, with its shells on or off, and one motion-tracking policy plays 30 skills from human motion, five of them for the wrists and pincers (pouring, drinking, a door knob, a light bulb, handing over), upright in all 30 in MuJoCo on the servo model (see the [skills page](docs/skills.md)). See [docs/roadmap.md](docs/roadmap.md).
 
 **Website:** <https://kranthie.github.io/marvin-bot-mini/>, with the robot in 3-D, a 3-D model page (layers, assembly order, skills with live servo loads) and these docs.
 
@@ -18,25 +18,40 @@ A small, low-cost open humanoid for trying locomotion and skills: about 0.6 m ta
 > everything is provided as is, without warranty, under the licences below. Report safety issues
 > privately ([SECURITY.md](SECURITY.md)).
 
-![Marvin Bot Mini: the printed frame with its black servos (left), and with its clip-on shells (right)](docs/media/robot.png)
+![Marvin Bot Mini: the printed frame, servos and wiring harness (left), and with its clip-on shells (right)](docs/media/robot.png)
 
-<sub>The generated model, path traced in Isaac Sim (`tools/render_robot.py --scene`, `tools/render_isaac.py`); `tools/render_robot.py` draws it in MuJoCo.</sub>
+<sub>The CAD assembly in its zero pose, with fasteners, servo cases and cable routes. Exported with `tools/render_robot.py --cad-stills` and path traced in Isaac Sim with `tools/render_isaac.py`.</sub>
 
 ## In simulation
 
-| Walking | Bowing | Kicking |
-|---|---|---|
-| ![Walking: the tracker (solid) and its reference motion (magenta)](docs/media/skills/walk.webp) | ![Bowing](docs/media/skills/bow.webp) | ![Kicking](docs/media/skills/kick.webp) |
+![Walking from the human source to the robot target and trained policy](docs/media/skills/walk.webp)
 
-One motion-tracking policy plays the skills: the solid robot is the trained policy, the translucent magenta robot the reference motion it follows (human motion generated with Kimodo and retargeted to the mini). It is trained on Newton in ProtoMotions and replayed in MuJoCo on the full servo model and the current 4.23 kg robot, where all 30 clips stay upright; the wrists turn with the person's hand and the pincer opens and closes on the object, the squat and pick-up stop 9-10 cm higher than the reference, and the two-hand wave is the least accurate. The replays are path traced in Isaac Sim. All of them, with their tracking errors, are on the [skills page](docs/skills.md), and the pipeline is in [sim/motion/README.md](sim/motion/README.md).
+<details>
+<summary>See the bow and kick</summary>
 
-![Flat walking v9c in the MuJoCo cross-check on the current model with the shells (4.08 kg), path traced in Isaac Sim: stand, walk 0.2 m/s, turn, walk while turning, sidestep, stop](docs/media/flat_walk.webp)
+**Bowing**
+
+![Bowing from the human source to the robot target and trained policy](docs/media/skills/bow.webp)
+
+**Kicking**
+
+![Kicking from the human source to the robot target and trained policy](docs/media/skills/kick.webp)
+
+</details>
+
+Each skill shows three synchronized views. The human on the left performs the original Kimodo motion, the teal robot in the middle shows the retargeted goal, and the white robot on the right shows the tracking policy running in MuJoCo. It is trained on Newton in ProtoMotions and replayed in MuJoCo on the full servo model and the current 4.23 kg robot, where all 30 clips stay upright; the wrists turn with the person's hand and the pincer opens and closes on the object, the squat and pick-up stop 9-10 cm higher than the reference, and the two-hand wave is the least accurate. The two robot panels are path traced in Isaac Sim. All of them, with their tracking errors, are on the [skills page](docs/skills.md), and the pipeline is in [sim/motion/README.md](sim/motion/README.md).
+
+![Flat walking v9c in the MuJoCo cross-check on the current model with the shells (4.23 kg), path traced in Isaac Sim: stand, walk 0.2 m/s, turn, walk while turning, sidestep, stop](docs/media/flat_walk.webp)
 
 A separate walking policy (flat v9c) is trained in Isaac Lab and replayed in MuJoCo with the servo model, sensor noise and a command delay: it walks at 0.2-0.3 m/s, turns and stops on an empty, a nominal or a full pack, with and without the shells, on the current 4.23 kg robot as on the 4.06 kg one it was trained on: walking, the knees work at 50-66% of their rated torque, and the hip rolls at up to 67% in a sidestep. Its training and results are in [sim/isaaclab/README.md](sim/isaaclab/README.md).
 
-| Squat | Rising from a crouch | Sitting up on the hands |
-|---|---|---|
-| ![Squat](docs/media/squat.webp) | ![Rising from a crouch](docs/media/crouch-rise.webp) | ![Sitting up](docs/media/sit-up.webp) |
+| Squat | Rising from a crouch |
+|---|---|
+| ![Squat](docs/media/squat.webp) | ![Rising from a crouch](docs/media/crouch-rise.webp) |
+
+| Sitting up on the hands | Push-up |
+|---|---|
+| ![Sitting up](docs/media/sit-up.webp) | ![Push-up](docs/media/push-up.webp) |
 
 <sub>The torque check's cases (`sim/mujoco/check_torques.py`), held by the simulated servos on an empty pack, path traced in Isaac Sim: the check that settled the servo choice before the parts were priced.</sub>
 

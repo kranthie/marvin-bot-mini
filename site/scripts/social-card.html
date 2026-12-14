@@ -14,6 +14,11 @@
       --window-size=1200,630 --hide-scrollbars --virtual-time-budget=10000 \
       --screenshot=public/og-image.png 'http://127.0.0.1:8765/scripts/social-card.html?w=1200&h=630'
 
+    chromium --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader \
+      --window-size=560,640 --default-background-color=00000000 --hide-scrollbars --virtual-time-budget=10000 \
+      --screenshot=public/robot-poster.png 'http://127.0.0.1:8765/scripts/social-card.html?poster'
+
+  The transparent poster is the home page's first image while its interactive model loads.
   Upload public/social-card.png in the repository's Settings → General → Social preview; the website
   uses public/og-image.png in its og:image tags. Text stays inside GitHub's recommended 40 pt (80 px) margin.
 -->
@@ -42,6 +47,9 @@
   .facts { position: absolute; left: 96px; bottom: 96px; width: 720px; font-size: 22px; line-height: 1.5; color: #9aa7b4; }
   .facts b { color: #eef3f8; font-weight: 600; }
   .accent { color: #ffb454; }
+  html.poster, html.poster body { background: transparent; width: 100%; height: 100%; }
+  .poster #card, .poster #viewer { inset: 0; width: 100%; height: 100%; }
+  .poster .copy, .poster .facts { display: none; }
 </style>
 <body>
 <div class="card" id="card">
@@ -51,14 +59,18 @@
   <div class="logo"><img src="/public/favicon.svg" alt=""><h1>Marvin Bot Mini</h1></div>
   <p class="tag">A small open humanoid you can build, <span class="accent">designed in code</span> and trained in simulation.</p>
 </div>
-<div class="facts"><b>0.6 m · 3.7 kg · 27 joints</b> · Feetech servos · Jetson Orin Nano Super<br>Printed frame, about $1.7k in parts. Every part generated from code.</div>
+<div class="facts"><b>0.6 m · 4.23 kg · 27 joints</b> · Feetech servos · Jetson Orin Nano Super<br>Printed frame, about $1.7k in parts. Every part generated from code.</div>
 </div>
 <script>
   // fit the 1280×640 design into the window and centre it
   const q = new URLSearchParams(location.search), W = +q.get('w') || 1280, H = +q.get('h') || 640;
-  for (const e of [document.documentElement, document.body]) Object.assign(e.style, { width: `${W}px`, height: `${H}px` });
-  const k = Math.min(W / 1280, H / 640), card = document.getElementById('card');
-  card.style.transform = `translate(${(W - 1280 * k) / 2}px, ${(H - 640 * k) / 2}px) scale(${k})`;
+  if (q.has('poster')) {
+    document.documentElement.classList.add('poster');
+  } else {
+    for (const e of [document.documentElement, document.body]) Object.assign(e.style, { width: `${W}px`, height: `${H}px` });
+    const k = Math.min(W / 1280, H / 640), card = document.getElementById('card');
+    card.style.transform = `translate(${(W - 1280 * k) / 2}px, ${(H - 640 * k) / 2}px) scale(${k})`;
+  }
 </script>
 <script type="module">
   import { mountMarvin } from '/src/scripts/marvin-viewer.js';

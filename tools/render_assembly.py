@@ -28,7 +28,7 @@ from cad.layout import ORIGIN, SERVOS  # noqa: E402
 
 OUT = ROOT / "docs" / "media" / "assembly_steps.png"
 W = H = 300
-COLS = 6
+COLS = 3
 NEW = [0.93, 0.55, 0.16, 1]
 OLD = [0.86, 0.86, 0.84, 1]
 SERVO = [0.18, 0.18, 0.2, 1]
@@ -66,21 +66,18 @@ def world_mesh(solid, link: str) -> trimesh.Trimesh:
     return trimesh.Trimesh(v, np.asarray(g.tri_verts), process=False)
 
 
-def servos(parts) -> list[tuple[int, trimesh.Trimesh]]:
-    """(step, mesh) for every servo case: it goes in with the part whose sleeve holds it."""
-    step = {p.link: p.step for p in parts if p.process != "cover" and p.material != "tpu"}
-    out = []
+def servo_cases():
+    """Yield each servo and its case mesh in world-space metres at the CAD zero pose."""
     for s in SERVOS.values():
         g = sv.body(s).to_mesh()
         v = np.asarray(g.vert_properties)[:, :3] / 1000.0
         m = trimesh.Trimesh(v, np.asarray(g.tri_verts), process=False)
-        out.append((step[s.link], m))
-        if s.link.startswith("left_"):
+        yield s, m
+        if s.name.startswith("left_"):
             r = m.copy()
             r.vertices[:, 1] *= -1
             r.invert()
-            out.append((step[s.link], r))
-    return out
+            yield s, r
 
 
 def scene() -> tuple[list, list, list]:
@@ -89,19 +86,20 @@ def scene() -> tuple[list, list, list]:
     hw = [
         (p.step, world_mesh(it.solid, it.link)) for p in parts for it in p.extra.get("hardware", [])
     ]
-    return pieces, servos(parts), hw
+    step = {p.link: p.step for p in parts if p.process != "cover" and p.material != "tpu"}
+    return pieces, [(step[s.link], mesh) for s, mesh in servo_cases()], hw
 
 
-def render(pieces, cases, hw, k: int, rd_cache: dict) -> np.ndarray:
+def render(pieces, cases, hw, k: int) -> np.ndarray:
     spec = mujoco.MjSpec()
     spec.visual.headlight.ambient = [0.45, 0.45, 0.45]
     spec.visual.headlight.diffuse = [0.6, 0.6, 0.6]
-    spec.add_texture(  # a white background
+    spec.add_texture(
         name="sky",
         type=mujoco.mjtTexture.mjTEXTURE_SKYBOX,
         builtin=mujoco.mjtBuiltin.mjBUILTIN_FLAT,
-        rgb1=[1, 1, 1],
-        rgb2=[1, 1, 1],
+        rgb1=[0.91, 0.93, 0.94],
+        rgb2=[0.91, 0.93, 0.94],
         width=8,
         height=8,
     )
@@ -136,18 +134,22 @@ def render(pieces, cases, hw, k: int, rd_cache: dict) -> np.ndarray:
     with mujoco.Renderer(model, H, W) as rd:
         rd.update_scene(data, cam)
         img = Image.fromarray(rd.render())
-    d = ImageDraw.Draw(img)
-    font = ImageFont.load_default(15)
-    label = f"{k}. {TITLES[k]}"
-    d.rectangle(d.textbbox((10, 8), label, font=font), fill=(255, 255, 255))
-    d.text((10, 8), label, fill=(30, 30, 30), font=font)
-    return np.asarray(img)
+    return captioned(img, f"{k}. {TITLES[k]}", 17)
+
+
+def captioned(img: Image.Image, title: str, size: int) -> np.ndarray:
+    """Keep diagram labels on a separate strip so they never cover a joint or cable."""
+    tile = Image.new("RGB", (img.width, img.height + 2 * size), (240, 245, 245))
+    tile.paste(img, (0, 2 * size))
+    draw = ImageDraw.Draw(tile)
+    draw.text((10, size), title, font=ImageFont.load_default(size), fill="#233943", anchor="lm")
+    return np.asarray(tile)
 
 
 def main() -> int:
     pieces, cases, hw = scene()
     steps = sorted({s for s, _ in pieces})
-    tiles = [render(pieces, cases, hw, k, {}) for k in steps]
+    tiles = [render(pieces, cases, hw, k) for k in steps]
     rows = [tiles[i : i + COLS] for i in range(0, len(tiles), COLS)]
     blank = np.full_like(tiles[0], 255)
     sheet = np.concatenate(

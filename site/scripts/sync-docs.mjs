@@ -61,6 +61,18 @@ function rewriteLink(target, fromFile) {
   return `${GITHUB}/${isDir ? 'tree' : 'blob'}/main/${rel}${anchor}`;
 }
 
+// Animated WebP stores its canvas dimensions (minus one) in the VP8X chunk header.
+// Reserve that space so a phone can load just the clips near the reader.
+function skillImage(src, alt, title) {
+  const bytes = fs.readFileSync(path.join(SITE, 'public', src.slice(BASE.length)));
+  const size = bytes.toString('ascii', 12, 16) === 'VP8X'
+    ? ` width="${bytes.readUIntLE(24, 3) + 1}" height="${bytes.readUIntLE(27, 3) + 1}"` : '';
+  const escape = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+  const tooltip = title ? ` title="${escape(title.trim().slice(1, -1))}"` : '';
+  const img = `<img src="${escape(src)}" alt="${escape(alt)}"${tooltip}${size} loading="lazy" decoding="async">`;
+  return `<a href="${escape(src)}">${img}</a>`;
+}
+
 function convertAlerts(md) {
   // > [!WARNING]\n> text\n> more  ->  :::caution\ntext\nmore\n:::
   return md.replace(/^> \[!(\w+)\][ \t]*\n((?:>.*(?:\n|$))*)/gm, (_, kind, body) => {
@@ -102,7 +114,13 @@ function sync() {
       .map((chunk, i) =>
         i % 2
           ? chunk
-          : chunk.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)(\s+"[^"]*")?\)/g, (m, bang, text, url, t = '') => `${bang}[${text}](${rewriteLink(url, src)}${t})`),
+          : chunk.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)(\s+"[^"]*")?\)/g, (m, bang, text, url, t = '') => {
+              const target = rewriteLink(url, src);
+              if (bang && target.startsWith(`${BASE}/repo-media/docs/media/skills/`) && target.endsWith('.webp')) {
+                return skillImage(target, text, t);
+              }
+              return `${bang}[${text}](${target}${t})`;
+            }),
       )
       .join('');
     const firstPara = md.split(/\n\s*\n/).map(plain).find((p) => p.length > 40 && !p.startsWith('|')) || pageTitle;

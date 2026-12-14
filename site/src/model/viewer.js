@@ -81,7 +81,7 @@ for (const p of M.parts) {
   m.userData.p = p; m.userData.real = mat.color.clone(); m.userData.code = codeColour(p); m.userData.home = m.position.clone();
   linkG[p.link].add(m); meshes.push(m);
 }
-// servos per joint (one per joint, drawn as one box)
+// servos per joint (one per joint)
 const motorCount = {};
 for (const p of M.parts) if (p.cat === 'actuator') motorCount[p.joint] = (motorCount[p.joint] || 0) + 1;
 function catMass(cat) {
@@ -309,14 +309,14 @@ function applyLook() {
           col = loadColour(loadFrac(p));
           if (state.motorcol === 'both') { if (mv < 0.03) col.multiplyScalar(0.3); else { col.multiplyScalar(0.3 + 0.7 * Math.min(1, mv * 3)); mat.emissive.copy(col).multiplyScalar(0.8 * mv); } }
         }
-        mat.color.copy(col); mat.opacity = 1; mat.depthWrite = true; if (state.motorcol !== 'both' || mv < 0.03) mat.emissive.setHex(0);
+        mat.color.copy(col); mat.opacity = 1; mat.transparent = false; mat.depthWrite = true; if (state.motorcol !== 'both' || mv < 0.03) mat.emissive.setHex(0);
         if (selected === m) mat.emissive.setHex(0x1d4f7a);
         continue;
       }
       else op = Math.min(op, 0.22);
     }
     if (selected === m) emis = 0x1d4f7a;
-    mat.color.copy(col); mat.opacity = op; mat.depthWrite = op > 0.9; mat.emissive.setHex(emis);
+    mat.color.copy(col); mat.opacity = op; mat.transparent = op < 1; mat.depthWrite = op > 0.9; mat.emissive.setHex(emis);
   }
   for (const a of axisArrows) a.visible = state.axes;
   comBall.visible = comLine.visible = supportLine.visible = state.com;

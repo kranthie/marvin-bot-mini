@@ -14,7 +14,7 @@ export function mountMarvin(host, opts = {}) {
   const AB = decodeBin(M);
   let renderer;
   try { renderer = new THREE.WebGLRenderer({antialias:true, alpha:!o.bg}); }
-  catch (e) { host.insertAdjacentHTML('beforeend', '<div class="vmsg">3-D graphics (WebGL) are turned off in this browser, so the model cannot be shown. The guide\'s 3-D page explains how to turn them on.</div>'); return null; }
+  catch (e) { host.insertAdjacentHTML('beforeend', '<div class="vmsg">Interactive controls require WebGL.</div>'); return null; }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); host.appendChild(renderer.domElement);
   renderer.domElement.style.cssText = 'width:100%;height:100%;display:block';
   const scene = new THREE.Scene(); if (o.bg) scene.background = new THREE.Color(o.bg);
@@ -55,7 +55,7 @@ export function mountMarvin(host, opts = {}) {
       const p = m.userData.p, mat = m.material;
       m.visible = p.cat !== 'cover' || look === 'shells'; m.castShadow = !(XR[look] && !XR[look].includes(p.cat));
       const focus = XR[look] && XR[look].includes(p.cat), fade = XR[look] && !focus;
-      mat.color.copy(focus && look === 'motors' ? m.userData.code : m.userData.real); mat.opacity = fade ? 0.08 : 1; mat.depthWrite = !fade;
+      mat.color.copy(focus && look === 'motors' ? m.userData.code : m.userData.real); mat.opacity = fade ? 0.08 : 1; mat.transparent = Boolean(fade); mat.depthWrite = !fade;
       mat.emissive.setHex(focus ? 0x2a1d05 : 0);
     }
   }
@@ -70,7 +70,7 @@ export function mountMarvin(host, opts = {}) {
   const setCam = v => { const d = views[v] || views.iso, k = o.dist; camera.position.set(d[0] * k, d[1] * k, o.target + d[2] * k); controls.update(); };
   setCam(o.camera);
   const resize = () => { const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
-    if (o.offsetX && w > 800) camera.setViewOffset(w, h, -w * o.offsetX, 0, w, h); else camera.clearViewOffset(); camera.updateProjectionMatrix(); };
+    if (o.offsetX && w > 860) camera.setViewOffset(w, h, -w * o.offsetX, 0, w, h); else camera.clearViewOffset(); camera.updateProjectionMatrix(); };
   new ResizeObserver(resize).observe(host); resize();
   const t0 = performance.now();
   let alive = true;

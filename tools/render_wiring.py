@@ -23,15 +23,14 @@ import mujoco
 import numpy as np
 import trimesh
 import yaml
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from cad import frame  # noqa: E402
-from cad import servo as sv  # noqa: E402
 from cad.build import all_parts  # noqa: E402
-from cad.layout import ORIGIN, SERVOS  # noqa: E402
+from tools.render_assembly import captioned, servo_cases, world_mesh  # noqa: E402
 
 OUT = ROOT / "docs" / "media" / "wiring.png"
 ROUTES = ROOT / "description" / "harness_routes.yaml"
@@ -47,32 +46,20 @@ RUN = {"power": [0.95, 0.55, 0.1, 1], "signal": [0.15, 0.45, 0.9, 1]}
 RIBBON = [0.9, 0.75, 0.15, 1]
 # (title, azimuth, elevation, look-at (m), distance (m), what to leave out)
 VIEWS = [
-    ("front", 180, -5, (0.0, 0.0, 0.03), 0.8, {"cover"}),
-    ("back", 0, -5, (0.0, 0.0, 0.03), 0.8, {"cover"}),
+    ("Front", 180, -5, (0.0, 0.0, 0.03), 0.8, {"cover"}),
+    ("Back", 0, -5, (0.0, 0.0, 0.03), 0.8, {"cover"}),
     (
-        "left side, no arm: the USB leads, the boost regulator",
+        "Left side with arm removed · USB and boost regulator",
         270,
         -5,
         (-0.01, 0.04, 0.1),
         0.3,
         {"cover", "arm", "arm_servo"},
     ),
-    ("chest: the pack", 160, -15, (0.03, 0.0, 0.18), 0.32, {"cover"}),
-    ("the board bay, from behind", 20, -10, (-0.03, 0.0, 0.09), 0.3, {"cover"}),
-    ("the waist and the pelvis", 140, -25, (0.0, 0.0, 0.03), 0.3, {"cover"}),
+    ("Chest and battery pack", 160, -15, (0.03, 0.0, 0.18), 0.32, {"cover"}),
+    ("Board bay from behind", 20, -10, (-0.03, 0.0, 0.09), 0.3, {"cover"}),
+    ("Waist and pelvis", 140, -25, (0.0, 0.0, 0.03), 0.3, {"cover"}),
 ]
-
-
-def origin(link: str) -> np.ndarray:
-    if link.startswith("right_"):  # the left link's origin, mirrored
-        return ORIGIN[link.replace("right_", "left_", 1)] * np.array([1, -1, 1])
-    return np.asarray(ORIGIN[link], float)
-
-
-def mesh(solid, link: str) -> trimesh.Trimesh:
-    g = solid.translate(list(origin(link))).to_mesh()
-    v = np.asarray(g.vert_properties)[:, :3] / 1000.0
-    return trimesh.Trimesh(v, np.asarray(g.tri_verts), process=False)
 
 
 def tube(points, r: float) -> trimesh.Trimesh:
@@ -104,30 +91,28 @@ def scene():
     }
     for p in parts:
         key = "cover" if p.process == "cover" else "arm" if is_arm(p.link) else "frame"
-        groups[key].append(mesh(p.solid, p.link))
+        groups[key].append(world_mesh(p.solid, p.link))
         for it in p.extra.get("hardware", []):
             name = it.name
             if name.startswith(("M2", "M3", "M6")):
                 continue
             key = "pack" if name in ("battery pack", "BMS board") else "board"
             key = "strap" if name.startswith("hook-and-loop") else key
-            groups[key].append(mesh(it.solid, it.link or p.link))
+            groups[key].append(world_mesh(it.solid, it.link or p.link))
     (x0, x1), (y0, y1), (z0, z1) = frame.COMPUTER  # the computer's outline, world mm
     groups["computer"].append(
         trimesh.creation.box(
             bounds=[[x0 / 1e3, y0 / 1e3, z0 / 1e3], [x1 / 1e3, y1 / 1e3, z1 / 1e3]]
         )
     )
-    for s in SERVOS.values():
-        g = sv.body(s).to_mesh()
-        m = trimesh.Trimesh(np.asarray(g.vert_properties)[:, :3] / 1000.0, np.asarray(g.tri_verts))
+    for s, m in servo_cases():
         key = "arm_servo" if is_arm(s.link) else "servo"
         groups[key].append(m)
-        if s.link.startswith("left_"):
-            r = m.copy()
-            r.vertices[:, 1] *= -1
-            r.invert()
-            groups[key].append(r)
+    return groups, wire_meshes()
+
+
+def wire_meshes():
+    """World-space routed cables at the CAD zero pose, in metres."""
     routes = yaml.safe_load(ROUTES.read_text())
     wires: dict = {"lead": [], "power": [], "signal": [], "ribbon": []}
     for lead in routes["leads"]:
@@ -139,7 +124,7 @@ def scene():
         P = np.asarray(run["path"], float)
         key = "ribbon" if "ribbon" in run["name"] else run["kind"]
         wires[key].append(tube(P, 3.0 if key == "ribbon" else 2.0))
-    return groups, wires
+    return wires
 
 
 def render(groups, wires, view) -> np.ndarray:
@@ -151,8 +136,8 @@ def render(groups, wires, view) -> np.ndarray:
         name="sky",
         type=mujoco.mjtTexture.mjTEXTURE_SKYBOX,
         builtin=mujoco.mjtBuiltin.mjBUILTIN_FLAT,
-        rgb1=[1, 1, 1],
-        rgb2=[1, 1, 1],
+        rgb1=[0.91, 0.93, 0.94],
+        rgb2=[0.91, 0.93, 0.94],
         width=8,
         height=8,
     )
@@ -193,11 +178,7 @@ def render(groups, wires, view) -> np.ndarray:
     with mujoco.Renderer(model, H, W) as rd:
         rd.update_scene(data, cam)
         img = Image.fromarray(rd.render())
-    d = ImageDraw.Draw(img)
-    font = ImageFont.load_default(16)
-    d.rectangle(d.textbbox((10, 8), title, font=font), fill=(255, 255, 255))
-    d.text((10, 8), title, fill=(30, 30, 30), font=font)
-    return np.asarray(img)
+    return captioned(img, title, 17)
 
 
 def main() -> int:

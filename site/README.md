@@ -26,9 +26,10 @@ Dependencies are pinned in `package.json` and `package-lock.json`.
   that keeps sharp edges, image-based lighting and soft shadows, and the printed parts' colours.
   The Pages workflow rebuilds it on every deploy, so it always matches the design.
 - **The link-preview card:** `scripts/social-card.html` draws the finished robot with the site's
-  viewer; its header comment gives the two headless-browser commands that render
+  viewer; its header comment gives the headless-browser commands that render
   `public/social-card.png` (GitHub's Social preview, 1280×640) and `public/og-image.png` (the
-  site's `og:image`, 1200×630). Re-render it when the design changes.
+  site's `og:image`, 1200×630), and the transparent `public/robot-poster.png` shown while the home
+  page loads or when WebGL is unavailable. Re-render them when the design changes.
 
 ## Building and previewing locally
 

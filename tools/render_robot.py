@@ -12,12 +12,14 @@ Usage:
   MUJOCO_GL=egl python tools/render_robot.py              # still and every animation
   MUJOCO_GL=egl python tools/render_robot.py --case squat  # one animation
   python tools/render_robot.py --scene <dir> [--case squat]
+  python tools/render_robot.py --cad-stills <dir>  # detailed bare and shelled CAD at zero pose
 
-Needs: pip install -e ".[sim]" pillow; MUJOCO_GL=egl without a display.
+Install the sim extra (also the cad extra for --cad-stills). Use MUJOCO_GL=egl without a display.
 """
 
 import argparse
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 import mujoco
@@ -81,6 +83,79 @@ def stance_scenes(out_dir: Path) -> list[Path]:
     return paths
 
 
+def cad_stills(out_dir: Path) -> list[Path]:
+    """Static assembly views at the zero pose, where the CAD harness routes are defined."""
+    import trimesh
+
+    from cad import frame
+    from cad.build import all_parts
+    from tools.render_assembly import servo_cases, world_mesh
+    from tools.render_wiring import wire_meshes
+
+    parts = all_parts()
+    # Combine meshes by finish to keep the exported stage small. All coordinates here are
+    # world-space metres. The renderer lifts the whole assembly by the sole height.
+    finishes = {
+        "petg": (0.90, 0.91, 0.92),
+        "petg_black": (0.13, 0.14, 0.15),
+        "pa_cf": (0.30, 0.31, 0.33),
+        "tpu": (0.12, 0.13, 0.14),
+        "servo": (0.16, 0.17, 0.19),
+        "metal": (0.54, 0.56, 0.58),
+        "board": (0.15, 0.25, 0.22),
+        "pack": (0.15, 0.17, 0.19),
+        "lead": (0.23, 0.20, 0.20),
+        "power": (0.57, 0.21, 0.13),
+        "signal": (0.15, 0.17, 0.20),
+        "ribbon": (0.62, 0.46, 0.26),
+    }
+    common = {"servo": [m for _, m in servo_cases()], **wire_meshes()}
+    (x0, x1), (y0, y1), (z0, z1) = frame.COMPUTER
+    common["pack"] = [trimesh.creation.box(bounds=np.array([[x0, y0, z0], [x1, y1, z1]]) / 1000)]
+    paths = []
+    for covered in (False, True):
+        groups = {k: list(v) for k, v in common.items()}
+        for p in parts:
+            if not covered and p.process == "cover":
+                continue
+            groups.setdefault(p.material, []).append(world_mesh(p.solid, p.link))
+            for it in p.extra.get("hardware", []):
+                if it.name.startswith(("M2", "M3", "M6")):
+                    key = "metal"
+                elif it.name.startswith(("battery", "hook-and-loop", "e-stop")):
+                    key = "pack"
+                else:
+                    key = "board"
+                groups.setdefault(key, []).append(world_mesh(it.solid, it.link or p.link))
+        geom = {}
+        floor = np.inf
+        for i, (finish, pieces) in enumerate(groups.items()):
+            m = trimesh.util.concatenate(pieces)
+            geom.update(
+                {
+                    f"b{i}": 1,
+                    f"c{i}": np.array([*finishes[finish], 1]),
+                    f"v{i}": m.vertices.astype(np.float32),
+                    f"f{i}": m.faces.astype(np.int32),
+                }
+            )
+            floor = min(floor, m.bounds[0, 2])
+        view = View(azimuth=149, elevation=-9, distance=1.62, fov=25, aim_z=0.30)
+        path = out_dir / ("assembly_covers.npz" if covered else "assembly_bare.npz")
+        np.savez_compressed(
+            path,
+            **geom,
+            ngeom=len(groups),
+            pos=[[[0, 0, 0], [0, 0, -floor]]],
+            quat=[[[1, 0, 0, 0], [1, 0, 0, 0]]],
+            fps=1,
+            label="With shells" if covered else "Frame and harness",
+            **{f"view_{k}": v for k, v in asdict(view).items()},
+        )
+        paths.append(path)
+    return paths
+
+
 def animate(case: str, azimuth: float = 140, scene_dir: Path | None = None) -> Path:
     r = Robot(v_supply=check_torques.V_EMPTY, visual=True)
     frames = []
@@ -127,7 +202,18 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--case", choices=sorted(check_torques.CASES), action="append")
     ap.add_argument("--scene", type=Path, help="write scene files to this directory instead")
+    ap.add_argument(
+        "--cad-stills",
+        type=Path,
+        metavar="DIR",
+        help="export detailed CAD assembly scenes for the README",
+    )
     args = ap.parse_args()
+    if args.cad_stills:
+        args.cad_stills.mkdir(parents=True, exist_ok=True)
+        for path in cad_stills(args.cad_stills):
+            print(f"wrote {path}")
+        return 0
     cases = args.case or [c for c in check_torques.CASES if c != "stand"]
     if args.scene:
         args.scene.mkdir(parents=True, exist_ok=True)

@@ -6,7 +6,7 @@ explains every step and why), run on the mini. The same 25 human motions generat
 and arm gestures), and five of its own for the wrists and pincers (pouring, drinking, a door
 knob, a light bulb, handing over), are retargeted to the mini's size, and one BeyondMimic-style
 tracking policy learns to follow all of them in ProtoMotions. A new skill is then a new clip, not new reward code.
-The clips, with the reference as a ghost, are on the [skills page](../../docs/skills.md).
+The clips, with the human source, robot target and policy replay side by side, are on the [skills page](../../docs/skills.md).
 
 | Step | Tool | Here |
 |---|---|---|
@@ -20,7 +20,7 @@ The clips, with the reference as a ghost, are on the [skills page](../../docs/sk
 | Convert, package | ProtoMotions' `convert_pyroki_retargeted_robot_motions_to_proto.py`, `motion_lib.py` | `fix_sole_height.py`, `weight_motions.py` (how often each clip is drawn) |
 | Track | [ProtoMotions](https://github.com/NVlabs/ProtoMotions) on Newton, BeyondMimic-style rewards | `setup_protomotions.py`, `check_tracking.py` |
 | Check | each reference frame against the joints, the floor and the servos; the tracker in MuJoCo on the servo model | `check_feasibility.py`, `replay_mujoco.py` |
-| Clips | renders with the reference as a ghost, path traced in Isaac Sim | `render_tracking.py`, `tools/render_isaac.py`, `check_clips.py` |
+| Clips | original SOMA motion in MuJoCo beside the robot target and replay path traced in Isaac Sim | `render_tracking.py`, `tools/render_isaac.py`, `render_showcase.py` |
 
 ## What changes for the mini
 
@@ -150,10 +150,13 @@ $P deployment/export_bm_tracker_onnx.py --checkpoint results/mini_track/last.ckp
 $P $M/sim/motion/replay_mujoco.py $W/onnx/unified_pipeline.onnx $W/mini_motions.pt $W/mujoco.pt --covers
 $P $M/sim/motion/check_tracking.py $W/mujoco.pt $W/mini_motions.pt
 $P $M/sim/motion/render_tracking.py export $W/mujoco.pt $W/mini_motions.pt $W/v.npz   # the clips show the MuJoCo replay
+cd "$M"
 python sim/motion/render_tracking.py scene $W/v.npz $W/scenes   # this repo's env: one scene per clip
-for f in $W/scenes/*.npz; do   # the docs' clips, in the Isaac Lab environment (sim/isaaclab/README.md)
-  python tools/render_isaac.py $f docs/media/skills/$(basename $f .npz).webp
-done
+# In the Isaac Lab environment (sim/isaaclab/README.md), render both poses at the same scale.
+python tools/render_isaac.py "$W/scenes" "$W/pairs" --batch --compare --size 640x384 --scale 1 --spp 96
+# In the repo environment with the sim and cad extras. KIMODO is the Kimodo checkout.
+MUJOCO_GL=egl python sim/motion/render_showcase.py "$W" "$W/scenes" "$W/pairs" docs/media/skills \
+    --skin "$KIMODO/kimodo/assets/skeletons/somaskel77/skin_standard.npz"
 MUJOCO_GL=egl python sim/motion/render_tracking.py render $W/v.npz <dir>   # or in MuJoCo, no Isaac Sim
 ```
 

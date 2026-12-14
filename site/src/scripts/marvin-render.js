@@ -63,10 +63,9 @@ export function partMaterial(p) {
   const metal = f === 'alu' || f === 'motor';
   return new THREE.MeshStandardMaterial({
     color: srgb(FINISH[f]),
-    metalness: metal ? 0.65 : 0.0,
+    metalness: f === 'alu' ? 0.65 : 0.0,
     roughness: f === 'gloss' ? 0.15 : metal ? 0.35 : f === 'cover' || f === 'petg' ? 0.45 : 0.6,
     envMapIntensity: metal || f === 'gloss' ? 0.9 : 0.3,
-    transparent: true,
   });
 }
 
@@ -80,17 +79,18 @@ export function setupLighting(renderer, scene) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
-  scene.add(new THREE.HemisphereLight(0xdfe8f5, 0x1a1f26, 0.25));
-  const key = new THREE.DirectionalLight(0xffffff, 1.8);
+  scene.add(new THREE.HemisphereLight(0xdfe8f5, 0x626676, 0.55));
+  const key = new THREE.DirectionalLight(0xfff2e5, 2.1);
   key.position.set(2, -1.5, 3.2);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.radius = 4;
-  key.shadow.bias = -0.0004;
-  key.shadow.normalBias = 0.01;
-  Object.assign(key.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, near: 0.5, far: 8 });
-  scene.add(key);
-  const rim = new THREE.DirectionalLight(0x9fc4ff, 0.6);
+  key.shadow.bias = -0.0001;
+  key.shadow.normalBias = 0.0007;
+  Object.assign(key.shadow.camera, { left: -0.65, right: 0.65, top: 0.65, bottom: -0.65, near: 0.5, far: 8 });
+  key.target.position.z = 0.3;
+  scene.add(key, key.target);
+  const rim = new THREE.DirectionalLight(0xbad9ff, 1.0);
   rim.position.set(-2, 2, 2);
   scene.add(rim);
   return key;

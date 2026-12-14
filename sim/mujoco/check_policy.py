@@ -353,23 +353,24 @@ def main() -> None:
         cam = mujoco.MjvCamera()
         cam.distance, cam.azimuth, cam.elevation = 1.2, 135, -12
 
-    rec, scene_every = None, 2 * round(0.5 / meta["control_dt"] / 6)  # about 6 frames a second
+    rec, scene_every = None, max(1, round(1 / (12.5 * meta["control_dt"])))
     if args.scene:
         from sim.mujoco.scene import Recorder, View
 
         rec = Recorder(
             model,
             1 / (scene_every * meta["control_dt"]),
-            View(azimuth=135, elevation=-12, distance=2.0, aim_z=0.27),
+            View(azimuth=135, elevation=-10, distance=1.58, aim_z=0.29),
         )
 
     def caption(name: str, cmd, rot: np.ndarray) -> str:
         yaw = np.arctan2(rot[1, 0], rot[0, 0])
         vx = np.cos(yaw) * data.qvel[0] + np.sin(yaw) * data.qvel[1]
+        vy = -np.sin(yaw) * data.qvel[0] + np.cos(yaw) * data.qvel[1]
         wz = (rot @ data.qvel[3:6])[2]
         return (
-            f"{name}\ncommand  vx {cmd[0]:+.2f} m/s  wz {cmd[2]:+.2f} rad/s\n"
-            f"measured vx {vx:+.2f} m/s  wz {wz:+.2f} rad/s"
+            f"{name}\ncommand  vx {cmd[0]:+.2f}  vy {cmd[1]:+.2f} m/s  wz {cmd[2]:+.2f} rad/s\n"
+            f"measured vx {vx:+.2f}  vy {vy:+.2f} m/s  wz {wz:+.2f} rad/s"
         )
 
     print(

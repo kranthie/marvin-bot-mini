@@ -1,21 +1,21 @@
 """Path-traced renders of the robot in NVIDIA Isaac Sim: the docs' animations and README still.
 
-Draws scene files (sim/mujoco/scene.py: the robot's geometry and its bodies' poses frame by frame,
-optionally a reference motion as a ghost) on a plain studio sweep with a key, a fill and a rim
-light, path traced and denoised, and writes an animated WebP or a PNG. The ghost is a
-translucent magenta. The camera follows the pelvis; the floor has faint 10 cm squares, so a walk
-shows how far it goes, and curves up into a plain wall beyond the furthest the robot gets.
+Draws a recorded scene (sim/mujoco/scene.py) on a studio sweep, path traces and denoises it,
+then writes an animated WebP or a PNG. Use --compare for a synchronized side-by-side view of
+the policy and reference at a common scale. The default view overlays a translucent reference.
+The camera follows the pelvis above a floor marked in 10 cm squares.
 
 Scene files come from this repo's environment:
-  python sim/motion/render_tracking.py scene <motions.npz> <dir>      the skills, with the ghost
+  python sim/motion/render_tracking.py scene <motions.npz> <dir>      the skills and reference poses
+  python tools/render_robot.py --cad-stills <dir>                     the detailed CAD assembly
   python tools/render_robot.py --scene <dir>                          the stance and torque cases
   python sim/mujoco/check_policy.py <policy dir> --covers --scene <file.npz>   a walking policy
 
 Usage (in the Isaac Lab environment of sim/isaaclab/README.md, with an NVIDIA RTX GPU; set
 OMNI_KIT_ACCEPT_EULA=YES only if you have read and accept NVIDIA's Isaac Sim licence):
-  python tools/render_isaac.py walk.npz docs/media/skills/walk.webp
-  python tools/render_isaac.py bare.npz covers.npz docs/media/robot.png --frame 0 --size 720x720
-  python tools/render_isaac.py squat.npz docs/media/squat.webp --size 360x360
+  python tools/render_isaac.py scenes/ pairs/ --batch --compare --size 640x384 --scale 1 --spp 96
+  python tools/render_isaac.py assembly_{bare,covers}.npz robot.png --frame 0 --size 650x720
+  python tools/render_isaac.py squat.npz docs/media/squat.webp --size 512x384 --scale 1 --spp 96
 
 Isaac Sim is NVIDIA software under its own licence, not open source. Without it, the MuJoCo
 renders draw the same scenes (sim/motion/render_tracking.py render, tools/render_robot.py).
@@ -33,15 +33,15 @@ import numpy as np
 # tuned looks for the model's colours (sim/mujoco/model.py): linear base colour and roughness
 LOOK = {
     "e5e8ea": ((0.80, 0.81, 0.82), 0.38),  # shells and printed parts
-    "141416": ((0.020, 0.020, 0.022), 0.30),  # servos
-    "212326": ((0.035, 0.038, 0.045), 0.45),
-    "4c4f54": ((0.030, 0.031, 0.034), 0.32),
+    "141416": ((0.043, 0.045, 0.050), 0.30),  # servos
+    "212326": ((0.065, 0.070, 0.080), 0.45),
+    "4c4f54": ((0.084, 0.089, 0.098), 0.32),
     "212123": ((0.016, 0.016, 0.017), 0.35),  # boards and the pack
     "19191c": ((0.010, 0.010, 0.012), 0.40),
     "30333a": ((0.030, 0.034, 0.040), 0.45),
 }
-BACKDROP = (0.30, 0.32, 0.36)
-CHECKER = 0.1  # m, the floor's squares, a tenth darker than the backdrop: the robot's travel shows
+BACKDROP = (0.115, 0.16, 0.19)
+CHECKER = 0.1  # m, side length of each floor square, to show how far the robot travels
 GHOST = "0.85,0.06,0.45"  # magenta: it stands apart from the grey-blue backdrop
 # key, fill and rim: (right, away from the camera, height) from the aim point in metres, size,
 # intensity as a fraction of the key's, colour
@@ -69,23 +69,72 @@ def wall() -> tuple[np.ndarray, np.ndarray]:
     return v, np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
 
 
+def comparison_view(z, pos, quat, gpos, gquat, right, up, aspect):
+    """Fit both full trajectories at the same fixed orthographic scale. Project each mesh's
+    local bounding box at every recorded pose, relative to the common pelvis-follow camera."""
+    mid = (pos[:, 1] + gpos[:, 1]) * 0.5
+    mid[:, 2] = 0
+    axes = np.stack([right, up], axis=1)
+    low, high = np.full(2, np.inf), np.full(2, -np.inf)
+    for i in range(int(z["ngeom"])):
+        b, v = int(z[f"b{i}"]), z[f"v{i}"]
+        limits = np.stack([v.min(axis=0), v.max(axis=0)])
+        corners = np.array(
+            [[x, y, h] for x in limits[:, 0] for y in limits[:, 1] for h in limits[:, 2]]
+        )
+        for p, q in ((pos, quat), (gpos, gquat)):
+            vec = q[:, b, None, 1:]
+            rotated = corners + 2 * np.cross(
+                vec, np.cross(vec, corners) + q[:, b, None, :1] * corners
+            )
+            xy = (rotated + (p[:, b] - mid)[:, None]) @ axes
+            low = np.minimum(low, xy.min(axis=(0, 1)))
+            high = np.maximum(high, xy.max(axis=(0, 1)))
+    width, height = high - low
+    height = 1.12 * max(height, 2 * width / aspect)
+    return height, axes @ ((low + high) * 0.5)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("scenes", nargs="+", type=Path, help="scene files, then the output")
     ap.add_argument("--spp", type=int, default=256, help="path-tracing samples per pixel")
-    ap.add_argument("--size", default="480x360", help="output size; rendered at twice this")
+    ap.add_argument(
+        "--size", default="480x360", help="scene width x height before any caption strip"
+    )
     ap.add_argument("--frame", type=int, help="render this frame only (a still)")
     ap.add_argument("--ghost", type=float, default=0.07, help="the ghost's opacity per surface")
     ap.add_argument("--ghost-color", default=GHOST, help="the ghost's colour, linear r,g,b")
+    ap.add_argument(
+        "--compare", action="store_true", help="draw the replay and reference side by side"
+    )
+    ap.add_argument("--batch", action="store_true", help="render one WebP per NPZ in a directory")
+    ap.add_argument("--scale", type=int, choices=(1, 2), default=2, help="supersampling factor")
     args = ap.parse_args()
     *scenes, out = args.scenes
+    if not scenes:
+        ap.error("provide at least one scene and an output path")
     ghost_color = tuple(float(x) for x in str(args.ghost_color).strip("()").split(","))
     w, h = (int(x) for x in args.size.split("x"))
-    rw, rh = 2 * w, 2 * h
+    rw, rh = args.scale * w, args.scale * h
+    if args.batch:
+        if len(scenes) != 1 or not scenes[0].is_dir() or args.frame is not None:
+            ap.error("--batch needs an input directory and an output directory")
+        scenes = sorted(scenes[0].glob("*.npz"))
+        if not scenes:
+            ap.error("no scenes in input directory")
 
     from isaacsim import SimulationApp  # noqa: PLC0415
 
-    app = SimulationApp({"headless": True, "width": rw, "height": rh, "renderer": "PathTracing"})
+    app = SimulationApp(
+        {
+            "headless": True,
+            "width": rw,
+            "height": rh,
+            "renderer": "PathTracing",
+            "extra_args": ["--/rtx/hydra/supportMultiTickRate=false"],
+        }
+    )
     import carb  # noqa: PLC0415
     import omni.replicator.core as rep  # noqa: PLC0415
     import omni.usd  # noqa: PLC0415
@@ -105,12 +154,16 @@ def main() -> None:
     st.set("/persistent/app/viewport/displayOptions", 0)
     ctx = omni.usd.get_context()
     try:
-        font = ImageFont.truetype("DejaVuSans.ttf", round(h / 22))
+        font = ImageFont.truetype("DejaVuSans.ttf", max(14, round(h / 22)))
     except OSError:
         font = ImageFont.load_default(size=round(h / 22))
 
+    texture_dir = tempfile.TemporaryDirectory()
+
     def render_scene(path: Path) -> tuple[list, float]:
         z = np.load(path)
+        if args.compare and "gpos" not in z:
+            raise ValueError(f"{path} has no reference poses for comparison")
         ctx.new_stage()
         stage = ctx.get_stage()
         UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
@@ -134,9 +187,9 @@ def main() -> None:
             return mats[key]
 
         def checker_material():
-            """The floor: 2 x 2 squares per texture repeat, one a tenth darker than the other."""
-            png = Path(tempfile.mkdtemp()) / "checker.png"
-            dark, light = (np.array(BACKDROP) * f for f in (0.9, 1.0))
+            """The floor alternates two close shades across a 2 x 2 texture repeat."""
+            png = Path(texture_dir.name) / "checker.png"
+            dark, light = (np.array(BACKDROP) * f for f in (0.955, 1.0))
             px = np.where((np.indices((256, 256)) // 128).sum(0)[..., None] % 2, dark, light)
             Image.fromarray((255 * px ** (1 / 2.2)).round().astype(np.uint8)).save(png)
             m = UsdShade.Material.Define(stage, "/World/Looks/floor")
@@ -179,7 +232,11 @@ def main() -> None:
                 b = int(z[f"b{i}"])
                 if b not in ops:
                     ops[b] = UsdGeom.Xform.Define(stage, f"{root}/b{b}").AddTransformOp()
-                if ghost:
+                if ghost and args.compare:
+                    luminance = float(z[f"c{i}"][:3].mean())
+                    color = np.array([0.20, 0.50, 0.46]) * (0.30 + 0.70 * luminance)
+                    mat = material(f"reference_{int(luminance * 255)}", tuple(color), 0.6)
+                elif ghost:
                     mat = material("ghost", ghost_color, 0.5, args.ghost)
                 else:
                     rgba = z[f"c{i}"]
@@ -187,14 +244,19 @@ def main() -> None:
                     color, rough = LOOK.get(key, (tuple(srgb_to_linear(rgba[:3])), 0.45))
                     mat = material(key, color, rough)
                 me = mesh(f"{root}/b{b}/g{i}", z[f"v{i}"], z[f"f{i}"], mat)
-                if ghost:
+                if ghost and not args.compare:
                     pv = UsdGeom.PrimvarsAPI(me.GetPrim())
                     pv.CreatePrimvar("doNotCastShadows", Sdf.ValueTypeNames.Bool).Set(True)
             return ops
 
         pos, quat = z["pos"], z["quat"]
+        gpos, gquat = (z["gpos"], z["gquat"]) if "gpos" in z else (None, None)
         ops = robot("/World/robot", False)
-        gops = robot("/World/ghost", True) if "gpos" in z.files and args.ghost > 0 else {}
+        gops = (
+            robot("/World/ghost", True)
+            if "gpos" in z.files and (args.compare or args.ghost > 0)
+            else {}
+        )
 
         az, el = math.radians(float(z["view_azimuth"])), math.radians(float(z["view_elevation"]))
         fwd = np.array([math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)])
@@ -202,7 +264,7 @@ def main() -> None:
         right = np.array([flat[1], -flat[0]])
 
         # the floor up to the wall's foot, beyond the furthest the pelvis gets from the camera
-        pelvis = pos[:, 1, :2] if not gops else np.concatenate([pos[:, 1, :2], z["gpos"][:, 1, :2]])
+        pelvis = pos[:, 1, :2] if not gops else np.concatenate([pos[:, 1, :2], gpos[:, 1, :2]])
         far = (pelvis @ flat).max() + float(z["view_wall"])
         across = (pelvis @ right).mean()
         r_, a_ = np.meshgrid([across - 30, across + 30], [(pelvis @ flat).min() - 30, far])
@@ -267,54 +329,97 @@ def main() -> None:
                 break
         frames = [args.frame] if args.frame is not None else range(len(pos))
         dist, aim_z = float(z["view_distance"]), float(z["view_aim_z"])
+        center = np.array([0.0, 0.0, aim_z])
+        if args.compare:
+            across = np.r_[right, 0.0]
+            height, center = comparison_view(
+                z, pos, quat, gpos, gquat, across, np.cross(across, fwd), w / h
+            )
+            width = height * w / h
+            cam.CreateProjectionAttr(UsdGeom.Tokens.orthographic)
+            # USD camera apertures are in tenths of a stage unit (the stage uses metres).
+            cam.CreateHorizontalApertureAttr(10 * width)
+            cam.CreateVerticalApertureAttr(10 * height)
+            offset = 0.25 * width * across
+            pos = pos - offset
+            gpos = gpos + offset
         images = []
+        captions = z["captions"] if "captions" in z else None
+        label = str(z["label"])
         for f in frames:
             for b, op in ops.items():
                 op.Set(pose(pos[f, b], quat[f, b]))
             for b, op in gops.items():
-                op.Set(pose(z["gpos"][f, b], z["gquat"][f, b]))
-            mid = (pos[f, 1, :2] + z["gpos"][f, 1, :2]) / 2 if gops else pos[f, 1, :2]
-            aim = np.array([mid[0], mid[1], aim_z])
+                op.Set(pose(gpos[f, b], gquat[f, b]))
+            mid = (pos[f, 1, :2] + gpos[f, 1, :2]) / 2 if gops else pos[f, 1, :2]
+            aim = np.r_[mid, 0.0] + center
             for op, off, up in lights:
                 op.Set(look((aim[0] + off[0], aim[1] + off[1], up), aim))
             cam_op.Set(look(aim - dist * fwd, aim))
             img = np.zeros(0)
             for _ in range(8):  # the first frames can come back empty while shaders compile
-                rep.orchestrator.step(rt_subframes=max(1, args.spp // 32))
+                rep.orchestrator.step(rt_subframes=max(1, math.ceil(args.spp / 32)), delta_time=0.0)
                 img = np.asarray(ann.get_data())
                 if img.size and img[..., :3].mean() > 0:
                     break
+            else:
+                raise RuntimeError(f"Isaac Sim returned an empty frame for {path.name} at {f}")
             im = Image.fromarray(img[..., :3]).resize((w, h), Image.LANCZOS)
-            text = str(z["captions"][f]) if "captions" in z.files else str(z["label"])
-            if text:
-                ImageDraw.Draw(im).multiline_text(
-                    (round(w / 34), round(h / 36)), text, fill=(25, 27, 31), font=font
-                )
+            text = str(captions[f]) if captions is not None else label
+            if args.compare or text:
+                # Keep labels and walking telemetry outside the pose, including on phone screens.
+                lines = 1 if args.compare else len(text.splitlines())
+                leading = round(font.size * 1.4)
+                tile = Image.new("RGB", (w, h + leading * lines + 12), (240, 245, 245))
+                tile.paste(im)
+                draw = ImageDraw.Draw(tile)
+                if args.compare:
+                    for x, label, ink in (
+                        (w // 4, "Policy replay", "#233943"),
+                        (3 * w // 4, "Reference", "#1c625d"),
+                    ):
+                        draw.text((x, h + 6), label, font=font, fill=ink, anchor="mt")
+                else:
+                    draw.multiline_text((12, h + 4), text, font=font, fill="#233943", spacing=2)
+                im = tile
             images.append(im)
             print(f"{path.name} frame {f}", flush=True)
+        ann.detach(rp)
         rp.destroy()
-        return images, float(z["fps"])
+        fps = float(z["fps"])
+        z.close()
+        return images, fps
 
-    results = [render_scene(p) for p in scenes]
-    out.parent.mkdir(parents=True, exist_ok=True)
-    if out.suffix == ".webp" and args.frame is None:
-        images, fps = results[0]
+    def write_animation(scene, target):
+        images, fps = render_scene(scene)
+        target.parent.mkdir(parents=True, exist_ok=True)
         images[0].save(
-            out,
+            target,
             save_all=True,
             append_images=images[1:],
-            duration=round(1000 / fps),
+            duration=[
+                round((i + 1) * 1000 / fps) - round(i * 1000 / fps) for i in range(len(images))
+            ],
             loop=0,
-            quality=70,
-            method=6,
+            quality=77,
+            method=4,
         )
-    else:  # stills, side by side
-        tiles = [images[0] for images, _ in results]
-        sheet = Image.new("RGB", (w * len(tiles), h))
-        for i, t in enumerate(tiles):
-            sheet.paste(t, (i * w, 0))
+        print(f"wrote {target} ({target.stat().st_size // 1024} kB)", flush=True)
+
+    if args.batch:
+        for path in scenes:
+            write_animation(path, out / (path.stem + ".webp"))
+    elif out.suffix == ".webp" and args.frame is None:
+        write_animation(scenes[0], out)
+    else:
+        tiles = [render_scene(p)[0][0] for p in scenes]
+        sheet = Image.new("RGB", (w * len(tiles), max(t.height for t in tiles)))
+        for i, tile in enumerate(tiles):
+            sheet.paste(tile, (i * w, 0))
+        out.parent.mkdir(parents=True, exist_ok=True)
         sheet.save(out)
-    print(f"wrote {out} ({out.stat().st_size // 1024} kB)")
+        print(f"wrote {out}", flush=True)
+    texture_dir.cleanup()
     app.close()
 
 

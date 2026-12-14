@@ -1,24 +1,14 @@
-"""Render motion-tracking clips for the docs: the trained tracker (solid) with its reference
-motion as a translucent magenta ghost in the same scene, one animated WebP per clip. Marvin Bot's
-renderer on the mini's model (sim/mujoco/model.py) and camera.
+"""Export motion-tracking poses for the gallery, or render a MuJoCo diagnostic overlay.
 
-Two steps, in two environments:
-
-  export (ProtoMotions environment, from its checkout, which has the mini's MJCF): reads the
-      rollout a training run wrote (results/<run>/results/predicted_motion_lib_epoch_*.pt) and
-      the packaged reference motions it was trained on, and writes joint angles and base poses
-      to one .npz; --mujoco adds the same tracker's MuJoCo replay (sim/motion/replay_mujoco.py);
-  render (this repo's environment, with the sim extra and the CAD meshes; MUJOCO_GL=egl without
-      a display): draws each clip with the robot as the renders draw it (sim/mujoco/model.py)
-      and writes
-      <out dir>/<clip>.webp;
-  scene (this repo's environment): writes <out dir>/<clip>.npz instead, the robot with its shells
-      and the reference as its ghost, for the path-traced renders (tools/render_isaac.py), which
-      draw the docs' clips. A MuJoCo replay in the .npz is drawn as a translucent orange robot
-      over the solid (Newton) one, so where the two simulators part is visible. With --plot, a
-      strip under the scene plots how far the tracker is from its reference, frame by frame: the
-      hands, the feet and the head, each in the pelvis frame (heading-aligned, as
-      sim/motion/check_tracking.py scores them), with a cursor at the current frame.
+  export (ProtoMotions environment, from its checkout): read a policy rollout and its packaged
+      reference motions into one .npz. For the docs, use the MuJoCo rollout produced by
+      replay_mujoco.py. To compare Newton and MuJoCo, pass the Newton rollout first and add
+      --mujoco <rollout.pt>.
+  scene (this repo's environment): write <out dir>/<clip>.npz with both sets of body poses.
+      tools/render_isaac.py --compare renders the policy and reference side by side.
+  render (this repo's environment with the sim extra and CAD meshes): draw each <clip>.webp in
+      MuJoCo with a magenta reference overlay. An additional MuJoCo rollout appears in orange.
+      --plot adds the pelvis-relative hand, foot and head errors measured by check_tracking.py.
 
 Usage:
   python sim/motion/render_tracking.py export <predicted_motion_lib.pt> <motions.pt> <out.npz> \
@@ -229,7 +219,7 @@ def render(npz: str, out_dir: str, clips: list[str], plot: bool = False) -> None
 
 def scene(npz: str, out_dir: str, clips: list[str]) -> None:
     """Each clip as a scene file for tools/render_isaac.py: the tracker and its reference, timed and
-    placed as render() draws them, the camera on the same side."""
+    placed as render() draws them."""
     sys.path.insert(0, str(ROOT))
     import mujoco  # noqa: PLC0415
 
@@ -254,8 +244,16 @@ def scene(npz: str, out_dir: str, clips: list[str]) -> None:
             dd.qpos[a] = v
         mujoco.mj_forward(model, dd)
 
+    # The five hand clips act with the right wrist and pincer. Keep them on the near side.
+    hand_clips = {"pour", "drink", "turn_knob", "screw_bulb", "hand_over"}
     for clip in clips or names:
-        rec = Recorder(model, FPS, View(azimuth=215, elevation=-8))
+        azimuth = 215
+        if clip in hand_clips:
+            pose(ghost, "ref", clip, 0)
+            forward = ghost.xmat[1].reshape(3, 3)[:, 0]
+            heading = np.degrees(np.arctan2(forward[1], forward[0]))
+            azimuth = heading + 180 - 42  # camera looks back toward the right hand
+        rec = Recorder(model, FPS, View(azimuth=azimuth, elevation=-8))
         n = int(len(d[f"ref|{clip}|pos"]) * float(d[f"ref|{clip}|dt"]) * FPS)
         for k in range(n):
             pose(data, "track", clip, k / FPS)

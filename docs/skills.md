@@ -1,10 +1,16 @@
 # Skills in simulation
 
-Every skill the motion tracker has learned, replayed on the 4.08 kg model (since the servos were weighed, 4.23 kg: all 30 clips still upright, the hands and feet within 0.1 cm, the hardest-working joint 26-64% of rated; 4.08 kg with the
-shells, the pack in the chest since 2026-12-03; the tracker was trained at 4.06 kg with the carry
-handle and the pack behind the computer). The solid robot is the trained policy; the translucent
-magenta robot is the reference motion it follows (a human motion generated with Kimodo and retargeted to
-the mini). One policy plays all 30 clips, the five newest for the wrists and pincers: tracker v8b,
+Read each animation from left to right. **Human source** shows the original Kimodo motion on
+the SOMA human model. **Robot target** shows that motion fitted to Marvin’s joints and servo
+limits. **Policy replay** shows what the trained controller actually did in MuJoCo on the
+4.23 kg robot with its shells.
+
+All three panels share a clock and viewing direction. The human has its own framing so the
+motion is easy to see. Both robots use the same scale and a camera that follows the midpoint
+between their pelvises. For clips with a standing lead-in, the human holds its first pose
+while the robot moves into position.
+
+One policy plays all 30 clips, the five newest for the wrists and pincers: tracker v8b,
 trained 3,000 epochs on Newton with 16,384 robots at once and the servo-load penalty, then about
 1,600 more with tolerances scaled to the mini, a 0-20 ms command delay and the squat's and
 pick-up's references rebalanced, 1,500 more with those references' feet kept level, the squat,
@@ -16,10 +22,11 @@ sensor noise), not the training simulator. Under each clip: the hands' and feet'
 from where the reference puts them, measured relative to the pelvis; a hand is measured at the
 wrist.
 
-The replays are exported with `sim/motion/render_tracking.py scene` and path traced in Isaac Sim
-with `tools/render_isaac.py` (`render_tracking.py render` draws them in MuJoCo instead); how they
-are made, trained and scored is in [sim/motion/README.md](../sim/motion/README.md). This is
-simulation only; nothing has run on hardware.
+The robot panels are path traced in Isaac Sim from `sim/motion/render_tracking.py scene`
+exports. The human panel uses the original 77 joint positions and rotations from Kimodo and the
+[standard SOMA skin from the same checkout](https://github.com/nv-tlabs/kimodo/blob/e1c219c99b4b94ba48be1fb6a1cbc64ecee4c954/kimodo/assets/skeletons/somaskel77/skin_standard.npz).
+`sim/motion/render_showcase.py` renders that figure in MuJoCo and combines the three panels. The [motion pipeline](../sim/motion/README.md) describes generation, training,
+scoring and rendering. All results are from simulation.
 
 What works and what does not yet:
 
@@ -34,72 +41,137 @@ What works and what does not yet:
 - **The squat and pick-up stop high.** The reference lowers the pelvis to 0.15 m; the robot goes to
   0.24 m in the squat and 0.25 m in the pick-up (0.23 and 0.24 m before the clips were fitted).
   The deep squat is not learned yet.
-- **The arm gestures** (arms raise, clap) put the hands 2.6–2.7 cm off.
+- **The arm gestures** (arms raise, clap) put the hands 2.6–2.8 cm off.
 - **Servo load.** In MuJoCo the hardest-working joint (a hip roll in most clips) runs at
-  24–62% of its servo's rated torque, RMS over the clip (the jog's hip pitch the most).
+  26–64% of its servo's rated torque, RMS over the clip (the jog's hip pitch the most).
 
 ## Walking and turning
 
-| Walk | Walk slow | Walk back |
-|---|---|---|
-| ![walk](media/skills/walk.webp) | ![walk slow](media/skills/walk_slow.webp) | ![walk back](media/skills/walk_back.webp) |
-| hands 3.3 cm, feet 2.4 cm | hands 3.4 cm, feet 2.1 cm | hands 2.6 cm, feet 2.3 cm |
+**Walk** · hands 3.3 cm, feet 2.4 cm
 
-| Jog | March | Start stop |
-|---|---|---|
-| ![jog](media/skills/jog.webp) | ![march](media/skills/march.webp) | ![start stop](media/skills/start_stop.webp) |
-| hands 3.9 cm, feet 3.1 cm | hands 2.2 cm, feet 2.8 cm | hands 2.6 cm, feet 2.3 cm |
+![Walk. Human source, robot target and policy replay side by side](media/skills/walk.webp)
 
-| Carry walk | Side left | Side right |
-|---|---|---|
-| ![carry walk](media/skills/carry_walk.webp) | ![side left](media/skills/side_left.webp) | ![side right](media/skills/side_right.webp) |
-| hands 3.4 cm, feet 2.6 cm | hands 2.2 cm, feet 3.1 cm | hands 3.2 cm, feet 3.2 cm |
+**Walk slow** · hands 3.4 cm, feet 2.1 cm
 
-| Turn left | Turn right | Turn in place |
-|---|---|---|
-| ![turn left](media/skills/turn_left.webp) | ![turn right](media/skills/turn_right.webp) | ![turn in place](media/skills/turn_in_place.webp) |
-| hands 3.4 cm, feet 2.5 cm | hands 3.3 cm, feet 2.1 cm | hands 2.5 cm, feet 1.9 cm |
+![Walk slow. Human source, robot target and policy replay side by side](media/skills/walk_slow.webp)
+
+**Walk back** · hands 2.6 cm, feet 2.3 cm
+
+![Walk back. Human source, robot target and policy replay side by side](media/skills/walk_back.webp)
+
+**Jog** · hands 3.9 cm, feet 3.1 cm
+
+![Jog. Human source, robot target and policy replay side by side](media/skills/jog.webp)
+
+**March** · hands 2.2 cm, feet 2.8 cm
+
+![March. Human source, robot target and policy replay side by side](media/skills/march.webp)
+
+**Start stop** · hands 2.6 cm, feet 2.3 cm
+
+![Start stop. Human source, robot target and policy replay side by side](media/skills/start_stop.webp)
+
+**Carry walk** · hands 3.4 cm, feet 2.6 cm
+
+![Carry walk. Human source, robot target and policy replay side by side](media/skills/carry_walk.webp)
+
+**Side left** · hands 2.2 cm, feet 3.1 cm
+
+![Side left. Human source, robot target and policy replay side by side](media/skills/side_left.webp)
+
+**Side right** · hands 3.2 cm, feet 3.2 cm
+
+![Side right. Human source, robot target and policy replay side by side](media/skills/side_right.webp)
+
+**Turn left** · hands 3.3 cm, feet 2.5 cm
+
+![Turn left. Human source, robot target and policy replay side by side](media/skills/turn_left.webp)
+
+**Turn right** · hands 3.3 cm, feet 2.1 cm
+
+![Turn right. Human source, robot target and policy replay side by side](media/skills/turn_right.webp)
+
+**Turn in place** · hands 2.5 cm, feet 1.9 cm
+
+![Turn in place. Human source, robot target and policy replay side by side](media/skills/turn_in_place.webp)
 
 ## Whole body
 
-| Kick | Squat | Pick up |
-|---|---|---|
-| ![kick](media/skills/kick.webp) | ![squat](media/skills/squat.webp) | ![pick up](media/skills/pick_up.webp) |
-| hands 2.7 cm, feet 2.5 cm | hands 4.8 cm, feet 4.8 cm | hands 3.0 cm, feet 3.6 cm |
+**Kick** · hands 2.7 cm, feet 2.5 cm
 
-| Bow | Dance sway | Idle |
-|---|---|---|
-| ![bow](media/skills/bow.webp) | ![dance sway](media/skills/dance_sway.webp) | ![idle](media/skills/idle.webp) |
-| hands 4.1 cm, feet 1.2 cm | hands 2.7 cm, feet 2.0 cm | hands 1.5 cm, feet 1.8 cm |
+![Kick. Human source, robot target and policy replay side by side](media/skills/kick.webp)
 
-| Look around |
-|---|
-| ![look around](media/skills/look_around.webp) |
-| hands 2.4 cm, feet 2.2 cm |
+**Squat** · hands 4.8 cm, feet 4.8 cm
+
+![Squat. Human source, robot target and policy replay side by side](media/skills/squat.webp)
+
+**Pick up** · hands 3.0 cm, feet 3.6 cm
+
+![Pick up. Human source, robot target and policy replay side by side](media/skills/pick_up.webp)
+
+**Bow** · hands 4.1 cm, feet 1.2 cm
+
+![Bow. Human source, robot target and policy replay side by side](media/skills/bow.webp)
+
+**Dance sway** · hands 2.7 cm, feet 2.0 cm
+
+![Dance sway. Human source, robot target and policy replay side by side](media/skills/dance_sway.webp)
+
+**Idle** · hands 1.4 cm, feet 1.7 cm
+
+![Idle. Human source, robot target and policy replay side by side](media/skills/idle.webp)
+
+**Look around** · hands 2.4 cm, feet 2.2 cm
+
+![Look around. Human source, robot target and policy replay side by side](media/skills/look_around.webp)
 
 ## Arms and gestures
 
-| Clap | Wave | Wave both |
-|---|---|---|
-| ![clap](media/skills/clap.webp) | ![wave](media/skills/wave.webp) | ![wave both](media/skills/wave_both.webp) |
-| hands 2.7 cm, feet 1.8 cm | hands 2.2 cm, feet 1.4 cm | hands 8.8 cm, feet 1.6 cm |
+**Clap** · hands 2.8 cm, feet 1.8 cm
 
-| Point | Reach forward | Arms raise |
-|---|---|---|
-| ![point](media/skills/point.webp) | ![reach forward](media/skills/reach_forward.webp) | ![arms raise](media/skills/arms_raise.webp) |
-| hands 2.8 cm, feet 1.9 cm | hands 3.9 cm, feet 1.8 cm | hands 2.6 cm, feet 1.1 cm |
+![Clap. Human source, robot target and policy replay side by side](media/skills/clap.webp)
+
+**Wave** · hands 2.2 cm, feet 1.3 cm
+
+![Wave. Human source, robot target and policy replay side by side](media/skills/wave.webp)
+
+**Wave both** · hands 8.8 cm, feet 1.6 cm
+
+![Wave both. Human source, robot target and policy replay side by side](media/skills/wave_both.webp)
+
+**Point** · hands 2.8 cm, feet 1.8 cm
+
+![Point. Human source, robot target and policy replay side by side](media/skills/point.webp)
+
+**Reach forward** · hands 3.9 cm, feet 1.8 cm
+
+![Reach forward. Human source, robot target and policy replay side by side](media/skills/reach_forward.webp)
+
+**Arms raise** · hands 2.6 cm, feet 1.1 cm
+
+![Arms raise. Human source, robot target and policy replay side by side](media/skills/arms_raise.webp)
 
 ## Wrists and hands
 
 The five clips made for the wrists and pincers. The wrist turns with the person's hand; the right
 pincer opens and closes on a schedule per clip.
 
-| Pour | Drink | Turn knob |
-|---|---|---|
-| ![pour](media/skills/pour.webp) | ![drink](media/skills/drink.webp) | ![turn knob](media/skills/turn_knob.webp) |
-| hands 2.6 cm, feet 1.4 cm | hands 3.7 cm, feet 1.8 cm | hands 2.5 cm, feet 1.7 cm |
+**Pour** · hands 2.6 cm, feet 1.4 cm
 
-| Screw bulb | Hand over |
-|---|---|
-| ![screw bulb](media/skills/screw_bulb.webp) | ![hand over](media/skills/hand_over.webp) |
-| hands 3.6 cm, feet 2.2 cm | hands 2.7 cm, feet 1.3 cm |
+![Pour. Human source, robot target and policy replay side by side](media/skills/pour.webp)
+
+**Drink** · hands 3.7 cm, feet 1.8 cm
+
+![Drink. Human source, robot target and policy replay side by side](media/skills/drink.webp)
+
+**Turn knob** · hands 2.5 cm, feet 1.6 cm
+
+![Turn knob. Human source, robot target and policy replay side by side](media/skills/turn_knob.webp)
+
+**Screw bulb** · hands 3.6 cm, feet 2.2 cm
+
+![Screw bulb. Human source, robot target and policy replay side by side](media/skills/screw_bulb.webp)
+
+**Hand over** · hands 2.7 cm, feet 1.3 cm
+
+![Hand over. Human source, robot target and policy replay side by side](media/skills/hand_over.webp)
