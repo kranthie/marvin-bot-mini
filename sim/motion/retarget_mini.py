@@ -90,13 +90,14 @@ _SHOULDER_ABOVE_HIP = _DIMS["shoulder_height"] - _DIMS["hip_axis_height"]
 _W = _SHOULDER_SPAN / 0.51
 TORSO = (_W, _W, 0.75 * _SHOULDER_ABOVE_HIP / 0.365)
 # and forward (m, along the hips' heading): the source's shoulders are 2.5-4 cm behind its hips
-# and the mini's are over its own; Marvin Bot's 6.5 cm, scaled by the leg
+# the original Mini's were over its hips. Keep that target offset for continuity with the
+# existing clip library. Reframe's shoulders are 8 mm aft at zero waist yaw.
 SHOULDER_FORWARD = 0.065 * 0.24 / 0.64
 _REACH = _ROLL_DROP + _DIMS["upper_arm"] + _DIMS["forearm"]
 ARM = (_REACH + 0.005) / 0.56  # 0.33 for the mini's 0.18 m reach to the wrist
 # The source's pelvis keypoint is 8 cm above its hips; the robot's pelvis origin is on the hip
 # axis, so its target is put midway between the hip targets (as on Marvin Bot).
-# Scaled down, the human's feet end up about 5 cm apart, and the mini's feet are 5.5 cm wide and
+# Scaled down, the human's feet end up about 5 cm apart, and the mini's feet are 6 cm wide and
 # its hips 9 cm apart: the knees (keypoints 3, 4) and feet (5-8) move out by these (m) each,
 # half and all of the hip spacing the scaling leaves short (left keypoints are odd)
 _SHORT = max(0.0, (_HIP_SPAN - 0.18 * LEG) / 2)

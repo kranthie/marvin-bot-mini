@@ -25,17 +25,25 @@ export function partGeometry(p, AB) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setIndex(new THREE.BufferAttribute(p.i[2] === 4 ? new Uint32Array(AB, p.i[0], p.i[1]) : new Uint16Array(AB, p.i[0], p.i[1]), 1));
-  return toCreasedNormals(g, CREASE);
+  const geometry = toCreasedNormals(g, CREASE);
+  // The creased geometry has one vertex per triangle corner in the original face order.
+  if (p.whiteFaces) {
+    const colour = new Float32Array(geometry.attributes.position.count * 3);
+    const white = srgb(FINISH.cover), black = srgb(FINISH.dark);
+    for (let i = 0; i < colour.length; i += 3) {
+      (i < p.whiteFaces * 9 ? white : black).toArray(colour, i);
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+  }
+  return geometry;
 }
 
-// Finish colours: what the built robot looks like, the same palette as tools/render_robot.py (which
-// renders docs/media/robot.png): white PETG, grey nylon-carbon and black TPU printed parts, dark
-// servos, and dark outline boxes for the bought parts not drawn yet. The URDF's own colours instead code each motor model by colour
-// (codeColour), which the 3-D page uses for its X-ray and "by layer" views.
+// Black PAHT-CF and PETG frame, two-colour PETG covers and black TPU soles.
+// The URDF colours distinguish the motor models in the X-ray views.
 const FINISH = {
   alu: [0.78, 0.80, 0.83], graphite: [0.16, 0.17, 0.19], motor: [0.30, 0.31, 0.34], cover: [0.92, 0.93, 0.94],
   gloss: [0.05, 0.05, 0.06], dark: [0.09, 0.09, 0.10], bought: [0.25, 0.25, 0.27], tpu: [0.10, 0.10, 0.11], box: [0.22, 0.23, 0.26],
-  petg: [0.90, 0.91, 0.92], pacf: [0.42, 0.44, 0.47],
+  petg: [0.90, 0.91, 0.92], pacf: [0.16, 0.17, 0.19],
 };
 function finishOf(p) {
   if (p.kind === 'cyl' || p.cat === 'actuator') return 'motor';
@@ -43,7 +51,6 @@ function finishOf(p) {
   const n = p.name || '';
   if (n === 'head_visor' || n === 'head_camera_frame') return 'gloss';
   if (n.startsWith('head_shell') || n === 'neck_cover') return 'cover';
-  if (n === 'pelvis_cover' || n.includes('glute')) return 'dark';
   if (p.material === 'petg_black') return 'dark';
   if (p.process === 'cover') return 'cover';
   if (p.process === 'cnc' || p.process === 'service') return 'alu';
@@ -62,7 +69,8 @@ export function partMaterial(p) {
   const f = finishOf(p);
   const metal = f === 'alu' || f === 'motor';
   return new THREE.MeshStandardMaterial({
-    color: srgb(FINISH[f]),
+    color: p.whiteFaces ? 0xffffff : srgb(FINISH[f]),
+    vertexColors: Boolean(p.whiteFaces),
     metalness: f === 'alu' ? 0.65 : 0.0,
     roughness: f === 'gloss' ? 0.15 : metal ? 0.35 : f === 'cover' || f === 'petg' ? 0.45 : 0.6,
     envMapIntensity: metal || f === 'gloss' ? 0.9 : 0.3,

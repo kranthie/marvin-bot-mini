@@ -20,15 +20,15 @@ from tools.bom.book import read_book  # noqa: E402
 
 
 def test_fasteners_and_attachments():
-    # Purchased counts for the original frame, including both hands and all covers.
+    # Installed counts. The retired belt and two hip pods leave three spare pairs.
     parts = yaml.safe_load(export.MODEL.read_text())
     used = Counter()
     for part in parts.values():
         used.update(part["hardware"])
     expected = {
         "M2 x 5 pan head screw (servo case)": 192,
-        "M2 x 3 heat-set insert": 35,
-        "M2 x 6 screw (shell)": 35,
+        "M2 x 3 heat-set insert": 32,
+        "M2 x 6 screw (shell)": 32,
         "M2 x 6 screw (camera)": 2,
         "M2.5 x 6 screw (computer)": 4,
         "M2.5 x 8 screw (boards)": 16,
@@ -67,7 +67,7 @@ def test_print_changes_record_and_enforce_the_frame_stock():
     swaps = {
         r["part"]: r["reframe_material"]
         for r in changes
-        if r["original_material"] != r["reframe_material"]
+        if r["reframe_material"] and r["original_material"] != r["reframe_material"]
     }
     assert swaps == {n: export.MATERIALS[s][0] for n, s in export.FRAME_STOCK.items()}
     for name, wrong in (("torso", "PETG"), ("left_forearm", "PA6-CF or PAHT-CF")):
@@ -172,23 +172,27 @@ def test_route_requiring_more_cables_preserves_fitted_harness(tmp_path, monkeypa
     assert yaml.safe_load(path.read_text()) == candidate
 
 
-def test_hip_guards_clear_belt_in_combined_flexion():
-    # The front lip of each hip guard can swing into the belt even when
-    # independent pitch and roll sweeps both pass.
-    from cad import check, shells
+def test_hips_remain_open_in_the_covered_model():
+    parts = yaml.safe_load(export.MODEL.read_text())
+    open_links = {
+        "pelvis",
+        "left_hip_roll_link",
+        "right_hip_roll_link",
+        "left_hip_pitch_link",
+        "right_hip_pitch_link",
+    }
+    exposed = [part for part in parts.values() if part["link"] in open_links]
+    assert {part["link"] for part in exposed} == open_links
+    assert all(p["process"] == "print" and p["material"] == "pa_cf" for p in exposed)
+    assert {
+        "left_hand_cover",
+        "right_hand_cover",
+        "left_thigh_cover",
+        "right_thigh_cover",
+    } <= parts.keys()
 
-    pieces = [frame.pelvis(), frame.hip_pitch_bracket()]
-    frames = {p.name: p.solid.translate(drawing.ORIGIN[p.link]) for p in pieces}
-    belt = shells.girdle(frames)[0].solid
-    pod = shells.hip_guard(frames)[0]
-    hip = "left_hip_pitch_link"
-    for roll, pitch in ((0, 120), (15, 80), (30, 75), (45, 65)):
-        poses = check.link_poses({"left_hip_pitch": pitch, "left_hip_roll": roll})
-        placed = drawing.to_link(pod, hip).transform(poses[hip][:3])
-        assert (placed ^ belt).volume() < 1e-5, (roll, pitch)
 
-
-def test_wrist_passes_hip_guard_at_inward_roll_limit():
+def test_wrist_passes_hip_bracket_at_inward_roll_limit():
     # The closest approach is between the sampled shoulder poses, just
     # before the coupled roll limit reaches its minimum at 15 degrees.
     from cad import check, shells
@@ -201,14 +205,14 @@ def test_wrist_passes_hip_guard_at_inward_roll_limit():
         frame.palm(),
     ]
     frames = {p.name: p.solid.translate(drawing.ORIGIN[p.link]) for p in pieces}
-    guard = shells.hip_guard(frames)[0]
+    bracket = frames["left_hip_pitch_bracket"]
     hand = next(p for p in shells.arm_shells(frames) if p.name == "left_hand_cover")
     for pitch in (13, 13.4, 13.5, 14, 15, 16):
         pose = {"left_shoulder_pitch": pitch}
         pose["left_shoulder_roll"] = check.lowest("left_shoulder_roll", pose)
         world = check.link_poses(pose)
         placed = hand.solid.transform(world[hand.link][:3])
-        assert placed.min_gap(guard, 2) > 1, pitch
+        assert placed.min_gap(bracket, 2) > 1, pitch
 
 
 def test_grip_pads_seat_flat_and_meet_without_overlap():
@@ -263,16 +267,13 @@ def test_open_shoulder_cable_path():
         assert (part ^ tube.translate(-origin)).volume() < 0.001
 
 
-def test_rotating_jaw_clears_hip_guard_and_screw():
-    from cad import check, shells
+def test_rotating_jaw_clears_exposed_hip_bracket():
+    from cad import check
 
     bracket = frame.hip_pitch_bracket()
-    origin = drawing.ORIGIN[bracket.link]
-    guard, hardware = shells.hip_guard({bracket.name: bracket.solid.translate(origin)})
     jaw = frame.jaw()
-    for pitch in (140, 142, 147, 150):
-        poses = check.link_poses(check.allowed({"left_wrist_yaw": pitch}))
+    for yaw in range(120, 151):
+        poses = check.link_poses(check.allowed({"left_wrist_yaw": yaw}))
         transform = np.linalg.inv(poses[jaw.link]) @ poses[bracket.link]
-        for solid in [guard, *(item.solid for item in hardware.drawn)]:
-            placed = solid.translate(-origin).transform(transform[:3])
-            assert placed.min_gap(jaw.solid, 2) > 1, pitch
+        placed = bracket.solid.transform(transform[:3])
+        assert placed.min_gap(jaw.solid, 2) > 1, yaw

@@ -21,7 +21,7 @@ Dependencies are pinned in `package.json` and `package-lock.json`.
   To add a document to the site, add it to `PAGES` in `scripts/sync-docs.mjs` and to the sidebar
   in `astro.config.mjs`.
 - **The 3-D model:** `scripts/build_model.py` packs the generated URDF, `description/cad_model.yaml`
-  and the code-CAD meshes into `public/guide/model/marvin_model.js` (git-ignored), used by the home
+  and the code-CAD meshes with the optional two-colour regions from `cad/trim.py` into `public/guide/model/marvin_model.js` (git-ignored), used by the home
   page and the 3-D model page. Both viewers share `src/scripts/marvin-render.js`: smooth shading
   that keeps sharp edges, image-based lighting and soft shadows, and the printed parts' colours.
   The Pages workflow rebuilds it on every deploy, so it always matches the design.

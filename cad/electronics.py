@@ -109,7 +109,7 @@ BOOST = ((-42.0, -26.8), (44.6, 50.3), (84.0, 125.0))
 
 # Adafruit BNO085 breakout, 25.6 x 22.7 x 4.6 mm, on 0.8 mm foam tape on the inside of the
 # pelvis's back wall (its face at x -56), behind the waist servo, below the deck, its long side
-# across (the front plate carries the hip girdle's mounts)
+# across
 IMU = ((-55.2, -50.6), (-12.8, 12.8), (7.0, 29.7))
 
 

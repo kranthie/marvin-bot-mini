@@ -116,7 +116,7 @@ const data=/*DATA*/;
 const styleMode=/*STYLE*/, frameMode=/*FRAME*/;
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const [o,r]=data, shell=m=>Math.round(m.mass[1]-m.mass[0]), delta=o.waist.map((x,i)=>x-r.waist[i]);
-const names=frameMode?['Previous frame','Black frame']:styleMode?['Earlier Reframe','Max V2 styling']:['Original','Reframe'];
+const names=frameMode?['Earlier build','Current frame']:styleMode?['Earlier Reframe','Max V2 styling']:['Original','Reframe'];
 $('#heading').textContent=frameMode?'Frame':styleMode?'Reframe':'Original';
 $('#suffix').textContent=frameMode?'before and after':styleMode?'shell comparison':'vs. Reframe';
 document.title='Marvin Bot Mini • '+$('h1').textContent;
@@ -131,7 +131,7 @@ const cards=frameMode?[
 ]:styleMode?[
   ['Head','Recessed visor','The white brow sits above the original camera mount. Both the brow and chest stripe are printed in PETG.'],
   ['Torso','Unbroken white panels','The decorative cuts are gone. Select Torso and Back to see the single cooling grille on the dark rear panel.'],
-  ['Shell mass',shell(o)+' → '+shell(r)+' g','Use Pelvis and Wrist to inspect the flared belt, hip guards and rotating cuffs. Switch to Bare frame to see their mounts.'],
+  ['Shell mass',shell(o)+' → '+shell(r)+' g','Select Pelvis to see the exposed hip brackets and Wrist for the rotating cuffs. Switch to Bare frame to inspect the mounts.'],
 ]:[
   ['Waist pivot',delta[0]+' mm back, '+(-delta[2])+' mm up','The torso moves away from the raised thigh. Select Hip detail to compare the same angle on both frames.'],
   ['Sole width',o.width+' → '+r.width+' mm','The heel and toe extend farther sideways. Openings in the sole remove material over the hollow cells.'],

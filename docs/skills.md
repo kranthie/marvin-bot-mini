@@ -1,7 +1,8 @@
 # Skills in simulation
 
-> The animations and training metrics below use the original Mini. See the
-> [Reframe review](reframe.md#motion-tests) for results on this branch.
+> These animations and training metrics show the **original Mini**. The default
+> design now uses Reframe. See the [Reframe motion tests](reframe.md#motion-tests)
+> for the same controller on the new frame, including the remaining squat depth error.
 
 Read each animation from left to right. **Human source** shows the original Kimodo motion on
 the SOMA human model. **Robot target** shows that motion fitted to Marvin’s joints and servo

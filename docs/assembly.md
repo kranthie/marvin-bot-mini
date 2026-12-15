@@ -1,6 +1,6 @@
 # Assembly
 
-> **Reframe prototype.** This branch changes the structure and keeps the purchased kit. See the
+> **Reframe prototype.** The current frame uses the original purchase list. See the
 > [design review](reframe.md) for verification limits and the first fit checks. The diagrams below
 > show the revised parts. The studio view opens the arms 10° at the shoulders.
 
@@ -59,19 +59,19 @@ sleeve and its two plates (the knee's) to test the fit before the rest.
 
 ## Printing
 
-Use the 63 STL designs in `outputs/reframe/stl/` and the quantities in `reframe.xlsx`.
+Use the 60 STL designs in `outputs/reframe/stl/` and the quantities in `reframe.xlsx`.
 For the two-colour finish you can **replace** the corresponding STL with its 3MF in
-`outputs/reframe/two-colour/` for the visor, chest front, pelvis, two hip pods and two shoulders.
+`outputs/reframe/two-colour/` for the visor, chest front and two shoulders.
 Each 3MF contains one object. Keep its regions aligned, assign the white and black PETG
 already in the kit, and preview the tool paths. Choose one version per part for these
-seven prints. With a single filament per print, use the STLs throughout. The raised brow
+four prints. With a single filament per print, use the STLs throughout. The raised brow
 and chest bar remain. The separate TPU finger pad still takes four copies.
 
 | Material | Parts | Notes |
 |---|---|---|
 | PAHT-CF, black | pelvis, hip brackets, thighs, shins, ankle brackets, feet, torso, both shoulder yokes | Use the nylon-carbon spool in the kit. Dry per the filament instructions and use a hardened nozzle. |
 | PETG, black | shoulder brackets, upper arms, forearms, palms, moving jaws, neck yoke and head frame | Keep the neck and gripper limits below. Check for flex and creep under sustained loads and near hot servos. |
-| PETG, black | hip girdle, both abdomen panels, face panel and head side pods | Shares the frame's black PETG spool. |
+| PETG, black | both abdomen panels, face panel and head side pods | Shares the frame's black PETG spool. |
 | PETG, white | remaining covers | Use black PETG as well for the optional two-colour prints. |
 | TPU 95A | foot soles, the four finger pads (`finger_pad.stl`) | glued on |
 
@@ -96,7 +96,7 @@ Verify them with test prints from the intended spool and printer.
 
 ## Preparation
 
-1. Set the shells' M2 x 3 heat-set inserts into their bosses (35).
+1. Set the shells' M2 x 3 heat-set inserts into their bosses (32). Keep the three remaining inserts and three spare M2 x 6 shell screws aside.
 2. On the bench, one servo at a time on a bus adapter and the 12 V supply, give each servo its ID
    (robot.yaml `servo_ids`: the left leg 11-16, the right 21-26, waist and neck 31-33, the left arm
    41-46, the right 51-56, in chain order; [the buses](../electrical/README.md#the-buses-and-their-servos)),
@@ -143,13 +143,13 @@ in blue (tools/render_assembly.py)](media/assembly_steps.png)
 | 14 | neck yoke | 12 x M3 x 6 |
 | 15 | head frame, with the neck pitch servo and the camera | 8 x M2 x 5, 2 x M2 x 6 (camera) |
 | — | calibrate: hung from a stand by a rope through the eye bolts, every joint zeroed and run through its range at low torque | |
-| 16 | the limb shells (shoulder caps, upper-arm bands, forearm guards, hand caps; the thighs and shins, front then back pieces; hip pods, toe and heel caps) and the hip girdle | 27 x M2 x 6 |
+| 16 | the limb shells (shoulder caps, upper-arm bands, forearm guards, hand caps; the thighs and shins, front then back pieces; toe and heel caps) | 24 x M2 x 6 |
 | 17 | the ventilated abdomen (front, back), then the chest plate (front, back): the eye bolts out first, then back in through the holes in its back, their eyes upright | 5 x M2 x 6 |
 | 18 | the detached front shell with the visor slid up and forward at 45° from inside, rear shell with side caps seated from outside. Check camera framing and cable clearance before gluing the inserts | 3 x M2 x 6 |
 
 In all: 27 servos, 192 M2 x 5 pan head screws (the cases; the STS3215s' can be their own PA2.0
-self-tappers), 60 M3 x 6, 104 M3 x 8 and 4 M3 x 12 button head screws (the horns), 35 M2 x 3
-heat-set inserts and 37 M2 x 6 screws (shells, camera), 4 M2.5 x 6 and 16 M2.5 x 8 screws (computer, boards) and 2 hook-and-loop
+self-tappers), 60 M3 x 6, 104 M3 x 8 and 4 M3 x 12 button head screws (the horns), 32 M2 x 3
+heat-set inserts and 34 M2 x 6 screws (shells, camera), 4 M2.5 x 6 and 16 M2.5 x 8 screws (computer, boards) and 2 hook-and-loop
 straps (the BOM's hardware line), and 2 M6 eye bolts with their nuts.
 
 **The electronics, as the steps reach them** (the wiring itself is
@@ -275,8 +275,8 @@ sleeves' end walls (the hand caps on the palm's back plate), the head's face dow
 and its back at the head frame's spine. The shoulder caps reach down over the roll servo's
 front and back outside the roll yoke's plates, with arcs cut where the plates swing.
 
-Fit the curved pelvic guard on the original rail with its front screw. The two side
-guards mount on the moving hip brackets. Each wrist has a fixed forearm cuff and a
+Leave the black pelvis and both hip brackets exposed. The first leg covers attach
+to the thighs. Each wrist has a fixed forearm cuff and a
 shorter cuff that turns with the palm. Keep the inner gap open for the gripper lead.
 With power disconnected, check the full wrist sweep, jaw opening and arm swing beside
 the hips. Stop if the hand catches or a lead pulls taut. Check the shoulder loop at the

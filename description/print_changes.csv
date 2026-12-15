@@ -1,59 +1,59 @@
-part,original_g,reframe_g,original_mm,reframe_mm,original_material,reframe_material,reframe_notes
-pelvis,106.8,102.3,103 x 120 x 54,85 x 120 x 65,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts"
-left_hip_pitch_bracket,28.3,28.4,36 x 60 x 60,36 x 62 x 60,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts"
-left_thigh,37.5,37.3,73 x 42 x 83,64 x 36 x 83,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts"
-left_shin,48.8,44.7,40 x 56 x 144,48 x 56 x 144,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts"
-left_foot,39.7,43.9,101 x 55 x 38,105 x 60 x 38,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts"
-left_foot_sole,13.2,11.8,100 x 55 x 2,100 x 60 x 2,TPU 95A,TPU 95A,printed flexible
-torso,238.6,211.4,96 x 130 x 180,102 x 130 x 180,PETG,PA6-CF or PAHT-CF,"Black nylon-carbon, printed dry"
-left_shoulder_bracket,27.2,27.3,36 x 48 x 62,36 x 48 x 66,PETG,"PETG, black",Black PETG frame
-left_shoulder_yoke,19,17.2,61 x 28 x 47,54 x 28 x 47,PETG,PA6-CF or PAHT-CF,"Black nylon-carbon, printed dry"
-left_upper_arm,31.1,31.4,58 x 40 x 79,61 x 40 x 79,PETG,"PETG, black",Black PETG frame
-left_forearm,33.1,33.3,58 x 54 x 90,57 x 56 x 90,PETG,"PETG, black",Black PETG frame
-left_palm,21.9,22.1,41 x 54 x 81,35 x 57 x 81,"PETG, black","PETG, black","palms and jaws, hip girdle, abdomen, the head's trim"
-left_jaw,7,17.2,25 x 33 x 51,30 x 39 x 53,"PETG, black","PETG, black","palms and jaws, hip girdle, abdomen, the head's trim"
-neck_yoke,21.6,21.7,33 x 65 x 62,34 x 65 x 62,PETG,"PETG, black",Black PETG frame
-head_frame,24.3,23.8,77 x 60 x 58,74 x 60 x 53,PETG,"PETG, black",Black PETG frame
-torso_cover_front,47,47.7,61 x 133 x 108,64 x 134 x 124,PETG,PETG,
-torso_cover_back,41.5,47.8,46 x 133 x 108,46 x 134 x 130,PETG,PETG,
-torso_belly_front,26,20.8,43 x 107 x 74,43 x 107 x 73,"PETG, black","PETG, black","palms and jaws, hip girdle, abdomen, the head's trim"
-torso_belly_back,26.1,16.0,43 x 107 x 73,43 x 107 x 65,"PETG, black","PETG, black","palms and jaws, hip girdle, abdomen, the head's trim"
-pelvis_cover,1.4,3.2,31 x 34 x 24,11 x 87 x 61,"PETG, black","PETG, black","palms and jaws, hip girdle, abdomen, the head's trim"
-left_thigh_cover,10.8,12.1,62 x 57 x 38,54 x 66 x 54,PETG,PETG,
-left_thigh_back,4.1,3.6,14 x 54 x 38,12 x 58 x 36,PETG,PETG,
-left_shin_cover,11.2,14.4,24 x 75 x 59,29 x 74 x 90,PETG,PETG,
-left_shin_back,8.1,6.1,22 x 75 x 59,23 x 74 x 81,PETG,PETG,
-left_hip_pod,2,4.4,40 x 5 x 40,59 x 39 x 59,PETG,PETG,
-left_toe_cover,4.5,4.3,8 x 56 x 38,10 x 61 x 37,PETG,PETG,
-left_heel_cover,4.1,6.2,17 x 52 x 22,47 x 61 x 23,PETG,PETG,
-left_shoulder_cover,8.7,10.4,61 x 36 x 42,74 x 39 x 73,PETG,PETG,
-left_upper_arm_cover,8.2,10.2,68 x 38 x 37,67 x 36 x 58,PETG,PETG,
-left_forearm_cover,6,14.8,68 x 42 x 26,66 x 47 x 97,PETG,PETG,
-left_hand_cover,6.5,7.2,26 x 57 x 51,42 x 45 x 48,PETG,PETG,
-head_cover_face,10.2,11.5,25 x 90 x 62,31 x 84 x 64,PETG,PETG,
-head_cover_back,34.2,23.7,63 x 96 x 61,57 x 85 x 64,PETG,PETG,
-head_face_panel,4.3,5.9,6 x 72 x 36,9 x 72 x 42,"PETG, black","PETG, black","palms and jaws, hip girdle, abdomen, the head's trim"
-head_ear_pod_l,3.4,0.9,28 x 6 x 28,24 x 2 x 24,"PETG, black","PETG, black","palms and jaws, hip girdle, abdomen, the head's trim"
-head_ear_pod_r,3.4,0.9,28 x 6 x 28,24 x 2 x 24,"PETG, black","PETG, black","palms and jaws, hip girdle, abdomen, the head's trim"
-right_hip_pitch_bracket,28.3,28.4,36 x 60 x 60,36 x 62 x 60,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts"
-right_thigh,37.5,37.3,73 x 42 x 83,64 x 36 x 83,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts"
-right_shin,48.8,44.7,40 x 56 x 144,48 x 56 x 144,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts"
-right_foot,39.7,43.9,101 x 55 x 38,105 x 60 x 38,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts"
-right_foot_sole,13.2,11.8,100 x 55 x 2,100 x 60 x 2,TPU 95A,TPU 95A,printed flexible
-right_shoulder_bracket,27.2,27.3,36 x 48 x 62,36 x 48 x 66,PETG,"PETG, black",Black PETG frame
-right_shoulder_yoke,19,17.2,61 x 28 x 47,54 x 28 x 47,PETG,PA6-CF or PAHT-CF,"Black nylon-carbon, printed dry"
-right_upper_arm,31.1,31.4,58 x 40 x 79,61 x 40 x 79,PETG,"PETG, black",Black PETG frame
-right_forearm,33.1,33.3,58 x 54 x 90,57 x 56 x 90,PETG,"PETG, black",Black PETG frame
-right_palm,21.9,22.1,41 x 54 x 81,35 x 57 x 81,"PETG, black","PETG, black","palms and jaws, hip girdle, abdomen, the head's trim"
-right_jaw,7,17.2,25 x 33 x 51,30 x 39 x 53,"PETG, black","PETG, black","palms and jaws, hip girdle, abdomen, the head's trim"
-right_thigh_cover,10.8,12.1,62 x 57 x 38,54 x 66 x 54,PETG,PETG,
-right_thigh_back,4.1,3.6,14 x 54 x 38,12 x 58 x 36,PETG,PETG,
-right_shin_cover,11.2,14.4,24 x 75 x 59,29 x 74 x 90,PETG,PETG,
-right_shin_back,8.1,6.1,22 x 75 x 59,23 x 74 x 81,PETG,PETG,
-right_hip_pod,2,4.4,40 x 5 x 40,59 x 39 x 59,PETG,PETG,
-right_toe_cover,4.5,4.3,8 x 56 x 38,10 x 61 x 37,PETG,PETG,
-right_heel_cover,4.1,6.2,17 x 52 x 22,47 x 61 x 23,PETG,PETG,
-right_shoulder_cover,8.7,10.4,61 x 36 x 42,74 x 39 x 73,PETG,PETG,
-right_upper_arm_cover,8.2,10.2,68 x 38 x 37,67 x 36 x 58,PETG,PETG,
-right_forearm_cover,6,14.8,68 x 42 x 26,66 x 47 x 97,PETG,PETG,
-right_hand_cover,6.5,7.2,26 x 57 x 51,42 x 45 x 48,PETG,PETG,
+part,original_g,reframe_g,original_mm,reframe_mm,original_material,reframe_material,reframe_notes,reframe_qty
+pelvis,106.8,98.8,103 x 120 x 54,70 x 120 x 65,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts",1
+left_hip_pitch_bracket,28.3,28.3,36 x 60 x 60,36 x 57 x 60,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts",1
+left_thigh,37.5,37.3,73 x 42 x 83,64 x 36 x 83,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts",1
+left_shin,48.8,44.7,40 x 56 x 144,48 x 56 x 144,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts",1
+left_foot,39.7,43.9,101 x 55 x 38,105 x 60 x 38,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts",1
+left_foot_sole,13.2,11.8,100 x 55 x 2,100 x 60 x 2,TPU 95A,TPU 95A,printed flexible,1
+torso,238.6,211.4,96 x 130 x 180,102 x 130 x 180,PETG,PA6-CF or PAHT-CF,"Black nylon-carbon, printed dry",1
+left_shoulder_bracket,27.2,27.3,36 x 48 x 62,36 x 48 x 66,PETG,"PETG, black",Black PETG frame,1
+left_shoulder_yoke,19,17.2,61 x 28 x 47,54 x 28 x 47,PETG,PA6-CF or PAHT-CF,"Black nylon-carbon, printed dry",1
+left_upper_arm,31.1,31.4,58 x 40 x 79,61 x 40 x 79,PETG,"PETG, black",Black PETG frame,1
+left_forearm,33.1,33.3,58 x 54 x 90,57 x 56 x 90,PETG,"PETG, black",Black PETG frame,1
+left_palm,21.9,22.1,41 x 54 x 81,35 x 57 x 81,"PETG, black","PETG, black","palms and jaws, abdomen, the head's trim",1
+left_jaw,7,17.2,25 x 33 x 51,30 x 39 x 53,"PETG, black","PETG, black","palms and jaws, abdomen, the head's trim",1
+neck_yoke,21.6,21.7,33 x 65 x 62,34 x 65 x 62,PETG,"PETG, black",Black PETG frame,1
+head_frame,24.3,23.8,77 x 60 x 58,74 x 60 x 53,PETG,"PETG, black",Black PETG frame,1
+torso_cover_front,47,47.7,61 x 133 x 108,64 x 134 x 124,PETG,PETG,,1
+torso_cover_back,41.5,47.8,46 x 133 x 108,46 x 134 x 130,PETG,PETG,,1
+torso_belly_front,26,20.8,43 x 107 x 74,43 x 107 x 73,"PETG, black","PETG, black","palms and jaws, abdomen, the head's trim",1
+torso_belly_back,26.1,16.0,43 x 107 x 73,43 x 107 x 65,"PETG, black","PETG, black","palms and jaws, abdomen, the head's trim",1
+left_thigh_cover,10.8,12.1,62 x 57 x 38,54 x 66 x 54,PETG,PETG,,1
+left_thigh_back,4.1,3.6,14 x 54 x 38,12 x 58 x 36,PETG,PETG,,1
+left_shin_cover,11.2,14.4,24 x 75 x 59,29 x 74 x 90,PETG,PETG,,1
+left_shin_back,8.1,6.1,22 x 75 x 59,23 x 74 x 81,PETG,PETG,,1
+left_toe_cover,4.5,4.3,8 x 56 x 38,10 x 61 x 37,PETG,PETG,,1
+left_heel_cover,4.1,6.2,17 x 52 x 22,47 x 61 x 23,PETG,PETG,,1
+left_shoulder_cover,8.7,10.4,61 x 36 x 42,74 x 39 x 73,PETG,PETG,,1
+left_upper_arm_cover,8.2,10.2,68 x 38 x 37,67 x 36 x 58,PETG,PETG,,1
+left_forearm_cover,6,14.8,68 x 42 x 26,66 x 47 x 97,PETG,PETG,,1
+left_hand_cover,6.5,7.2,26 x 57 x 51,42 x 45 x 48,PETG,PETG,,1
+head_cover_face,10.2,11.5,25 x 90 x 62,31 x 84 x 64,PETG,PETG,,1
+head_cover_back,34.2,23.7,63 x 96 x 61,57 x 85 x 64,PETG,PETG,,1
+head_face_panel,4.3,5.9,6 x 72 x 36,9 x 72 x 42,"PETG, black","PETG, black","palms and jaws, abdomen, the head's trim",1
+head_ear_pod_l,3.4,0.9,28 x 6 x 28,24 x 2 x 24,"PETG, black","PETG, black","palms and jaws, abdomen, the head's trim",1
+head_ear_pod_r,3.4,0.9,28 x 6 x 28,24 x 2 x 24,"PETG, black","PETG, black","palms and jaws, abdomen, the head's trim",1
+right_hip_pitch_bracket,28.3,28.3,36 x 60 x 60,36 x 57 x 60,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts",1
+right_thigh,37.5,37.3,73 x 42 x 83,64 x 36 x 83,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts",1
+right_shin,48.8,44.7,40 x 56 x 144,48 x 56 x 144,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts",1
+right_foot,39.7,43.9,101 x 55 x 38,105 x 60 x 38,PA6-CF or PAHT-CF,PA6-CF or PAHT-CF,"nylon-carbon, printed dry; the load-carrying leg parts",1
+right_foot_sole,13.2,11.8,100 x 55 x 2,100 x 60 x 2,TPU 95A,TPU 95A,printed flexible,1
+right_shoulder_bracket,27.2,27.3,36 x 48 x 62,36 x 48 x 66,PETG,"PETG, black",Black PETG frame,1
+right_shoulder_yoke,19,17.2,61 x 28 x 47,54 x 28 x 47,PETG,PA6-CF or PAHT-CF,"Black nylon-carbon, printed dry",1
+right_upper_arm,31.1,31.4,58 x 40 x 79,61 x 40 x 79,PETG,"PETG, black",Black PETG frame,1
+right_forearm,33.1,33.3,58 x 54 x 90,57 x 56 x 90,PETG,"PETG, black",Black PETG frame,1
+right_palm,21.9,22.1,41 x 54 x 81,35 x 57 x 81,"PETG, black","PETG, black","palms and jaws, abdomen, the head's trim",1
+right_jaw,7,17.2,25 x 33 x 51,30 x 39 x 53,"PETG, black","PETG, black","palms and jaws, abdomen, the head's trim",1
+right_thigh_cover,10.8,12.1,62 x 57 x 38,54 x 66 x 54,PETG,PETG,,1
+right_thigh_back,4.1,3.6,14 x 54 x 38,12 x 58 x 36,PETG,PETG,,1
+right_shin_cover,11.2,14.4,24 x 75 x 59,29 x 74 x 90,PETG,PETG,,1
+right_shin_back,8.1,6.1,22 x 75 x 59,23 x 74 x 81,PETG,PETG,,1
+right_toe_cover,4.5,4.3,8 x 56 x 38,10 x 61 x 37,PETG,PETG,,1
+right_heel_cover,4.1,6.2,17 x 52 x 22,47 x 61 x 23,PETG,PETG,,1
+right_shoulder_cover,8.7,10.4,61 x 36 x 42,74 x 39 x 73,PETG,PETG,,1
+right_upper_arm_cover,8.2,10.2,68 x 38 x 37,67 x 36 x 58,PETG,PETG,,1
+right_forearm_cover,6,14.8,68 x 42 x 26,66 x 47 x 97,PETG,PETG,,1
+right_hand_cover,6.5,7.2,26 x 57 x 51,42 x 45 x 48,PETG,PETG,,1
+pelvis_cover,1.4,0,31 x 34 x 24,,"PETG, black",,Omitted cover,0
+left_hip_pod,2,0,40 x 5 x 40,,PETG,,Omitted cover,0
+right_hip_pod,2,0,40 x 5 x 40,,PETG,,Omitted cover,0

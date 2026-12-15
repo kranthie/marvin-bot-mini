@@ -1,7 +1,8 @@
 # Motion pipeline: human motion to a Marvin Bot Mini tracking policy
 
-> The training runs below used the original Mini. See the
-> [Reframe review](../../docs/reframe.md#motion-tests) for results on this branch.
+> The training runs and [skill gallery](../../docs/skills.md) use the original Mini.
+> New runs use Reframe by default. See the [Reframe motion tests](../../docs/reframe.md#motion-tests)
+> for the existing tracker on the new frame.
 
 Marvin Bot's motion pipeline ([its README](https://github.com/kranthie/marvin-bot/blob/main/sim/motion/README.md)
 explains every step and why), run on the mini. The same 25 human motions generated with Kimodo
@@ -32,8 +33,9 @@ the contact penalty, the root paths, the head and sole fixes). What changes:
 
 - **Scale.** `retarget_mini.py` scales the human keypoints to the mini: the legs by 0.28 (its
   0.24 m straight leg over the source's 0.853 m), the shoulders 0.37 as wide (its 0.19 m shoulder
-  span over the source's 0.51 m) and 0.39 as high above the hips, the arms by 0.33 about each
-  shoulder (its 0.18 m reach to the wrist), the shoulders 2.4 cm forward. Scaled down, the human's feet end up
+  span over the source's 0.51 m) and the arms by 0.33 about each shoulder (its 0.18 m
+  reach to the wrist). The shoulder height scale is 0.42 on Reframe, up from 0.39 on the
+  original Mini. The shoulders move 2.4 cm forward. Scaled down, the human's feet end up
   about 5 cm apart against the mini's 9 cm hips, so the feet move out 2 cm each and the knees 1 cm.
   Marvin Bot's figures are 0.69, 0.62, 0.79 and 6.5 cm. The speeds scale with the size, so a
   1.2 m/s human walk becomes about 0.34 m/s.
@@ -71,8 +73,10 @@ the contact penalty, the root paths, the head and sole fixes). What changes:
   arms overhead, and the tracker dropped them on its first step.
 - **Servos.** ProtoMotions drives joints with its built-in PD. At small errors the servo model
   (`sim/servo_model.py`) is a PD too: stiffness kt × firmware_kp × error_gain × v / R (25 N·m/rad
-  for an STS3250, 15 for an STS3215 at 11.1 V), damping kt² / R (0.62 N·m·s/rad), torque capped at
-  stall, armature 0.02 kg·m², and that is what `setup_protomotions.py` gives it. BeyondMimic's
+  for an STS3250, 15 for an STS3215 at 11.1 V), damping kt² / R (0.62 N·m·s/rad) and
+  armature 0.02 kg·m². `setup_protomotions.py` scales stall torque and no-load speed by
+  the voltage ratio and the configured limits (30% for the neck and 60% for the grippers
+  on Reframe). BeyondMimic's
   action scale (0.25 × effort / stiffness) would then be 0.046 rad; Marvin Bot softened its gains
   to raise it, but the servo's stiffness is its firmware's, so here the action scale is raised to
   0.4 rad instead and the gains are left as they are. Each training robot gets its own servos:
@@ -99,7 +103,9 @@ and Kimodo `e1c219c99b4b94ba48be1fb6a1cbc64ecee4c954`; the setup commands are in
 [Marvin Bot's README](https://github.com/kranthie/marvin-bot/blob/main/sim/motion/README.md#environments).
 `setup_protomotions.py` edits the ProtoMotions checkout (it adds six generated files and
 registers `marvin_bot_mini` in `robot_configs/factory.py`), so rerun it after updating
-ProtoMotions or the description.
+ProtoMotions or the description. When changing frames, rebuild the robot targets
+and motion library in a fresh work folder. Keep the existing library with its
+original checkpoints for regression tests.
 
 ## Steps
 
@@ -237,6 +243,18 @@ recording. New drive recordings also verify the reference file's SHA-256.
 
 ### Fitting deep poses around the belly cover
 
+On Reframe the original squat and pick-up targets clear the installed torso and thighs.
+Check any new targets with the CAD and simulation extras installed. From the Mini
+repository root, with `W` set to the work folder, run
+
+```bash
+python -m cad.check_thigh_clearance --installed --min-gap-mm 2 "$W"/retargeted/*_retargeted.npz
+```
+
+The optional fitting experiment below addressed overlap on the original Mini. A clip
+can clear the hardware yet miss the intended depth in replay. Check the issued commands
+and actual pelvis height before changing a target that already clears.
+
 Start with copies of the fitted, balanced squat and pick-up NPZs in a separate directory. From
 the ProtoMotions checkout with the covered model installed, run the additional clearance fit.
 It adjusts pelvis and leg poses, keeps the feet near their targets, and limits the final joint
@@ -253,7 +271,7 @@ labels, run the sole-height correction, and package them as in the steps above. 
 `check_feasibility.py <revised-library.pt> --reject-collisions`. Its exit code checks for
 self-collision. Read the speed, torque, balance and sliding-foot columns separately.
 
-Across the 570 revised frames the CAD checker found zero thigh-to-torso overlap. At empty
+On the original Mini, all 570 revised frames cleared the printed thigh and torso parts. At empty
 pack voltage both reference clips stayed within available torque and joint speed at every
 sample. The squat still had three unbalanced frames. A foot labeled planted traveled up to
 6.1 cm in the squat and 2.9 cm in the pick-up. In nominal v8b replay with foot odometry, the

@@ -1,9 +1,10 @@
 # Marvin Bot Mini
 
-A ~0.6 m, ~3.6 kg, 27-DOF open humanoid on Feetech STS serial-bus servos (STS3250 legs, STS3215 12 V upper body, wrists and pincer grippers), printed frame, Jetson Orin Nano Super 8 GB onboard, 3S battery. The miniature of Marvin Bot (the 1.41 m humanoid), with the same architecture. Currently in phase 1 (the robot in simulation).
+A 620 mm, 4.21 kg (estimated with covers), 27-DOF open humanoid on Feetech STS serial-bus servos (STS3250 legs, STS3215 12 V upper body, wrists and pincer grippers), printed frame, Jetson Orin Nano Super 8 GB onboard, 3S battery. The miniature of Marvin Bot (the 1.41 m humanoid), with the same architecture. Currently in phase 1 (the robot in simulation).
 
 ## Read first
 - `README.md`: overview and layout
+- `docs/reframe.md`: default design, current mass estimates, simulation results and open hardware checks
 - `docs/plan.md`: phases, pass checks and spend per phase
 - `docs/decisions.md`: settled decisions, newest first. Don't re-open them without a reason; add new ones here.
 - `docs/roadmap.md`: current phase and open items

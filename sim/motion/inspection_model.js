@@ -101,7 +101,7 @@ function createPoseRenderer(canvas, model, frames, view) {
 
   function finish(material, target) {
     if (material === "petg") return target ? [110, 211, 194] : [237, 239, 241];
-    if (material === "pa_cf") return target ? [46, 108, 108] : [108, 120, 135];
+    if (material === "pa_cf") return target ? [46, 108, 108] : [65, 73, 81];
     if (material === "tpu" || material === "petg_black") return [30, 38, 47];
     return [59, 70, 83];
   }

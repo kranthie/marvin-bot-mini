@@ -1,13 +1,17 @@
 # Documentation
 
+[Reframe](reframe.md) is the default Mini design. Start with the
+[first fit checks](reframe.md#what-to-prototype-first) and the
+[assembly guide](assembly.md) before printing a full set.
+
 | Document | What it is |
 |---|---|
-| [reframe.md](reframe.md) | Prototype using the original kit, with test results and first fit checks |
+| [reframe.md](reframe.md) | Current CAD, material estimates, simulation results and open checks |
 | [plan.md](plan.md) | Phases, their pass checks and the repository's planned layout |
 | [roadmap.md](roadmap.md) | Where each phase stands and the open items |
 | [requirements.md](requirements.md) | What the robot must and should do |
 | [decisions.md](decisions.md) | Every design decision, newest first, with reasons and alternatives |
-| [skills.md](skills.md) | What the robot does in simulation: walking and the tracked skills, with their clips |
+| [skills.md](skills.md) | Original Mini skill gallery with human motion, robot targets and policy replays |
 | [assembly.md](assembly.md) | The build order, materials, hardware and wiring |
 | [safety.md](safety.md) | Safety rules for servos, batteries and walking tests |
 | [../sim/isaaclab/README.md](../sim/isaaclab/README.md) | The servo actuator, the walking tasks and every run's results |

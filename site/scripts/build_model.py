@@ -25,6 +25,7 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import manifold3d as mf
 import numpy as np
 import trimesh
 import yaml
@@ -33,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "site" / "public" / "guide" / "model" / "marvin_model.js"
 sys.path.insert(0, str(ROOT))
 
-from cad import sts  # noqa: E402
+from cad import sts, trim  # noqa: E402
 from tools.build_urdf import motor_placements  # noqa: E402
 
 SOURCE = (
@@ -231,6 +232,22 @@ def build(out: Path) -> None:
                 info = cad.get(stem, {})
                 verts = np.asarray(meshes[stem].vertices, dtype=np.float64)
                 faces = np.asarray(meshes[stem].faces, dtype=np.int64)
+                # Keep one pickable part and a single mass for each two-colour 3MF.
+                if info.get("process") == "cover":
+                    solid = mf.Manifold(mf.Mesh((verts * 1000).astype("f4"), faces.astype("u4")))
+                    regions = trim.split(stem, solid)
+                    if regions:
+                        white, black = (regions[k].to_mesh() for k in ("petg", "petg_black"))
+                        if not len(white.tri_verts) or not len(black.tri_verts):
+                            raise ValueError(f"Missing colour region on {stem}")
+                        p["whiteFaces"] = len(white.tri_verts)
+                        verts = (
+                            np.vstack((white.vert_properties, black.vert_properties))[:, :3] / 1000
+                        )
+                        faces = np.vstack(
+                            (white.tri_verts, black.tri_verts + len(white.vert_properties))
+                        )
+                        total += len(faces) - len(meshes[stem].faces)
                 p.update(
                     **pack_mesh(verts, faces),
                     name=stem,

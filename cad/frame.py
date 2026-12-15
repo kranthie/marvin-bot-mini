@@ -315,12 +315,8 @@ def pelvis() -> Part:
         )
         - leg
     )
-    front = plate(windowed(rounded(rect2(-14, 14, -4, 31), 4), 6), "x", 13.7, 2.6)
-    # A shallow U reaches the two hip-cover latches without crossing the servo.
-    rails = union(*[span((3, 14.3), (y - 1.6, y + 1.6), (10, 30)) for y in (-13, 13)])
-    # Behind the snap slot the seated hook projects 0.25 mm into the rail.
-    rails = rails - span((11.7, 13.8), (11, 13), (9, 13.3))
-    m = union(c_w, c_l, c_r, back, front, rails, bay, bay.mirror([0, 1, 0]))
+    # The waist is open at the front. The side webs support the waist sleeve.
+    m = union(c_w, c_l, c_r, back, bay, bay.mirror([0, 1, 0]))
     m = finish(
         m, [sv.keepout(w), sv.keepout(hip), sv.keepout(hip).mirror([0, 1, 0])], keep=[c_w, c_l, c_r]
     )
@@ -1049,7 +1045,7 @@ def jaw() -> Part:
     m = union(arm, bridge, finger, gusset)
     m = finish(m, [sv.keepout(g)])
     # Keep the full root thickness. At the opposite end the wrist swings
-    # past the hip screw, so taper to 3.2 mm and bevel the leading edge.
+    # past the hip bracket, so taper to 3.2 mm and bevel the leading edge.
     m -= plate(
         poly([(127, -37.3), (140, -37.3), (140, -5), (119.8, -5), (119.8, -22.9)]), "x", -25, 50
     )

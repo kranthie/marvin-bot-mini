@@ -6,8 +6,8 @@
 
 | ID | Requirement | Target | Level |
 |---|---|---|---|
-| R1 | Standing height | about 0.60 m | must |
-| R2 | Total mass with battery | ≤3.6 kg target bare and ≤4.3 kg limit with shells. [Reframe](reframe.md) estimates 3.863 kg bare, over target, and 4.229 kg with shells, 71 g under the limit. | must |
+| R1 | Standing height | about 0.60 m. The standing Reframe model measures about 0.62 m including screw heads. | must |
+| R2 | Total mass with battery | ≤3.6 kg target bare and ≤4.3 kg limit with shells. [Reframe](reframe.md) estimates 3.859 kg bare, over target, and 4.213 kg with shells, 87 g under the limit. | must |
 | R3 | Joint names and layout | Marvin Bot's joint names, so its motion pipeline carries over; a wrist yaw and a one-servo pincer in place of its wrists and hands | must |
 
 ## Mobility
@@ -40,6 +40,6 @@
 | ID | Requirement | Target | Level |
 |---|---|---|---|
 | R40 | Run time | 25 minutes of mixed standing and walking per pack | should |
-| R41 | Cost | about $1.5k in parts, the computer included; priced at $1.7k on 2026-11-28 (`bom/README.md`) | should |
+| R41 | Cost | about $1.5k in parts including the computer. The [listed total](../bom/README.md#cost) is $1,786. | should |
 | R42 | Fabrication | a desktop 3D printer and hand tools; no machining | must |
 | R43 | Servo loads | peak torque within 60% of stall at the pack's empty voltage, RMS within rated (`robot.yaml` `torque_rule`) | must |

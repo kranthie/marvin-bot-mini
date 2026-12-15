@@ -1,5 +1,5 @@
 # Marvin Bot Mini: single source of truth for joints, sizes, motors and servo buses.
-# Reframe development branch. Lengths in m; joint ranges in degrees (anatomical, see below).
+# Reframe. Lengths in m; joint ranges in degrees (anatomical, see below).
 # Entries containing "{side}" are expanded for left and right by tools/check_description.py.
 # Joint names follow Marvin Bot's (the full-size robot), so its motion pipeline carries over.
 #

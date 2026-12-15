@@ -2,6 +2,19 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-15 — Make Reframe the default and leave the hips open
+
+Keep the white torso and limb covers, recessed visor, black load-bearing frame and
+two-piece wrist cuffs. End the leg covers at the thighs. Removing the pelvic belt
+and both hip pods also removes their screw bosses and the front latch rail. The
+pelvis, waist bearing surfaces and both hip joints remain. The open sides leave
+more room for the wrists and expose the moving hardware for the first fit checks.
+
+Keep the purchase workbook unchanged. The generated print list and checklist omit
+those three covers, leaving three screw and insert pairs spare. The older skill
+gallery records the original Mini. Use the [current motion tests](reframe.md#motion-tests)
+to assess the new frame and repeat bench and structural checks before powered use.
+
 ## 2026-12-15 — Split the black frame across the existing spools
 
 An all-PAHT-CF frame needs about 1.07 kg before supports. Reserve the 1 kg spool for

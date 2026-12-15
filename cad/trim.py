@@ -13,7 +13,7 @@ import trimesh
 
 from . import shells
 from .drawing import to_link
-from .lib import cyl, half
+from .lib import cyl
 
 COLOURS = {"petg": "#F0F1F2", "petg_black": "#171B21"}
 
@@ -25,15 +25,9 @@ def split(name, solid):
         # Leave a white pill through the black surround, even with the power off.
         ink = shells.chest_badge(44, 9) - shells.chest_badge(31, 2.3)
         mask = to_link(ink, "torso_link")
-    elif name == "pelvis_cover":
-        # The lower white shield continues the hip pods, below the black belt.
-        mask = half("z", 1, 35)
     elif name == "head_face_panel":
         # The brow is the only white region of the dark visor.
         mask = shells.visor_brow(clearance=0.01)
-    elif left == "left_hip_pod":
-        # Centred on the hip pitch axis. Keep an unbroken white rim.
-        mask = cyl(23, 28, "y", (0, 30, 0), 80)
     elif left == "left_shoulder_cover":
         # Project the roll bearing onto the front of the shoulder dome.
         at = (34, 25, 0)

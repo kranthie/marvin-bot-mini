@@ -1,9 +1,8 @@
 # Roadmap
 
-> The roadmap below tracks the original Mini. See the
-> [Reframe review](reframe.md#motion-tests) for results on this branch.
-
-Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass checks are defined in [plan.md](plan.md).
+**Phase 1 · Robot in simulation** started on 2026-11-09. [Reframe](reframe.md)
+is the default Mini design and uses the original kit. It still needs physical
+validation. The [plan](plan.md) describes each phase and its pass checks.
 
 | Phase | Status |
 |---|---|
@@ -27,30 +26,43 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 
 ## Phase 1
 
+### Reframe
+
+- [x] Update the frame, covers, harness, print list and both URDFs for the [existing kit](reframe.md#same-purchase-list). The hip joints and pelvis stay exposed.
+- [x] Check thigh clearance with the servos installed and replay the existing walking and motion policies in MuJoCo. See the [motion tests](reframe.md#motion-tests) for the limits of those checks.
+- [ ] [Dry-fit one knee](reframe.md#what-to-prototype-first), then the hip, waist and electronics bay. Measure the printed mass and check the plugs, wire loops and tool access.
+- [ ] Resolve the shoulder bracket stress discrepancy and repeat the [torso analysis](reframe.md#structural-screening). Verify the neck and gripper limits on the bench.
+- [ ] Check cooling under the covers and verify the camera view.
+- [ ] Rebuild the tracking targets for the new waist position. Check contact labels, torque and pelvis depth through the squat and pick-up as well as the [whole skill library](../sim/motion/README.md#inspecting-tracking-frame-by-frame).
+
+### Original Mini milestones and experiments
+
+The figures below describe the model at each milestone. Earlier stress and motion
+tests apply to the corresponding geometry and mass.
+
 - [x] Skeleton (`description/skeleton.yaml`) and URDF generated from the description files (`tools/build_urdf.py`, adapted from Marvin Bot's)
 - [x] Servo model after BAM, shared by MuJoCo and Isaac Lab (`sim/servo_model.py`), unit-tested against the datasheet stall torque and no-load speed
 - [x] The robot in MuJoCo driven by the servo model (`sim/mujoco/model.py`)
 - [x] Torque check, the order gate (`sim/mujoco/check_torques.py`): stand, squat, push-up, sit-up, crouch-rise within the rule; shoulder pitch moved to the STS3250 and arms lengthened to 0.24 m (decisions 2026-11-09, 2026-12-03: the sit-up leans back 50° and the push-up bends the elbows 55°, so a get-up stays out of the deeper poses)
 - [x] Code-CAD first pass of the legs, pelvis and torso: meshes and masses in the URDF; 2.92 kg bare
-- [x] Frame and shells redrawn assembly ready (`cad/frame.py`, `cad/shells.py`): servos placed by their real shaft offset, cradles, horn plates and far-side bearings, wrists and pincers, Marvin Bot-style shells hooked and screwed on, clear through every joint's range (`python -m cad.check`, 69 poses); 3.30 kg bare, 3.60 kg with the shells, torque checks pass ([assembly](assembly.md), decisions 2026-11-10)
+- [x] Frame and shells redrawn (`cad/frame.py`, `cad/shells.py`): servos placed by their real shaft offset, cradles, horn plates and far-side bearings, wrists and pincers, Marvin Bot-style shells hooked and screwed on, clear through every joint's range (`python -m cad.check`, 69 poses); 3.30 kg bare, 3.60 kg with the shells, torque checks pass ([assembly](assembly.md), decisions 2026-11-10)
 - [x] Flat walking retrained on the 27-joint model (flat v4, staged: without the torque penalties, with them, then a broader clearance reward); passes the MuJoCo cross-check with and without the shells (decisions 2026-11-11)
-- [x] Flat v5, v4 fine-tuned on the final mass with the shells (3.90 kg): passes every MuJoCo cross-check with the shells, the full pack with a 5 ms delay included; without them one seed of 11.1 V / 10 ms holds a knee above the rule for 58 ms (allowed 50) ([sim/isaaclab/README.md](../sim/isaaclab/README.md))
+- [x] Flat v5, v4 fine-tuned on the covered model (3.90 kg): passes every MuJoCo cross-check with the shells, the full pack with a 5 ms delay included; without them one seed of 11.1 V / 10 ms holds a knee above the rule for 58 ms (allowed 50) ([sim/isaaclab/README.md](../sim/isaaclab/README.md))
 - [x] The servo checked against the CAD (2026-12-11): on an STS3250 every figure measured matches `cad/sts.py` (the case, the raised end, label covers, both horns, the face holes); the plugs and the hole depth were not measured and are taken as drawn. Weighed with both horns, the STS3250 is 80 g and the STS3215 60 g (74.5 and 55 g before), which takes the robot to 4.23 kg with the shells and the mass limit to 4.3 kg (decisions 2026-12-11)
 - [x] Hardware drawn and checked with the parts (`cad/hardware.py`, `python -m cad.check`): idler pins reworked to clamp only the bearing's inner race, a hex key's way to every screw, STLs laid for printing, pictures of each build step; the stress check leaves out loaded patches too, and every part now reaches 2.2, the hip pitch bracket 3.0 (decisions 2026-11-22)
 - [x] Every joint redrawn round the servo as built (`cad/sts.py`, from Feetech's STS3250 and STS3215 drawings): sleeves screwed to the case's faces, drive and follower plates on both horns, no bearings; clear through every joint's range with the plugs drawn (decisions 2026-11-26)
 - [x] Renders and animations of the torque check (`tools/render_robot.py`)
 - [x] Priced order list (`bom/bom.xlsx`, listings of 2026-11-10): now $1,786 with the computer, servos from WowRobo (decisions 2026-11-10)
-- [ ] Order placed
 - [x] Isaac Lab package (`sim/isaaclab/`): `ServoActuator` (the servo model with a 5-20 ms command delay and per-robot pack voltage and motor-constant spread), Marvin Bot's walking tasks scaled to the mini; robot check passes on Newton and PhysX
 - [x] Mirror rule checked (`sim/mujoco/check_symmetry.py`)
 - [x] Flat walking: v3 passes the MuJoCo cross-check with the servo model (`sim/mujoco/check_policy.py`): walk 0.2 m/s, turn, stop; 0.3 m/s on an empty pack; knees at 60-81% of rated RMS (decisions 2026-11-10)
 - [x] ~~Flat v3 on a full pack with a short delay~~: flat v5 passes 12.6 V / 5 ms, with and without the shells
 - [x] Motion pipeline (`sim/motion/`): one tracker plays 30 skills, five for the wrists and pincers, upright in Newton in all and in the MuJoCo check on the servo model in 29, the hardest-working joint at 27-83% of rated RMS ([skills](skills.md), decisions 2026-11-11); retrained on the model with the shells, then with tolerances scaled to the mini, a command delay and balanced squat references: hardest-working joint at 19-71% (decisions 2026-11-29)
 - [x] Two-hand wave: holds in MuJoCo after the clips were fitted to the robot's ranges, speeds and collisions and each starts from standing; the other clips 1-3° less exact (decisions 2026-12-01)
-- [ ] Track the CAD-checked squat and pick-up to depth. In nominal v8b replay the pelvis reaches 24.0 cm and 23.0 cm against targets of 13.7 cm and 17.1 cm. Correct sliding-foot labels before fine-tuning with a stronger depth reward and checking the knee and hip loads. [Reference fit and results](../sim/motion/README.md#fitting-deep-poses-around-the-belly-cover)
+- [x] Measured the remaining depth errors on the original Mini. In nominal v8b replay the pelvis reached 24.0 cm and 23.0 cm against targets of 13.7 cm and 17.1 cm. [Reference fit and results](../sim/motion/README.md#fitting-deep-poses-around-the-belly-cover)
 - [x] The v8b tracker ran all 30 clips on level ground with torso position estimated from joint encoders and pelvis orientation at nominal and empty pack voltages. The worst position drift reached 11.6 cm in a single clip. [Replay and measurements](../sim/motion/README.md#replaying-with-stance-foot-odometry)
 - [ ] Validate odometry over repeated steps with measured IMU drift, servo timing and foot slip. Use those logs to choose between camera corrections and retraining with corrupted torso position.
-- [x] Fitted the two deep reference motions around the existing belly shell. The original motions had 120 frames above the CAD overlap tolerance. All 570 revised frames clear the printed thigh and torso parts. Screen future deep references with `python -m cad.check_thigh_clearance` because roll and yaw also affect clearance.
+- [x] Fitted the two deep reference motions around the original belly shell. The original motions had 120 frames above the CAD overlap tolerance. All 570 revised frames clear the printed thigh and torso parts. Screen future deep references with `python -m cad.check_thigh_clearance` because roll and yaw also affect clearance.
 - [x] Flat v6-v8 after the sole-height fix in the walking rewards (decisions 2026-11-29): none passes more checks than v5, which stays the walking policy
 - [ ] Rough ground: rough v2 (a penalty on torque bursts, `torque_burst`) climbs 1.5 cm stairs and 3 cm ones a little over the torque rule's time limit (54-62 ms of 50), 4 cm only on an empty pack, and no longer turns on the flat; rough v3-v5, trained on the model with the handle, climb 3 cm in one run of thirteen whatever the torque penalties, and then over the rule too: 3 cm stairs are beyond the rule at 4.06 kg, and rough v2 stays the policy (decisions 2026-12-01, 2026-12-02)
 - [x] Stress check of the printed parts (`python -m cad.fea`, Marvin Bot's): the frame strengthened until every part but one reaches a safety factor of 2.2 on the strength between layers, the neck servos at a 30% torque limit; 3.59 kg bare, 3.86 kg with the shells (decisions 2026-11-11)
@@ -64,14 +76,13 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] The e-stop in the CAD: a 22 mm switch flush in a round bezel in the torso's back, the power board on a plate in the chest (decisions 2026-11-29, 2026-11-30)
 - [x] Two steel eye bolts on the back, almost flush, in place of the carry handle: a rope ties through them to secure the robot; the e-stop's head stands past them, so a fall on the back latches it off, which is accepted (decisions 2026-11-30, 2026-12-02)
 - [x] Flat v9c, on the model with the handle: passes all ten MuJoCo checks with and without the shells (decisions 2026-11-30)
-- [x] The docs' renders path traced in Isaac Sim (`tools/render_isaac.py`, the MuJoCo renders kept as the way without it) and the 30 skill clips replayed on the current 4.08 kg model: all upright, within 0.1 cm of their earlier figures (decisions 2026-12-05)
-- [x] Flat v9c re-checked on the current 4.08 kg model: passes all ten checks with the same figures as on the 4.06 kg one; a fine-tune on it (flat v10) is no better (decisions 2026-12-05, corrected 2026-12-06)
-- [x] Calibrated flat v9c on the current model and tested both directions of travel, sidestep and turn. All 18 held-out trials passed. [Walking results](../sim/isaaclab/README.md#flat-ground-command-calibration)
+- [x] The docs' renders path traced in Isaac Sim (`tools/render_isaac.py`, the MuJoCo renders kept as the way without it) and the 30 skill clips replayed on the 4.08 kg model: all upright, within 0.1 cm of their earlier figures (decisions 2026-12-05)
+- [x] Flat v9c re-checked on the 4.08 kg model: passes all ten checks with the same figures as on the 4.06 kg one; a fine-tune on it (flat v10) is no better (decisions 2026-12-05, corrected 2026-12-06)
+- [x] Calibrated flat v9c on the original 4.23 kg model and tested both directions of travel, sidestep and turn. All 18 held-out trials passed. [Walking results](../sim/isaaclab/README.md#flat-ground-command-calibration)
 - [x] Replayed three held-out left-hand gestures with v8b and a scheduled gripper aperture. Nine trials passed the body and gripper checks. [Left-hand skills](../sim/motion/README.md#left-hand-wave-hand-over-and-knob-turn)
 - [ ] Getting up from the floor (R13): the task gets to kneeling, not to standing; recorded get-up clips for the tracker cannot be balanced on the mini and failed (decisions 2026-11-30); next, a get-up keyframed on the robot's own model. Parked
-- [ ] Check cooling in the [Reframe covers](reframe.md) under load. The new brow and chest bar are passive printed markings.
 
-## Open items to verify before ordering
+## Hardware checks
 
 1. STS3250 and STS3215-C018 figures from the manufacturer: stall current, firmware gains (P, D, I registers), return delay, sync read support by firmware version. The STS3215-C018 figures are from resellers so far.
 2. ~~The Orin Nano Super developer kit's DC input range and mass~~: 9–20 V at the DC jack and 0.175 kg, from NVIDIA's carrier board specification (SP-11324-001 v1.3); a boost regulator to the jack, set to 19 V (the pack sags below 10 V; electrical/README.md).
@@ -79,4 +90,4 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 4. CSI camera: a wide-angle IMX219 (in the BOM); its driver on the JetPack release the Orin Nano runs is still to check.
 5. ~~Shoulder torque getting up~~: settled, the shoulder pitch is an STS3250 (decisions 2026-11-09).
 6. The STS3250's 75 rpm no-load speed caps walking speed: flat v3 walks 0.3-0.36 m/s within its ratings; faster is untried.
-7. The computer stands on end in the torso (decisions 2026-11-26, 2026-11-27). Its standoffs follow the carrier board's holes, 86 x 58 mm (scaled off NVIDIA's figure, which dimensions only the outline, about 0.3 mm), and its ports and DC jack face a cut-out in the left side frame (x -7 to 18.5 mm, z 50 to 150 mm, a 3 mm rim outside the strip in front of it), reached with the abdomen's band off. Measure the ports on the board too: a cut-out fitted to the real plugs can leave more of the side frame (the torso frame reads SF 3.2 since the middle plate went solid, decisions 2026-12-03; it was 2.1). The fan has about 4 mm of air in front of it.
+7. The computer stands on end in the torso. Measure the mounting holes, ports and fan clearance on the actual board and check the leads with the covers fitted. The [bay sequence](assembly.md#build-order) shows the board positions and order of assembly.

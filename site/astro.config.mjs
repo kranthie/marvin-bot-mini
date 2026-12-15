@@ -18,7 +18,7 @@ export default defineConfig({
     starlight({
       title: 'Marvin Bot Mini',
       description:
-        'An open-source 0.6 m servo humanoid on Feetech servos and a Jetson Orin Nano, designed in code and trained in simulation.',
+        'An open-source 0.62 m servo humanoid on Feetech servos and a Jetson Orin Nano, designed in code and trained in simulation.',
       logo: { src: './src/assets/logo.svg', replacesTitle: false },
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: repo }],
@@ -29,7 +29,7 @@ export default defineConfig({
         { tag: 'meta', attrs: { property: 'og:image', content: 'https://kranthie.github.io/marvin-bot-mini/og-image.png' } },
         { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
         { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
-        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'Marvin Bot Mini, an open servo humanoid you can build, in simulation' } },
+        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'Marvin Bot Mini with the white Reframe shells and black frame' } },
       ],
       customCss: ['./src/styles/theme.css', './src/styles/guide.css'],
       sidebar: [
@@ -37,7 +37,7 @@ export default defineConfig({
           label: 'Start here',
           items: [{ label: 'Home', link: '/' }, 'overview', 'getting-started', 'model', 'plan', 'roadmap', 'requirements', 'glossary'],
         },
-        { label: 'Design', items: ['decisions'] },
+        { label: 'Design', items: ['reframe', 'decisions'] },
         { label: 'Simulation', items: ['simulation/isaac-lab', 'simulation/motion-tracking', 'simulation/skills'] },
         { label: 'Build', items: ['build/bom', 'build/assembly', 'build/power', 'build/safety'] },
         { label: 'Learn', items: ['tutorials'] },

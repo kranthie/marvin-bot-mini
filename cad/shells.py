@@ -488,70 +488,6 @@ def torso_shells(frames):
     return out
 
 
-def girdle(frames):
-    """Single curved belt and apron, fastened to the original pelvic crosspiece."""
-    from .lib import plate, poly, rounded
-
-    # The lip above the transverse beam stays below the rotating waist.
-    # Drop a narrow tongue between the two inner pitch cheeks. The hook
-    # shares the original rail and the screw still enters along x.
-    edge = [
-        (0, -10),
-        (4, -8),
-        (8, 1),
-        (13.6, 7),
-        (13.6, 13),
-        (10, 22),
-        (11, 28),
-        (12, 33),
-        (17, 40),
-        (30, 46),
-        (43, 46),
-        (44, 48),
-        (42, 51),
-    ]
-    outline = edge + [(-y, z) for y, z in reversed(edge[1:])]
-    front = plate(rounded(poly(outline), 2.1), "x", -20, 60)
-    # The crown turns back at the waist and wraps round the outer
-    # corners. Keep the screw landing on the straight section.
-    profiles = [
-        (-19, 17.5, 8),
-        (-7, 18.4, 11),
-        (6, 19.4, 13.5),
-        (17, 21.5, 16),
-        (31, 22.4, 19),
-        (38, 20.5, 23),
-        (45, 18.5, 22),
-        (54, 17, 19),
-    ]
-
-    def bow(inset):
-        stations = []
-        for z, x, radius in profiles:
-            stations.append((z, x - radius, 0, 121 - 2 * inset, 2 * (radius - inset)))
-        return loft(stations, lambda w, d: superellipse(w, d, 2.35, 96))
-
-    inner = bow(SKIN)
-    sh = (bow(0) - inner) ^ front ^ half("x", 1, 7)
-    mounts = [
-        Mount("pelvis", (16.3, 0.0, 27.5), (1, 0, 0), "screw"),
-        Mount("pelvis", (16.3, 11.0, 10.0), (1, 0, 0), "snap", "z", 2.6),
-    ]
-    sh, hw = attach(mounts, sh, inner, frames)
-    return [
-        Part(
-            "pelvis_cover",
-            "pelvis",
-            "petg_black",
-            to_link(sh, "pelvis"),
-            "shells",
-            "cover",
-            hw,
-            step=16,
-        )
-    ]
-
-
 def _carve(shell, other, joint, child):
     """The largest piece of `shell` left clear of `other` swept over `joint`'s range (other on
     the joint's child link when `child`, else on its parent)."""
@@ -642,55 +578,8 @@ def _shoe_cap(sections):
     return arch(sections) - inner, inner
 
 
-def hip_guard(frames):
-    """One white cheek per pitch bracket, with a curved return over the lower yoke."""
-    # Follow the pitch sleeve's swing on the front. The outer face keeps the
-    # pitch-axis colour disc within the existing hand clearance.
-    sections = [
-        (-41, 0, 45, 60, 39.5),
-        (-37, 0, 45, 61, 41.5),
-        (-33, 0, 45, 61.5, 46.5),
-        (-30, 0, 45, 62, 54.5),
-        (-25, 0, 45, 62.5, 64.3),
-        (-20, 0, 45, 62.8, 71.3),
-        (-15, 0, 45, 63, 76.1),
-        (-10, 0, 45, 63.1, 79.5),
-        (-5, 0, 45, 63.3, 81.4),
-        (0, 0, 45, 63.4, 82),
-        (9, 0, 45, 62, 77),
-        (16, 0, 45, 57, 72),
-        (21, 0, 45, 49, 60),
-    ]
-
-    def profile(w, d):
-        return superellipse(w, d, 6.7, 64)
-
-    pod_in = loft(grown(sections, -SKIN), profile)
-    pod = loft(sections, profile) - pod_in
-    # Sweep the front lip inboard towards the bottom, leaving the waist
-    # cover room as the thigh rises. Round the outline towards the hip disc.
-    pod = pod ^ plane_keep((0, 49, -9), (0, -1, 0.44))
-    cheek = hull(
-        cyl(37, 120, "y", (0, 45, 0), 80),
-        cyl(24, 120, "y", (1, 45, -30), 64),
-        cyl(40, 120, "y", (31, 45, -16), 64),
-    )
-    pod = pod ^ cheek
-    # Leave the rotating sleeve and its lead exit clear.
-    pod = pod - span((-100, 100), (-100, 62), (-4, 100))
-    pod = pod ^ plane_keep((21, 0, 6), (0.46, 0, 1))
-    pod = pod - span((-100, 100), (-100, 64), (-100, -35.0))
-    # The inboard corner of the hand passes the cheek when the shoulder
-    # rolls in during a forward swing. Keep the lower return continuous.
-    pod = pod - cyl(58, 60, "y", (42, 96, -5), 120)
-    pod = max(pod.decompose(), key=lambda a: a.volume())
-    y = frames["left_hip_pitch_bracket"].bounding_box()[4]
-    mounts = [Mount("left_hip_pitch_bracket", (0.0, y, -13.0), (0, 1, 0), "screw")]
-    return attach(mounts, pod, pod_in, frames)
-
-
 def leg_shells(frames):
-    """Split thigh and calf shells, a domed hip pod and two curved shoe caps.
+    """Split thigh and calf shells and two curved shoe caps.
 
     The front and back shells fit around the assembled leg. Their open ends
     leave space for wiring and motion at the knee and ankle.
@@ -786,19 +675,6 @@ def leg_shells(frames):
         b = max((sh ^ half("x", -1, xs - 0.3)).decompose(), key=lambda q: q.volume())
         out.append(_leg_part(f"left_{name}_cover", link, f, inner, front, frames))
         out.append(_leg_part(f"left_{name}_back", link, b, inner, back, frames))
-    sh, hw = hip_guard(frames)
-    out.append(
-        Part(
-            "left_hip_pod",
-            "left_hip_pitch_link",
-            "petg",
-            to_link(sh, "left_hip_pitch_link"),
-            "shells",
-            "cover",
-            hw,
-            step=16,
-        )
-    )
     # Keep the toe lip ahead of the roll servo's tab screws throughout the
     # roll range. Clear the horn from inside the toe.
     toe = [
@@ -1138,13 +1014,7 @@ def build(frame_parts: list[Part]) -> tuple[list[Part], list[Part]]:
     """The shells, and the frame parts with their shell mounts added."""
 
     frames = {p.name: p.solid.translate(list(ORIGIN[p.link])) for p in frame_parts}
-    shells = (
-        torso_shells(frames)
-        + girdle(frames)
-        + leg_shells(frames)
-        + arm_shells(frames)
-        + head_shells(frames)
-    )
+    shells = torso_shells(frames) + leg_shells(frames) + arm_shells(frames) + head_shells(frames)
     for p in shells:  # their drawn hardware, into their links' frames
         if isinstance(p.hardware, Hw):
             p.extra["hardware"] = [frame._to_link(it, p.link) for it in p.hardware.drawn]

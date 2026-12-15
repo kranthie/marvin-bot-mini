@@ -35,6 +35,9 @@ def catalog():
     changes = BOOK.parents[1] / "description" / "print_changes.csv"
     with changes.open(encoding="utf-8", newline="") as stream:
         revised = {row["part"]: row for row in csv.DictReader(stream)}
+    # Keep hidden parts' progress available when opening an older design.
+    omitted = {name for name, row in revised.items() if row.get("reframe_qty") == "0"}
+    data["parts"] = [part for part in data["parts"] if part["part"] not in omitted]
     for part in data["parts"]:
         if row := revised.get(part["part"]):
             part.update(

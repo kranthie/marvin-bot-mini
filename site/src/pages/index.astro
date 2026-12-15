@@ -28,18 +28,18 @@ const phases = [
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Marvin Bot Mini · a small open humanoid you can build</title>
-<meta name="description" content="Marvin Bot Mini is an open-source 0.6 m servo humanoid, designed in code and trained in simulation before it is built: the miniature of Marvin Bot.">
+<title>Marvin Bot Mini · an open humanoid in simulation</title>
+<meta name="description" content="Marvin Bot Mini is an open-source 0.62 m servo humanoid, designed in code and trained in simulation before it is built: the miniature of Marvin Bot.">
 <link rel="icon" href={u('favicon.svg')} type="image/svg+xml">
-<meta property="og:title" content="Marvin Bot Mini · a small open humanoid you can build">
-<meta property="og:description" content="An open-source 0.6 m servo humanoid, designed in code and trained in simulation.">
+<meta property="og:title" content="Marvin Bot Mini · an open humanoid in simulation">
+<meta property="og:description" content="An open-source 0.62 m servo humanoid, designed in code and trained in simulation.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Marvin Bot Mini">
 <meta property="og:url" content={new URL(base, Astro.site)}>
 <meta property="og:image" content={new URL(u('og-image.png'), Astro.site)}>
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Marvin Bot Mini, a small open humanoid robot you can build, in simulation">
+<meta property="og:image:alt" content="Marvin Bot Mini with the white Reframe shells and black frame">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" as="script" href={u('guide/model/marvin_model.js')}>
 </head>
@@ -56,11 +56,11 @@ const phases = [
   </div>
   <div class="copy">
     <span class="pill">Phase 1 · simulation only</span>
-    <h1>A small humanoid<br>you can build.</h1>
-    <p>A 0.6 m miniature of Marvin Bot, with 27 servos and a printed frame. It weighs 4.23 kg with its shells. The parts are generated in code, and the robot learns to walk in simulation.</p>
+    <h1>A small, open<br>humanoid.</h1>
+    <p>Meet Reframe, the latest Marvin Bot Mini. Its white shells clip onto a black printed frame. Explore all 27 joints or see how the robot moves in simulation.</p>
     <div class="cta">
       <a class="p" href={u('getting-started/')}>Get started</a>
-      <a href={u('simulation/skills/')}>See it move</a>
+      <a href={u('reframe/')}>Design review</a>
       <a href={repo}>GitHub</a>
     </div>
   </div>
@@ -69,22 +69,22 @@ const phases = [
   </div>
   <a class="explore" href={u('model/')}>Explore every part, the assembly order and the skills in 3-D →</a>
   <dl class="stats" id="stats-max">
-    <div><dt>height</dt><dd>0.60 m</dd></div><div><dt>with shells</dt><dd>4.23 kg</dd></div><div><dt>powered joints</dt><dd>27</dd></div>
-    <div><dt>Feetech servos</dt><dd>14 + 13</dd></div><div><dt>3S battery</dt><dd>37 Wh</dd></div><div><dt>to replicate</dt><dd>≈ $1.7k</dd></div>
+    <div><dt>height</dt><dd>0.62 m</dd></div><div><dt>estimated with shells</dt><dd>4.21 kg</dd></div><div><dt>powered joints</dt><dd>27</dd></div>
+    <div><dt>Feetech servos</dt><dd>14 + 13</dd></div><div><dt>3S battery</dt><dd>37 Wh</dd></div><div><dt>to replicate</dt><dd>≈ $1.8k</dd></div>
   </dl>
 </header>
 
 <main>
   <section>
     <h2>Built in the open, one stage at a time</h2>
-    <p class="lead">Simulation first, then the servos on the bench, then the printed robot, walking and skills. Each stage ends with a test that decides whether to move on; the parts are ordered only once simulation has checked the servo choice.</p>
+    <p class="lead">The design has only run in simulation. The next step is to check the fit of a single knee with real hardware. Read the <a href={u('reframe/#what-to-prototype-first')}>prototype plan</a> before printing a full set.</p>
     <ol class="phases">{phases.map(([n, t, s]) => <li class={s}><b>{n}</b><span>{t}</span>{s === 'now' && <em>in progress</em>}</li>)}</ol>
   </section>
   <section class="cards">
-    <a class="card" href={u('overview/')}><h3>Design</h3><p>Code-CAD of printed parts, one description file for every joint and servo, and a decision log with the reasons and the alternatives considered.</p><span>Read the docs →</span></a>
-    <a class="card" href={u('simulation/isaac-lab/')}><h3>Simulation</h3><p>Walking trained in Isaac Lab on a model of the servos' own firmware loop, and cross-checked in MuJoCo on an empty and a full battery.</p><span>See the results →</span></a>
-    <a class="card" href={u('simulation/skills/')}><h3>Skills</h3><p>Generated human motion retargeted to the mini and played by one tracking policy: walking, turning, squats, a kick, a bow, gestures.</p><span>See the skills →</span></a>
-    <a class="card" href={u('build/bom/')}><h3>Build</h3><p>About $1.7k in parts: Feetech servos, a Jetson Orin Nano Super, a 3S pack and a desktop 3D printer. No machining.</p><span>See the parts →</span></a>
+    <a class="card" href={u('reframe/')}><h3>Design</h3><p>See the raised waist, revised shoulder yokes and reinforced grippers. Review clearances, filament estimates and load tests.</p><span>See the design →</span></a>
+    <a class="card" href={u('reframe/#motion-tests')}><h3>Simulation</h3><p>Watch a slow squat and compare its depth with the result from the original tracking policy on the new model.</p><span>See the results →</span></a>
+    <a class="card" href={u('simulation/skills/')}><h3>Skills</h3><p>Compare human motion, the robot target and the trained policy side by side. These recordings show the original Mini.</p><span>See the skills →</span></a>
+    <a class="card" href={u('build/bom/')}><h3>Build</h3><p>Reframe uses the same Feetech servos, Jetson Orin Nano Super, battery, hardware and filament stock as the original Mini.</p><span>See the parts →</span></a>
   </section>
   <section>
     <h2>Built on open source</h2>

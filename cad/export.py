@@ -3,7 +3,7 @@
 Writes slicer-ready STLs in mm to outputs/reframe/stl/ and a workbook copy with the
 revised Made parts sheet to outputs/reframe/reframe.xlsx. The grippers take four copies
 of finger_pad.stl. Each part is laid on its largest supporting face that fits the bed.
-The tracked description/print_changes.csv records size, mass and filament changes from the kit.
+The tracked description/print_changes.csv records print changes and retired covers.
 
 Adapted from Marvin Bot's cad/export.py (every part here is printed, so no DXF).
 
@@ -41,10 +41,11 @@ from .build import MODEL, PRINT_MM, parts  # noqa: E402
 OUTPUT = ROOT / "outputs" / "reframe"
 STL_DIR = OUTPUT / "stl"
 CHANGES = MODEL.with_name("print_changes.csv")
+RETIRED_COVERS = ("pelvis_cover", "left_hip_pod", "right_hip_pod")
 MATERIALS = {
     "pa_cf": ("PA6-CF or PAHT-CF", "nylon-carbon, printed dry; the load-carrying leg parts"),
     "petg": ("PETG", ""),
-    "petg_black": ("PETG, black", "palms and jaws, hip girdle, abdomen, the head's trim"),
+    "petg_black": ("PETG, black", "palms and jaws, abdomen, the head's trim"),
     "tpu": ("TPU 95A", "printed flexible"),
 }
 # Only these originally white PETG parts move to another spool already in the kit.
@@ -175,8 +176,12 @@ def part_rows() -> list[dict]:
 
 
 def print_changes(data, rows):
-    """Require the same parts and processes and the reviewed filament assignments."""
+    """Allow only the three retired covers and reviewed filament assignments."""
     original = {p["part"]: p for p in data["parts"]}
+    if not set(RETIRED_COVERS) <= original.keys():
+        raise ValueError("original cover list is missing from the purchase workbook")
+    # Compare all retained rows against the original kit, including process and quantity.
+    retained = [p for p in data["parts"] if p["part"] not in RETIRED_COVERS]
     same_spec = []
     used = Counter()
     out = io.StringIO()
@@ -192,10 +197,13 @@ def print_changes(data, rows):
             "original_material",
             "reframe_material",
             "reframe_notes",
+            "reframe_qty",
         ]
     )
     for part in rows:
         name = part["part"]
+        if name in RETIRED_COVERS:
+            raise ValueError(f"retired cover still present in CAD: {name}")
         if name not in original:
             raise ValueError(f"additional part: {name}")
         old = original[name]
@@ -209,11 +217,23 @@ def print_changes(data, rows):
             ):
                 raise ValueError(f"{name}: expected white PETG to {MATERIALS[stock][0]}")
             check.update(material=old["material"], notes=old["notes"])
+        elif old["material"] == MATERIALS["petg_black"][0]:
+            # The original black PETG note still lists the retired hip girdle.
+            if part["notes"] != MATERIALS["petg_black"][1]:
+                raise ValueError(f"{name}: unexpected black PETG notes")
+            check["notes"] = old["notes"]
         same_spec.append(check)
         used[part["material"]] += part["mass_g"] * part["qty"]
-        if any(old[f] != part[f] for f in fields):
-            writer.writerow([name, *(p[f] for f in fields for p in (old, part)), part["notes"]])
-    if generated_stale(data, same_spec):
+        if any(old[f] != part[f] for f in fields) or old["notes"] != part["notes"]:
+            writer.writerow(
+                [name, *(p[f] for f in fields for p in (old, part)), part["notes"], part["qty"]]
+            )
+    for name in RETIRED_COVERS:
+        old = original[name]
+        writer.writerow(
+            [name, old["mass_g"], 0, old["size_mm"], "", old["material"], "", "Omitted cover", 0]
+        )
+    if generated_stale(dict(data, parts=retained), same_spec):
         raise ValueError("part list, quantities, materials or processes changed from the BOM")
     # Single-colour printed parts only. Supports, purge and failed prints use the remainder.
     qty = {line["id"]: line["qty"] for line in data["lines"]}
@@ -224,6 +244,23 @@ def print_changes(data, rows):
         if needed > available:
             raise ValueError(f"{label}: prints need {needed} g, BOM provides {available} g")
     return out.getvalue()
+
+
+def archive_retired(output: Path) -> None:
+    """Move only previously exported hip and pelvis covers out of the slicer folders."""
+    retired = output / "retired"
+    for folder, ext in (("stl", ".stl"), ("two-colour", ".3mf")):
+        for name in RETIRED_COVERS:
+            path = output / folder / (name + ext)
+            if not path.is_file():
+                continue
+            retired.mkdir(exist_ok=True)
+            target = retired / path.name
+            version = 1
+            while target.exists():
+                target = retired / f"{name}-{version}{ext}"
+                version += 1
+            path.rename(target)
 
 
 def main() -> int:
@@ -243,7 +280,6 @@ def main() -> int:
     STL_DIR.mkdir(parents=True, exist_ok=True)
     two_colour = OUTPUT / "two-colour"
     two_colour.mkdir(exist_ok=True)
-    made = set()
     for name, solid, *_ in parts():
         g = solid.to_mesh64()  # keep CAD precision in mm through bed alignment
         mesh = trimesh.Trimesh(g.vert_properties[:, :3], g.tri_verts, process=False)
@@ -251,15 +287,10 @@ def main() -> int:
         raw = print_stl(mesh.apply_transform(transform), name, solid.volume())
         trim.write(two_colour / f"{name}.3mf", solid, transform)
         (STL_DIR / f"{name}.stl").write_bytes(raw)
-        made.add(name)
     pad = trimesh.creation.box(PAD_MM)
     pad.apply_translation([0, 0, PAD_MM[2] / 2])
     (STL_DIR / "finger_pad.stl").write_bytes(print_stl(pad, "finger_pad", np.prod(PAD_MM)))
-    made.add("finger_pad")
-    for old in sorted(STL_DIR.glob("*.stl")):
-        if old.stem not in made:  # a part renamed or dropped: don't leave it to be printed
-            old.unlink()
-            print(f"removed {old.relative_to(ROOT)}")
+    archive_retired(OUTPUT)
     raw, _, _ = normalised_bytes(BOOK, merge_generated(data, rows))
     (OUTPUT / "reframe.xlsx").write_bytes(raw)
     print(f"wrote {len(rows)} STLs and a workbook copy under {OUTPUT.relative_to(ROOT)}")

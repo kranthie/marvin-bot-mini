@@ -1,6 +1,8 @@
 # Plan
 
-Marvin Bot Mini is built in stages, like Marvin Bot. Each stage ends with a pass check that decides whether to move on. At this size the parts are cheap, so the whole kit is bought at once, but only after simulation has confirmed the servo choice.
+Marvin Bot Mini is built in stages. Each stage ends with a pass check that decides whether to move on.
+The default [Reframe design](reframe.md) uses the original purchase list. Start with a
+[single knee fit check](reframe.md#what-to-prototype-first) before printing the rest.
 
 ## Principles
 
@@ -14,7 +16,7 @@ Marvin Bot Mini is built in stages, like Marvin Bot. Each stage ends with a pass
 | # | Phase | Work | Pass check | Indicative time (part-time) |
 |---|---|---|---|---|
 | 0 | Foundations | Repo, licences, plan, decisions, requirements, safety; description v0.1; mass budget; draft BOM; licence check of the open-source references | Layout and v0 numbers agreed | days |
-| 1 | Robot in simulation | code-CAD of the frame (computer and battery bays), arms, wrists and pincers, head and clip-on shells, assembly ready; URDF from the CAD masses; MuJoCo standing, squat and get-up torque checks under the torque rule; the servo model (datasheet-derived) in Isaac Lab and MuJoCo; first walking policy and its MuJoCo cross-check | **Order gate:** torque checks pass with the chosen servos, then a priced order list for the owner's OK. **Phase pass:** walks, turns and stops in MuJoCo with the provisional servo model | 2–3 weeks |
+| 1 | Robot in simulation | code-CAD of the frame (computer and battery bays), arms, wrists and pincers, head and clip-on shells for a first fit check; URDF from the CAD masses; MuJoCo standing, squat and get-up torque checks under the torque rule; the servo model (datasheet-derived) in Isaac Lab and MuJoCo; first walking policy and its MuJoCo cross-check | **Order gate:** torque checks pass with the chosen servos, then a priced order list for the owner's OK. **Phase pass:** walks, turns and stops in MuJoCo with the provisional servo model | 2–3 weeks |
 | 2 | Servo bench | Fit the servo model from pendulum tests (BAM method) on an STS3250 and an STS3215; bus timing with three buses and 27 servos on the Orin Nano; knee servo heating at its walking RMS torque; retrain walking with the fitted model | Model matches logged motion; 50 Hz loop with under 5 ms jitter; no thermal cutoff at walking load | 1–2 weeks after delivery |
 | 3 | Print and build | Print and assemble, zero calibration, harness, power and e-stop; hang the robot on a stand and replay simulated trajectories in the air | Every joint tracks its simulated trajectory in the air; mass within 10% of the budget | 2–3 weeks |
 | 4 | Walking | Stand, walk on a tether, walk free, push recovery; train and test get-up face up and face down | Walks at about 0.3 m/s, turns, stops, recovers from light pushes; gets up 8 of 10 times each way | 2–4 weeks |
@@ -22,7 +24,9 @@ Marvin Bot Mini is built in stages, like Marvin Bot. Each stage ends with a pass
 
 ## Spend
 
-About $1.3k in parts besides the computer and its SSD, camera and IMU ($1.7k with them), at listed prices of 2026-11-10 to 2026-11-28 with the servos from WowRobo's shop, all in the phase 1 order: `bom/bom.xlsx`, totalled by `tools/bom/summary.py`. Not included: the 3D printer, the desktop GPU, shipping, import duties and taxes.
+The [purchase workbook](../bom/bom.xlsx) totals $1,786 at the listed prices from
+2026-11-10 to 2026-11-28, including the computer, SSD, camera and IMU.
+See the [cost breakdown](../bom/README.md#cost) for exclusions.
 
 ## Repository growth
 

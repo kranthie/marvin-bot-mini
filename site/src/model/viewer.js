@@ -102,7 +102,7 @@ const supportLine = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.Lin
 const stair = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.05), new THREE.MeshStandardMaterial({color:0x3a4656, roughness:0.9})); stair.visible = false; scene.add(stair);
 
 // ---------- state
-const DEF = {tab:'layers', colour:'real', xray:0, explode:0, axes:false, com:true, focus:[], show:Object.fromEntries(Object.keys(CATS).map(c => [c, c !== 'cover'])),
+const DEF = {tab:'layers', colour:'real', xray:0, explode:0, axes:false, com:true, focus:[], show:Object.fromEntries(Object.keys(CATS).map(c => [c, true])),
              step:0, skill:'stand', speed:1, playing:true, motorcol:'both', couple:true};
 const state = structuredClone(DEF);
 let selected = null;
@@ -243,7 +243,7 @@ const SKILLS = {
 const inert = Object.entries(M.inertia).filter(([, v]) => v).map(([n, v]) => ({n, m:v.mass, c:new THREE.Vector3(...v.com)}));
 const MASS = inert.reduce((s, i) => s + i.m, 0);
 function rating(n) {
-  const mdl = M.motor_of[n], a = M.actuators[mdl]; return {rated:a.rated_torque, peak:a.peak_torque, model:mdl, speed:a.no_load_speed_rpm * 2 * Math.PI / 60};
+  const mdl = M.motor_of[n], a = M.actuators[mdl]; return {rated:a.rated_torque, peak:J[n].effort, model:mdl, speed:J[n].velocity};
 }
 function convexHull(pts) {
   pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0]-o[0])*(b[1]-o[1]) - (a[1]-o[1])*(b[0]-o[0]);
@@ -292,6 +292,10 @@ function applyLook() {
     const p = m.userData.p, mat = m.material;
     m.visible = state.tab === 'assembly' ? moduleVisible(p) : state.show[p.cat];
     if (state.tab === 'skills' && p.cat === 'cover') m.visible = state.show.cover;
+    if (p.whiteFaces && mat.vertexColors !== (state.colour === 'real')) {
+      mat.vertexColors = state.colour === 'real';
+      mat.needsUpdate = true;
+    }
     let col = m.userData.real.clone();
     if (state.colour === 'cat') col = new THREE.Color(p.cat === 'actuator' ? m.userData.code : CATS[p.cat].col);
     if (state.colour === 'module') col = new THREE.Color(MODS[p.module].col);
@@ -326,9 +330,9 @@ function loadFrac(p) { return (lastStat.tau[p.joint] || 0) / rating(p.joint).rat
 
 // ---------- assembly steps
 const ASM = [
-  {t:'Pelvis', d:'The printed pelvis with the two hip roll servos, the waist servo, the IMU and the two leg bus adapters. Each servo is given its id and limits on the bench before it goes in.', show:['pelvis'], hi:['pelvis'], anim:{}},
+  {t:'Pelvis', d:'The printed pelvis with the two hip roll servos, the waist servo, the IMU. Each servo is given its id and limits on the bench before it goes in.', show:['pelvis'], hi:['pelvis'], anim:{}},
   {t:'Legs', d:'Each leg is built from the hip roll bracket down to the foot: six servos daisy-chained on one bus, zeroed with the foot flat, then bolted to its hip roll servo’s horn.', show:['pelvis', 'leg'], hi:['leg'], anim:{legs:true}},
-  {t:'Torso core', d:'The torso frame with the shoulder pitch servos, the neck yaw servo, the power board and e-stop, the Orin Nano and the battery. Powered up without limbs. The battery slides in from the back.', show:['pelvis', 'leg', 'torso', 'battery'], hi:['torso', 'battery'], anim:{torsoLift:true, battery:true}},
+  {t:'Torso core', d:'The torso frame with the shoulder pitch servos, the neck yaw servo, the power board and e-stop, the Orin Nano and the battery. Fit the boards through the rear opening and strap the disconnected pack to the front.', show:['pelvis', 'leg', 'torso', 'battery'], hi:['torso', 'battery'], anim:{torsoLift:true, battery:true}},
   {t:'Join torso to pelvis', d:'The torso frame bolts to the waist servo’s horn; the leg buses and the 12 V lead run down through the waist.', show:['pelvis', 'leg', 'torso', 'battery'], hi:['torso'], anim:{torsoJoin:true}},
   {t:'Arms and head', d:'Each arm, from the shoulder bracket down to the wrist and the pincer, goes onto its shoulder pitch servo with one servo cable; the head goes onto the neck yaw servo with the camera’s ribbon cable.', show:['pelvis', 'leg', 'torso', 'battery', 'arm', 'head'], hi:['arm', 'head'], anim:{arms:true}},
   {t:'Calibrate', d:'Hung from a stand, every joint’s zero is calibrated, and every joint is run through its range at low torque. The clip-on shells go on last: each hooks into slots in the frame and takes one or two M2 screws into heat-set inserts.', show:['pelvis', 'leg', 'torso', 'battery', 'arm', 'head', 'cover'], hi:['cover'], anim:{covers:true}},
@@ -346,7 +350,7 @@ function asmOffsets(now) {
   if (a.torsoJoin) J.waist_yaw.lift.set(0, 0, 0.1 * k);
   for (const m of meshes) {
     m.position.copy(m.userData.home);
-    if (a.battery && m.userData.p.module === 'battery') m.position.x -= 0.1 * k;
+    if (a.battery && m.userData.p.module === 'battery') m.position.x += 0.1 * k;
     if (a.covers && m.userData.p.cat === 'cover') { const d = m.userData.home.clone(); m.position.addScaledVector(d.lengthSq() > 1e-6 ? d.normalize() : d, 0.05 * k); }
   }
 }
@@ -502,7 +506,7 @@ function renderLoads() {
         const w = Math.min(100, o.f * 50), c = o.f < 0.7 ? 'var(--good)' : o.f < 1 ? 'var(--warn)' : 'var(--bad)';
         const spPct = o.r.speed ? ` (${Math.round(o.sp / o.r.speed * 100)}%)` : '';
         return `<tr><td>${o.n.replace(/_/g, ' ')}</td><td>${o.r.model}</td><td class="num">${(J[o.n].q * R2D).toFixed(0)}°</td><td class="num">${o.t.toFixed(1)} N·m</td><td><div class="bar"><i style="width:${w}%;background:${c}"></i><s></s></div></td><td class="num">${state.tab === 'skills' ? o.pk.toFixed(1) + ' N·m' : '–'}</td><td class="num">${state.tab === 'skills' ? o.sp.toFixed(1) + ' rad/s' + spPct : '–'}</td></tr>`;
-      }).join('') + `</table><button id="allrows">${state.allRows ? 'Show the top 10' : `Show all ${rows.length} joints`}</button> <span style="font-size:12px;color:var(--muted)">Bar: torque as a share of the servo's rated torque; the white line is 100%, the bar's end 200%. Speed in brackets: share of the servo's no-load speed.</span>`;
+      }).join('') + `</table><button id="allrows">${state.allRows ? 'Show the top 10' : `Show all ${rows.length} joints`}</button> <span style="font-size:12px;color:var(--muted)">Bar: torque as a share of the servo's rated torque; the white line is 100%, the bar's end 200%. Speed in brackets is relative to the modeled joint speed limit.</span>`;
     $('allrows').addEventListener('click', () => { state.allRows = !state.allRows; renderLoads(); });
   }
 }
@@ -545,8 +549,10 @@ function showInfo() {
     const a = M.actuators[p.model], jn = p.joint;
     html += `Drives <b style="display:inline">${jn.replace(/_/g, ' ')}</b>.<br>`;
     html += `${p.model}: ${a.peak_torque} N·m stall and ${a.rated_torque} N·m rated at 12 V, ${a.no_load_speed_rpm} rpm, ${a.mass * 1000} g.`;
+    if (J[jn].effort < a.peak_torque) html += `<br>Model limit at 12 V · ${J[jn].effort.toFixed(2)} N·m and ${J[jn].velocity.toFixed(2)} rad/s.`;
   } else {
-    if (p.material && p.material !== 'bought' && p.material !== 'body') html += `Material: ${({petg:'PETG', pa_cf:'carbon-fibre nylon (PA6-CF or PAHT-CF)', tpu:'TPU (rubbery print)'})[p.material] || p.material}<br>`;
+    if (p.whiteFaces) html += 'White and black PETG (two-colour option)<br>';
+    else if (p.material && p.material !== 'bought' && p.material !== 'body') html += `Material: ${({petg:'white PETG', petg_black:'black PETG', pa_cf:'black PAHT-CF', tpu:'TPU (rubbery print)'})[p.material] || p.material}<br>`;
     if (p.mass) html += `Mass: ${(p.mass * 1000).toFixed(0)} g<br>`;
     html += `Rides on: ${p.link.replace(/_/g, ' ')}`;
     if (p.kind === 'box') html += '<br>Drawn as an outline box until the real part is chosen.';
@@ -571,7 +577,7 @@ function updateNote() {
     parts.push(`${what}; the highest quasi-static loads ${state.tab === 'skills' ? 'over the loop' : 'in this pose'} were ` + rows.map(o => `${o.n.replace(/_/g, ' ')} ${o.pk.toFixed(1)} N·m (${Math.round(o.f * 100)}% of its ${o.r.model}'s continuous rating)`).join(', '));
   }
   $('note').textContent = parts.length
-    ? `In the Marvin Bot Mini 3-D page (the 0.6 m, 4.1 kg open servo humanoid, model generated from its code-CAD) I was ${parts.join('; ')}. These loads are quasi-static estimates (gravity only, no accelerations or impacts). Questions I want to explore next: which of these joints needs more margin, and what would moving mass or changing a servo do to it?`
+    ? `In the Marvin Bot Mini 3-D page (the 0.62 m open servo humanoid, ${MASS.toFixed(2)} kg with covers, model generated from its code-CAD) I was ${parts.join('; ')}. These loads are quasi-static estimates (gravity only, no accelerations or impacts). Questions I want to explore next: which of these joints needs more margin, and what would moving mass or changing a servo do to it?`
     : 'Change something in the playground to build a note.';
 }
 $('copy').addEventListener('click', () => navigator.clipboard.writeText($('note').textContent).then(() => { $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy', 1200); }));

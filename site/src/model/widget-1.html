@@ -34,12 +34,12 @@
 <div class="ctl"><label>Speed <output id="o_speed"></output></label><input id="speed" max="1.5" min="0.25" step="0.05" type="range" value="1"/></div>
 <div class="ctl"><label>Colour the motors by</label><select id="motorcol">
 <option value="both">Load, and glow while moving</option><option value="load">Load only</option><option value="move">Movement only</option><option value="off">Their real colours</option></select>
-<div class="hint"><b>Load:</b> <span style="color:#4cc38a">green</span> below 70% of the servo's rated torque, <span style="color:#ffb454">amber</span> at 70–100%, <span style="color:#ff6b6b">red</span> above it: more than it can hold for long without overheating, fine for a few seconds (stall is about 3× higher). <b>Movement:</b> a servo glows brighter the faster it turns (fully bright from about 90° per second); a servo that is holding still is drawn dark. The table below gives each joint's speed. Everything else fades so the servos stand out.</div></div>
+<div class="hint"><b>Load:</b> <span style="color:#4cc38a">green</span> below 70% of the servo's rated torque, <span style="color:#ffb454">amber</span> at 70–100%, <span style="color:#ff6b6b">red</span> above rated. The display is a gravity estimate. It does not establish safe operating time. <b>Movement:</b> a servo glows brighter the faster it turns (fully bright from about 90° per second); a servo that is holding still is drawn dark. The table below gives each joint's speed. Everything else fades so the servos stand out.</div></div>
 <div id="skillflag"></div>
 </div>
 <div class="tabpane" id="tab-joints">
 <h4>Pose by hand (robot hung on a gantry)</h4>
-<p class="hint" style="font-size:12.5px;color:var(--muted);margin:0 0 6px">Each slider spans the joint's real range from <code>robot.yaml</code>, in degrees. The pelvis is held still, as on a test stand, so the loads shown are what each servo needs to hold its limb up against gravity.</p>
+<p class="hint" style="font-size:12.5px;color:var(--muted);margin:0 0 6px">Check clearance when combining joint angles. Each slider spans one modeled range from <code>robot.yaml</code>, in degrees. The pelvis is held still, as on a test stand, so the loads shown are what each servo needs to hold its limb up against gravity.</p>
 <div class="presets"><button id="jStance">Stance</button><button id="jZero">All zero</button><button id="jArms">Arms forward</button><button id="jClap">Clap pose</button></div>
 <div class="ctl" hidden><label><span><input checked="" id="couple" type="checkbox"/> Enforce the shoulder's coupled limit</span></label></div>
 <div id="jsliders"></div>

@@ -1,4 +1,4 @@
-# Reframe · a new frame for the same Mini kit
+# Reframe · the default Mini frame
 
 **Prototype for a first fit check.** The biggest geometric constraint in the original Mini was
 the space between the belly and the thighs during deep flexion. Moving the waist pivot gives
@@ -19,16 +19,16 @@ zero joint angles with the soles on the floor.
 | Hip spacing and thigh / shin lengths | 90 and 120 / 120 mm | unchanged |
 | Shoulder pitch above floor | 480 mm | 494 mm |
 | Sole footprint | 100 × 55 mm | 100 × 60 mm |
-| Bare mass | 3.880 kg | 3.863 kg |
-| Covers | 346 g | 366 g |
-| Running mass | 4.226 kg | 4.229 kg |
-| Margin to 4.3 kg limit | 74 g | 71 g |
+| Bare mass | 3.880 kg | 3.859 kg |
+| Covers | 346 g | 354 g |
+| Running mass | 4.226 kg | 4.213 kg |
+| Margin to 4.3 kg limit | 74 g | 87 g |
 | Centre of mass above floor | 317 mm | 323 mm |
 | Centre of mass behind pelvis origin | 1.3 mm | 6.0 mm |
 
 The standing assembly is about **620 mm tall** including the screw heads. It still exceeds
-the 3.6 kg bare target by about 263 g. Weigh a printed set and the bought parts before
-relying on the 71 g margin.
+the 3.6 kg bare target by about 259 g. Weigh a printed set and the bought parts before
+relying on the 87 g margin.
 
 - **Pelvis and waist.** A crossmember and paired side webs carry the raised waist. A continuous
   flange joins the servo tabs while preserving screw engagement. The new hip opening, swept
@@ -52,14 +52,14 @@ relying on the 71 g margin.
 
 ![Detail of the recessed camera, printed brow, shoulder rings and chest stripe](media/reframe-detail.png)
 
-![Curved pelvic guard and hip shells between the two wrist cuffs](media/reframe-hips.png)
+![Open black pelvis and hip brackets between the two wrist cuffs](media/reframe-hips.png)
 
-The curved belt hooks onto the existing rail and drops between the hip brackets. A
-rounded guard follows each bracket as the leg lifts. On each wrist the forearm cuff
-wraps the motor, while a shorter cuff rotates with the palm. The inner openings give
-the gripper leads room to flex. Both cuffs reuse the original screw positions.
+The white thigh covers end below the exposed black hip brackets. The centre belt,
+two hip pods and their mounting features have been removed. The black abdomen panels
+stay on the torso. On each wrist the forearm cuff wraps the motor and a shorter cuff
+rotates with the palm. The inner openings give the gripper leads room to flex.
 
-Compared with the earlier Reframe at `10de28f`, the covers add about 94 g and the crown
+Compared with the earlier Reframe at `10de28f`, the covers add about 82 g and the crown
 is 9 mm higher. The two-tone render shows the optional colour regions. The bars have no
 LEDs or electrical connections. The ordinary STLs keep the full outer geometry in a single
 material per print. See [printing options](assembly.md#printing).
@@ -79,7 +79,7 @@ of the two battery straps with 0.3 mm clearance per side.
 
 The shoulder brackets, upper arms, forearms, palms, jaws, neck yoke and camera frame
 use black PETG. The forearm webs have rounded corners. The moving finger has a wider
-bridge and a gusset at the horn. A taper clears the hip screw at full wrist rotation.
+bridge and a gusset at the horn. A taper clears the exposed hip bracket at full wrist rotation.
 Both fingers have flat seats for the existing 12 × 14 × 1 mm TPU pads. See the
 [grip load check](#structural-screening) before using the hands.
 
@@ -94,18 +94,20 @@ an old part will fit. Use a complete set from one revision.
 
 | Print stock | Estimated material in finished parts | BOM stock |
 |---|---:|---:|
-| White PETG | 318 g | 2,000 g |
-| Black PETG | 356 g | 500 g |
-| Black PAHT-CF | 783 g | 1,000 g |
+| White PETG | 309 g | 2,000 g |
+| Black PETG | 353 g | 500 g |
+| Black PAHT-CF | 780 g | 1,000 g |
 | TPU, including four finger pads | 25 g | 500 g |
 
 These estimates use the single-colour prints and exclude supports, purging and failed prints.
-The two-colour option moves about 1.25 g from white to black PETG before purging.
+The two-colour option moves about 1.46 g from white to black PETG before purging.
 At the CAD densities of 1.20 g/cm³ for nylon-carbon and 1.27 g/cm³ for PETG, an
-all-PAHT-CF rigid frame would use about 1.07 kg. The split leaves about 217 g of
-PAHT-CF and 144 g of black PETG. Check the sliced total with your filament profiles.
+all-PAHT-CF rigid frame would use about 1.07 kg. The split leaves about 220 g of
+PAHT-CF and 147 g of black PETG. Check the sliced total with your filament profiles.
 
-The hardware counts match the original CAD for all 62 parts. The export checks the
+The 59 retained CAD parts retain their hardware counts. The three omitted covers
+leave three M2 × 6 screws and three heat-set inserts spare. The print comparison
+records the retired parts at quantity zero. The export checks the
 part list, quantities, processes, approved filament changes and spool totals.
 It reopens each binary STL to check for a closed volume,
 degenerate triangles, volume drift above 5 parts per million or a bounds change above 0.001 mm.
@@ -147,7 +149,7 @@ covered collision shapes found no penetrating self-contacts in the 8,460 target 
 The regression tests include the neutral sweep and a deliberately obstructed pose to
 verify detection on both sides. Reframe also checks each cover against the prints on
 its own link with a tighter 0.3 mm³ volume tolerance. This exposed small interferences
-at the girdle latch, the toe cap and the shoulder openings that the 50 mm³ general
+at the toe cap and the shoulder openings that the 50 mm³ general
 tolerance missed. The corresponding surfaces have been relieved. A finer ankle sweep also found a follower
 screw touching the shin at +5.5° pitch. A local relief clears the screw, and the pose is now
 in the regular checks. Dry-fit the heel caps and check the screw clearance on the print.
@@ -156,16 +158,12 @@ in the regular checks. Dry-fit the heel caps and check the screw clearance on th
 
 A separate scan of all 8,460 target frames found no overlap above 0.001 mm³ for the
 selected printed pairs on either side. It checked the hand and forearm covers, palm
-and jaw against the hip guards, brackets and thigh covers. It also checked the belt
-against the moving hip and thigh parts. This scan excludes flexible leads and hardware.
+and jaw against the pelvis, hip brackets and thigh covers. This scan excludes
+flexible leads and hardware.
 
-A separate sweep of the closed left jaw at 120° to 150° wrist yaw in 1° increments
-found at least 2.47 mm to the hip screw and 1.63 mm to the guard with the other
-joints at rest. The smallest hand cover gap in a finer shoulder scan was **1.13 mm** at 13.4° pitch
-and −0.08° roll. The scan covered −25° to 25° pitch at 0.1° steps and eight offsets
-from the minimum allowed roll. The guard and belt cleared each other in 1,891 sampled
-combinations of hip pitch and roll. The underlying frame still interferes at extreme
-combinations such as 120° pitch with 45° roll. Do not combine the individual maxima.
+The regression tests also check the rotating jaw at 1° increments from 120° to
+150° wrist yaw and the hand cover near the inward shoulder roll limit. The
+underlying frame still interferes at extreme combinations such as 120° pitch with 45° roll. Do not combine the individual maxima.
 Check the arm swing, gripper lead and hip travel on an unpowered fit-up.
 
 ### Will the existing policies work?
@@ -197,13 +195,13 @@ beyond 0.01° of numerical tolerance.
 | At 10.5 V | Bare | With covers |
 |---|---:|---:|
 | Lowest pelvis height | 136.5 mm | 135.7 mm |
-| Continuous time at or below 145 mm | 0.452 s | 0.470 s |
-| Smallest remaining knee travel | 1.75° | 1.37° |
+| Continuous time at or below 145 mm | 0.454 s | 0.473 s |
+| Smallest remaining knee travel | 1.72° | 1.37° |
 | Final pelvis height | 285 mm | 285 mm |
 
 The covered model used at most 65% of the project's peak torque allowance and 73% of
 rated torque over the cycle by RMS. At 30 ms intervals the installed thigh and torso
-geometry had at least 8.89 mm between them on the covered run. The deeper motion is
+geometry had at least 9.46 mm between them on the covered run. The deeper motion is
 possible along this slow, symmetric path. The human clip asks for a different arm pose,
 balance and timing, so this test cannot establish that the controller can follow it.
 
@@ -220,11 +218,16 @@ uses the same assumed yield strength for both rigid filaments.
 
 | Black frame part | Nominal mesh | Load case | Modeled factor |
 |---|---:|---|---:|
+| Open pelvis | 2.5 mm | Landing, 4.213 kg robot | 2.8 |
 | Shoulder yoke | 1.8 mm | Catching a fall, 4.3 kg robot | 2.96 |
 | Forearm | 1.8 mm | Wrist torque | 4.62 |
 | Fixed finger and palm | 1.5 mm | Blocked grip at full stall | 2.99 |
 | Moving jaw | 1.5 / 1.25 mm | Blocked grip at full stall | **2.12 / 1.94** |
 | Moving jaw | 1.5 / 1.25 mm | Blocked grip at 60% | 3.6 / 3.3 |
+
+After removing the front cover rail, the pelvis landing case produced 8.9 MPa
+smoothed stress and an 18.6 MPa local peak near the waist mount. This screening
+result depends on the assumed material properties and mesh resolution.
 
 The grip check loads a 6 mm radius patch at each closed pad centre, 32 mm from
 the gripper axis. The moving jaw fell below target at 2.94 N·m. The model now
@@ -279,7 +282,7 @@ MUJOCO_GL=egl python tools/render_robot.py --case deep-squat
 ```
 
 The exports go to `outputs/reframe/stl/` and `outputs/reframe/reframe.xlsx`. There are
-63 distinct STLs. Print four copies of the finger pad. The CAD build regenerates the
+60 distinct STLs. Print four copies of the finger pad. The CAD build regenerates the
 shared simulation meshes, so rerun it after switching between frame revisions.
 Keep the committed harness for this version. If the layout changes, review the new
 `python -m cad.wiring` route against the [wiring notes](assembly.md#wiring) before rebuilding.
@@ -293,6 +296,8 @@ Denoise 2 with `--oidn /path/to/libOpenImageDenoise.so.2`.
 
 ```sh
 python tools/render_robot.py --cad-stills outputs/studio
+python tools/render_studio.py outputs/studio/assembly_covers.npz docs/media/robot.png \
+  --angles 0 90 180 --height 0.705 --spacing 0.373 --size 2020 1230 --samples 320
 python tools/render_studio.py outputs/studio/assembly_bare.npz docs/media/reframe-frame.png \
   --angles -22 146 --height 0.705 --spacing 0.401 --size 1760 1400 --samples 384
 python tools/render_studio.py outputs/studio/assembly_covers.npz docs/media/reframe.png \
@@ -310,7 +315,7 @@ python -m cad.check_thigh_clearance --installed --min-gap-mm 2 "$CLIPS"/*_retarg
 python sim/mujoco/check_policy.py "$WALK" --all-directions --covers --voltage 10.5 --delay-ms 20 --fast 0.3
 python -m cad.fea --link left_jaw_link --size 1.5 --where --check
 python -m cad.fea --link left_jaw_link --size 1.25 --where --check
-python -m cad.fea --link pelvis --size 2 --where --check
+python -m cad.fea --link pelvis --size 2.5 --where --check
 python -m cad.fea --link left_foot_link --size 1.5 --where --check
 ```
 
@@ -341,7 +346,7 @@ synchronized close-ups.
 
 For the bare frame comparison, build the baseline using `1b20cb7` instead. Run
 `python tools/compare_frames.py --frame "$base/description"` and open
-`outputs/reframe/frame.html`. Both models use the same two-colour covers.
+`outputs/reframe/frame.html`. The earlier version includes the three retired covers.
 
 ## What to prototype first
 
@@ -350,7 +355,7 @@ For the bare frame comparison, build the baseline using `1b20cb7` instead. Run
    `left_thigh.stl` and `left_shin.stl` for the two sides of the knee joint. These are
    full-size parts from the kit that can go into the build if the fits check out.
 2. Fit one hip, its thigh, the waist and the belly with the power disconnected. Check the
-   latch, the 120° fold, the plugs and the service loops together. Actual clearances take
+   120° fold, the plugs and the service loops together. Actual clearances take
    priority over the nominal 3.07 mm minimum.
 3. Dry-fit the rear bay, including the real switch, board hardware, header and fuse access,
    the disconnected pack and all connectors. Verify that the power components and their

@@ -26,6 +26,7 @@ const PAGES = {
   'docs/plan.md': { slug: 'plan' },
   'docs/roadmap.md': { slug: 'roadmap' },
   'docs/requirements.md': { slug: 'requirements' },
+  'docs/reframe.md': { slug: 'reframe', title: 'Reframe design review' },
   'docs/decisions.md': { slug: 'decisions' },
   'sim/isaaclab/README.md': { slug: 'simulation/isaac-lab', title: 'Walking in Isaac Lab' },
   'sim/motion/README.md': { slug: 'simulation/motion-tracking', title: 'Motion tracking pipeline' },

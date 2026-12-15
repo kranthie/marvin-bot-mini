@@ -49,7 +49,7 @@ TITLES = {
     13: "palms and jaws",
     14: "neck yoke",
     15: "head frame",
-    16: "limb shells, hip girdle",
+    16: "limb shells",
     17: "torso shells",
     18: "head shells",
 }
