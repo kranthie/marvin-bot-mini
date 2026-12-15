@@ -225,7 +225,7 @@ The gallery keeps the original reference set for comparison.
 
 ### Does short retraining help?
 
-The [40-update trial](../sim/motion/README.md#short-training-comparison) reduced
+The [40-update trial](../sim/motion/README.md#experimental-reframe-training-comparison) reduced
 sustained error intervals from 721 to 570 on the rebuilt library. It improved squat
 and pick-up depth by about 1 mm each. Both still miss their targets by about 10 cm.
 

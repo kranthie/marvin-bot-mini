@@ -40,11 +40,12 @@ and [printing options](docs/assembly.md#printing).</sub>
 
 ![Current Mini in the slow, balanced squat test](docs/media/deep-squat.webp)
 
-### Original Mini skill library
+### Skill library on Reframe
 
-The recordings below show the original frame at `f6feb47`. The
-[Reframe replay results](docs/reframe.md#will-the-existing-policies-work) cover
-the same policies on the current frame.
+The [30 skills](docs/skills.md) use the same targets and trained controller as the
+original Mini. Both robot panels use the current 4.213 kg model with the hips exposed.
+See the [motion tests](docs/reframe.md#will-the-existing-policies-work) for the limits
+of this comparison.
 
 ![Walking from the human source to the robot target and trained policy](docs/media/skills/walk.webp)
 
@@ -61,11 +62,21 @@ the same policies on the current frame.
 
 </details>
 
-Each skill shows three synchronized views. The human on the left performs the original Kimodo motion, the teal robot in the middle shows the retargeted goal, and the white robot on the right shows the tracking policy running in MuJoCo. It is trained on Newton in ProtoMotions and replayed in MuJoCo on the full servo model and the original 4.23 kg robot, where all 30 clips stay upright. The manipulation clips model wrist motion and gripper aperture in free space. The squat and pick-up stop 9-10 cm higher than the reference, and the two-hand wave is the least accurate. The two robot panels are path traced in Isaac Sim. All of them, with their tracking errors, are on the [skills page](docs/skills.md), and the pipeline is in [sim/motion/README.md](sim/motion/README.md).
+The left panel shows the original Kimodo human motion. The teal robot follows the target
+joint angles. The white robot shows the v8b policy driving simulated servos in MuJoCo.
+Isaac Sim renders both robot panels at the same scale. All 30 replays stay upright,
+but the squat and pick-up stop about 11 cm above their targets. The two-hand wave has
+the largest average wrist error at 8.8 cm. The manipulation clips have no props or
+payloads. The [CAD replay check](docs/skills.md#hand-clearance-in-the-replay) finds
+hand-to-hip contact in six clips. See the [training and rendering pipeline](sim/motion/README.md).
 
-![Flat walking v9c in the MuJoCo cross-check on the original model with the shells (4.23 kg), path traced in Isaac Sim: stand, walk 0.2 m/s, turn, walk while turning, sidestep, stop](docs/media/flat_walk.webp)
+### Walking and strength checks
 
-A separate walking policy (flat v9c) is trained in Isaac Lab and replayed in MuJoCo with the servo model, sensor noise and a command delay: it walks at 0.2-0.3 m/s, turns and stops on an empty, a nominal or a full pack, with and without the shells, on the original 4.23 kg robot as on the 4.06 kg one it was trained on: walking, the knees work at 50-66% of their rated torque, and the hip rolls at up to 67% in a sidestep. Its training and results are in [sim/isaaclab/README.md](sim/isaaclab/README.md).
+![Calibrated flat v9c walking on Reframe with the covers, including turns and a sidestep](docs/media/flat_walk.webp)
+
+The separate walking policy passed [28 MuJoCo trials](docs/reframe.md#will-the-existing-policies-work)
+on the bare and covered frame at three battery voltages. The animation shows the nominal
+11.1 V run with a 10 ms command delay. See [walking policy training](sim/isaaclab/README.md).
 
 | Squat | Rising from a crouch |
 |---|---|
@@ -75,7 +86,8 @@ A separate walking policy (flat v9c) is trained in Isaac Lab and replayed in MuJ
 |---|---|
 | ![Sitting up](docs/media/sit-up.webp) | ![Push-up](docs/media/push-up.webp) |
 
-<sub>The torque check's cases (`sim/mujoco/check_torques.py`), held by the simulated servos on an empty pack, path traced in Isaac Sim: the check that settled the servo choice before the parts were priced.</sub>
+<sub>Four scripted [torque checks](sim/mujoco/check_torques.py) on the covered robot
+at 10.5 V, rendered in Isaac Sim. These use different commands from the learned skills.</sub>
 
 ## Goals
 
@@ -160,13 +172,13 @@ python -m cad.build                 # part meshes, masses and sizes (cad_model.y
 python -m cad.export                # slicer STLs and workbook copy in outputs/reframe/
 python sim/mujoco/check_torques.py  # held poses on the servo model, against the torque rule
 python sim/mujoco/check_symmetry.py # the training's left-right mirror rule against the model
-python -m cad.check                 # no part, shell or screw meets another through the joints' ranges
+python -m cad.check                 # check sampled poses for part, shell and screw interference
 python -m cad.harness --check       # verify the fitted routes against the available leads
 python -m cad.harness               # the servo buses' lead lengths
 pytest -q tests
-MUJOCO_GL=egl python tools/render_robot.py   # MuJoCo renders; MUJOCO_GL=egl without a display
-python tools/render_robot.py --scene scenes   # current scenes for tools/render_isaac.py
-MUJOCO_GL=egl python tools/render_assembly.py   # a picture of each build step (docs/assembly.md)
+MUJOCO_GL=egl python tools/render_robot.py   # MuJoCo previews in outputs/renders/
+python tools/render_robot.py --scene outputs/scenes --two-colour   # for tools/render_isaac.py
+MUJOCO_GL=egl python tools/render_assembly.py   # build steps in outputs/renders/
 ```
 
 The stress check is not in CI (it takes minutes per part and up to about 200 GB of memory, so
