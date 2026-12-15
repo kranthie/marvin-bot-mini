@@ -11,15 +11,20 @@ np = pytest.importorskip("numpy")
 pytest.importorskip("manifold3d")
 trimesh = pytest.importorskip("trimesh")
 
-from cad import drawing, electronics, frame, servo, torso_fit  # noqa: E402
+from cad import check, drawing, electronics, frame, servo, torso_fit  # noqa: E402
 from cad import fit_kit as kit  # noqa: E402
 from cad.build import DENSITY  # noqa: E402
 from cad.lib import cyl, transform, union  # noqa: E402
 
 
 @pytest.fixture(scope="module")
-def hosts():
-    return list(kit.variants(kit.all_parts()))
+def stock():
+    return kit.all_parts()
+
+
+@pytest.fixture(scope="module")
+def hosts(stock):
+    return list(kit.variants(stock))
 
 
 def test_case_sweeps_and_retainer_integrity(hosts):
@@ -33,6 +38,10 @@ def test_case_sweeps_and_retainer_integrity(hosts):
         if host.name == "torso":
             # Fixed 2.4 mm shoulders behind the six pre-installed seats.
             assert 0 < delta * DENSITY[host.material] * 1e-6 < 1.30
+        elif host.name.endswith("_shin"):
+            # The reinforced drive plate stays on one side of the split.
+            assert 0 < delta * DENSITY[host.material] * 1e-6 < 14.5
+            assert kit.overlap_mm3(*parts.values()) < 0.001
         else:
             assert delta <= 1e-4
         assert all(not s.is_empty() for s in parts.values())
@@ -62,6 +71,30 @@ def test_case_sweeps_and_retainer_integrity(hosts):
             else:
                 assert after == pytest.approx(before, abs=0.001), joint
     assert (len(hosts), cases, pieces, total) == (19, 27, 65, 192)
+
+
+def test_shin_backing_clears_shells_servos_and_fasteners(stock):
+    shins = {p.name: p for p in stock if p.name.endswith("_shin")}
+    host = shins["left_shin"]
+    backing = kit.cheek_backing(host)
+    reflected = kit.cheek_backing(shins["right_shin"]).mirror([0, 1, 0])
+    assert (backing - reflected).volume() < 0.001
+    assert (reflected - backing).volume() < 0.001
+    others = [row for row in check.solids(stock) if row[0] != host.name]
+    others.extend((label, item.link, item.solid) for label, item in check.hardware_items(stock))
+    for pose, angles in check.poses():
+        if angles and not any(k.startswith(("left_knee", "left_ankle")) for k in angles):
+            continue
+        frames = check.link_poses(check.allowed(angles))
+        local = np.linalg.inv(frames[host.link])
+        for name, link, solid in others:
+            if link not in frames:
+                continue
+            other = transform(solid, local @ frames[link])
+            if name == "left_thigh_back" and angles.get("left_knee") == 135:
+                assert backing.min_gap(other, 2) > 1
+            if not check._boxes_apart(backing, other):
+                assert kit.overlap_mm3(backing, other) < 0.001, (pose, name)
 
 
 def test_torso_prefits_and_driver_routes(hosts):

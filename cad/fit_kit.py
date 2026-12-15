@@ -21,7 +21,7 @@ from . import knee_access, layout, sts, torso_fit
 from .build import all_parts
 from .case_access import drive_sweep, overlap_mm3
 from .export import lay_flat, print_stl
-from .lib import span, transform, union
+from .lib import cyl, plate, poly, rounded, span, transform, union
 from .tool_access_audit import _fasteners, _origin, shaft
 
 LAND = -0.45  # 2.2 mm of side wall below the drive tabs
@@ -69,6 +69,44 @@ def split_mount(solid, joint, link):
         pieces[f"{joint}_{side}"] = transform(rail, m)
         local = local - slot(sign, PLAY)
     return transform(local, m), pieces
+
+
+def cheek_backing(host):
+    """Carry ankle torque up to the knee drive horn without crossing the split."""
+    # Left shin coordinates, in mm. Close the two lightening windows, keeping
+    # the shaft opening and all existing fastener recesses. The stiffeners run
+    # to the edge of the ankle case and taper away from the knee servo.
+    edge = 16.8
+    shoulder = 8.3
+    outline = [(-edge, -83), (edge, -83), (edge, -12), (11.5, 2), (-11.5, 2), (-edge, -12)]
+    backing = plate(rounded(poly(outline), 3), "y", 21.6, 5)
+    backing -= cyl(6, 30, "y", (0, 20, 0))
+    profile = [
+        (26.6, -84.55),
+        (26.6, -7),
+        (21.6, -7),
+        (21.6, -29),
+        (20.1, -38),
+        (14.75, -64),
+        (14.75, -84.55),
+    ]
+    rib = rounded(poly(profile), 1.8)
+    solid = union(
+        backing,
+        span((-14.7, 14.7), (19.2, 24), (-100, -78)),
+        plate(rib, "x", -edge, edge - shoulder),
+        plate(rib, "x", shoulder, edge - shoulder),
+    )
+    # At 135 degrees of knee flexion the back of the thigh cover passes
+    # through the rear rib. Ease the transition on both sides of its path.
+    relief = [(-23, -62), (-edge, -62), (-13, -53), (-13, -33), (-edge, -24), (-23, -24)]
+    solid -= plate(rounded(poly(relief), 4), "y", 12, 20)
+    if host.name.startswith("right_"):
+        solid = solid.mirror([0, 1, 0])
+    for item in host.extra["hardware"]:
+        if item.access is not None:
+            solid -= item.access
+    return solid
 
 
 def _entry(solid, joint, link):
@@ -140,6 +178,8 @@ def build_host(host, mounts, followers):
             raise ValueError(f"{name}: unexpected case screw count")
     for name in mounts:
         trunk = _entry(trunk, name, host.link)
+    if host.name.endswith("_shin"):
+        extras[host.name.replace("_shin", "_ankle_pitch_cheek")] += cheek_backing(host)
     if host.name == "torso":
         if set(mounts) != set(torso_fit.JOINTS):
             raise ValueError("unexpected torso mounts")

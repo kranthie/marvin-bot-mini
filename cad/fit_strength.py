@@ -12,7 +12,7 @@ import argparse
 import math
 from dataclasses import replace
 
-from . import fea, fit_kit
+from . import fea, fit_kit, layout
 
 KNEE = ("left_thigh", "left_shin")
 HOSTS = (*KNEE, "torso")
@@ -51,6 +51,9 @@ def main():
     if not math.isfinite(args.size) or args.size <= 0:
         ap.error("mesh size must be positive and finite")
     mass, peak, joints, origin, parts = fea.setup()
+    # The new cheeks add material that is absent from the standard URDF.
+    mass = max(mass, layout.ROBOT["robot"]["mass_limit_kg"])
+    print(f"Evaluating weight-dependent loads at {mass:.3f} kg.")
     scores = {}
     for host, mounts, followers in fit_kit.variants(parts):
         if host.name not in args.host:
