@@ -2,6 +2,34 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-15 — Compare full-rate motion on the current geometry
+
+Keep the v8b weights and original library as a reference when changing the frame.
+Use the current joint locations for both robot panels in the [gallery](skills.md).
+The offline CAD check now reads the target and replay independently at their original
+sample rates. Six replays touch the right hip bracket even though all 30 original
+targets clear it. Passing the upright check alone cannot qualify a clip for hardware.
+
+The [short retraining trial](reframe.md#does-short-retraining-help) improved some
+tracking measures but still missed the depth targets. It also had more hand contact
+than the gallery baseline. Keep the new checkpoint experimental. Enable command
+limits explicitly for comparisons so earlier results can be reproduced.
+
+Generate previews in `outputs/renders/`. Publishing a still or clip requires an
+explicit destination. The scene export can apply the same colour masks as the
+optional two-colour prints. The browser viewer uses the foot geometry for its
+stance and follows the coupled shoulder limits from `robot.yaml`.
+
+## 2026-12-15 — Check the mesh and report local stress separately
+
+Keep the original smoothed-stress criterion so the frame revisions can be compared.
+An invalid volume mesh or an unfinished load case must fail the analysis. One
+shoulder mesh generated 109 nearly flat tetrahedra and a second would have required
+billions of smoothing pairs. Report each load’s raw peak on request and flag any
+peak reaching assumed yield even when smoothing gives a passing factor. The
+[torso screw tab and shoulder checks](reframe.md#structural-screening) show why both
+measurements matter.
+
 ## 2026-12-15 — Make Reframe the default and leave the hips open
 
 Keep the white torso and limb covers, recessed visor, black load-bearing frame and

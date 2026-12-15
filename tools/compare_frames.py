@@ -2,7 +2,7 @@
 Run python tools/compare_frames.py <original-description> after building the meshes
 in both versions. See docs/reframe.md for creating a baseline from the original kit.
 Use --style to compare the earlier Reframe shells or --frame to compare the bare
-frames of two revisions sharing the Max V2 shells.
+frames of two revisions, including revisions with different cover sets.
 Measurements cover the printed torso and thigh. Use cad.check_thigh_clearance for
 the installed assembly, the full pitch range or retargeted clips.
 """

@@ -21,6 +21,11 @@ the maximum absolute torque and the fraction of physics steps at the PWM limit. 
 interval fields are NaN at the starting pose. reference_rad is the player's joint reference
 at the pose timestamp. dps is the measured joint angle at the same timestamp.
 
+With --command-margin-deg, the guard clips the policy request to joint ranges, then
+enforces the shoulder-roll floor plus the selected margin through the pitch sweep.
+Drive traces retain requested_rad before limiting and issued_rad after limiting.
+The previous action and delayed bus both use the issued command.
+
 Each clip starts on its reference's first frame and plays to its end. The rollout is written in
 ProtoMotions' motion-library format, so sim/motion/check_tracking.py scores it as it scores a
 Newton rollout, and sim/motion/render_tracking.py draws it. Per clip this prints whether the
@@ -66,6 +71,7 @@ from deployment.tracker_inputs import (  # noqa: E402
 from mirror_skills import JointMirror, SagittalPlane, mirror_policy_inputs  # noqa: E402
 from setup_protomotions import NAME, URDF, V_NOMINAL, joint_specs, mjcf  # noqa: E402
 
+from sim.motion.command_limits import CommandLimits  # noqa: E402
 from sim.motion.foot_odometry import FootOdometry  # noqa: E402
 from sim.motion.replay_telemetry import DriveTrace, file_sha256  # noqa: E402
 from sim.servo_model import joint_servos, servo_torque  # noqa: E402
@@ -126,7 +132,23 @@ def main() -> None:
     ap.add_argument(
         "--covers", action="store_true", help="the shells' mass, as setup_protomotions.py --covers"
     )
+    ap.add_argument(
+        "--command-margin-deg",
+        type=float,
+        metavar="DEGREES",
+        help="bound joint commands and add this margin to the coupled shoulder-roll floor",
+    )
+    ap.add_argument(
+        "--max-rms-rated",
+        type=float,
+        metavar="RATIO",
+        help="fail above this joint RMS / rated torque",
+    )
     args = ap.parse_args()
+    if args.max_rms_rated is not None and (
+        not np.isfinite(args.max_rms_rated) or args.max_rms_rated <= 0
+    ):
+        ap.error("--max-rms-rated must be positive and finite")
 
     meta = yaml.safe_load(Path(args.onnx).with_suffix(".yaml").read_text())
     names, bodies = meta["robot"]["joint_names"], meta["robot"]["body_names"]
@@ -140,6 +162,10 @@ def main() -> None:
     out_names = [o.name for o in session.get_outputs()]
 
     model = build(args.covers)
+    bounds = np.array([model.jnt_range[model.joint(n).id] for n in names])
+    guard = None
+    if args.command_margin_deg is not None:
+        guard = CommandLimits(names, bounds, args.command_margin_deg)
     data = mujoco.MjData(model)
     substeps = round(control_dt / model.opt.timestep)
     specs = joint_specs()
@@ -170,7 +196,7 @@ def main() -> None:
     ref = torch.load(args.motions, weights_only=False, map_location="cpu")
     clips = [int(c) for c in args.clips] if args.clips else range(len(ref["motion_files"]))
     gts, grs, dps, starts, lengths, files, falls, strays = [], [], [], [], [], [], [], []
-    traces = []
+    traces, overloads, rms_loads = [], [], []
     print(
         f"{'clip':16} {'fell':>5} {'furthest body':>24} {'peak torque':>22} "
         f"{'hottest (RMS / rated)':>28}"
@@ -187,6 +213,8 @@ def main() -> None:
     for ci in clips:
         player = MotionPlayer(args.motions, motion_index=ci, control_dt=control_dt)
         trace = DriveTrace(player.total_frames, params, substeps) if args.record_drives else None
+        if trace is not None and guard is not None:
+            trace.fields["requested_rad"] = np.full_like(trace.fields["issued_rad"], np.nan)
         f0 = player.get_state_at_frame(0)
         mujoco.mj_resetData(model, data)
         data.qpos[:3] = f0["body_pos"][0]
@@ -267,6 +295,10 @@ def main() -> None:
                 target = joint_map(target)
             if grippers:
                 target[grippers] = now["dof_pos"][grippers]
+            if guard is not None:
+                if trace is not None:
+                    trace.fields["requested_rad"][k + 1] = target
+                target = guard(target, data.qpos[qadr])
             prev = target.copy()
             if trace is not None:
                 trace.fields["issued_rad"][k + 1] = target
@@ -298,6 +330,9 @@ def main() -> None:
             print(
                 f"  odometry XY error: max {100 * max_xy_error:.1f} cm, end {100 * xy_error:.1f} cm"
             )
+        rms_loads.append(heat)
+        if args.max_rms_rated is not None and heat[hot] > args.max_rms_rated:
+            overloads.append(f"{label} {names[hot]} {heat[hot]:.0%}")
         if fell is not None:
             falls.append(label)
         elif off[far] > OFF:
@@ -321,6 +356,8 @@ def main() -> None:
         "reference_sampling": "motion_player",
         # Keep the player's original precision when rounding half-step clip lengths.
         "control_dt": control_dt,
+        "command_margin_deg": args.command_margin_deg,
+        "rms_over_rated": torch.tensor(np.asarray(rms_loads), dtype=torch.float32),
     }
     if traces:
         rollout["drive_trace"] = {
@@ -331,9 +368,7 @@ def main() -> None:
             joint_names=names,
             body_names=bodies,
             reference_sha256=file_sha256(args.motions),
-            joint_limits_rad=torch.tensor(
-                [model.jnt_range[model.joint(n).id].tolist() for n in names], dtype=torch.float32
-            ),
+            joint_limits_rad=torch.tensor(bounds, dtype=torch.float32),
             physics_dt=model.opt.timestep,
             delay_s=lag * model.opt.timestep,
             voltage=args.voltage,
@@ -346,10 +381,13 @@ def main() -> None:
         )
     torch.save(rollout, args.out)
     print(f"wrote {args.out}")
-    if falls or strays:
+    if overloads:
+        print(f"RMS above {args.max_rms_rated:.0%} of rated: {', '.join(overloads)}")
+    if falls or strays or overloads:
         sys.exit(
             f"FAIL of {len(lengths)} clips: fell in {len(falls)} ({', '.join(falls) or '-'}); a "
-            f"body over {100 * OFF:.0f} cm off in {len(strays)} ({', '.join(strays) or '-'})"
+            f"body over {100 * OFF:.0f} cm off in {len(strays)} ({', '.join(strays) or '-'}), "
+            f"RMS failures in {len(overloads)}"
         )
     print(f"PASS: all {len(lengths)} clips upright and within {100 * OFF:.0f} cm")
 

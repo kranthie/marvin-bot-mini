@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { assembly as ASM, coupledMinimum } from './design.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { codeColour, decodeBin, partGeometry as buildGeometry, partMaterial, setupLighting } from '../scripts/marvin-render.js';
 
@@ -12,10 +13,14 @@ const D2R = Math.PI / 180, R2D = 180 / Math.PI, G = 9.81;
 const CATS = {
   print:{label:'Printed structure', col:'#e0a458'}, cover:{label:'Body shells (add-on)', col:'#efe9dc'},
   actuator:{label:'Servos', col:'#d9544f'},
-  electronics:{label:'Power board, bus adapters, IMU', col:'#4cc38a'}, sensors:{label:'Head camera', col:'#b48cff'},
+  electronics:{label:'Boards, IMU, regulator and switch', col:'#4cc38a'},
+  hardware:{label:'Steel eye bolts and nuts', col:'#b8c7d7'}, sensors:{label:'Head camera', col:'#b48cff'},
   compute:{label:'Jetson Orin Nano Super', col:'#ffd166'}, battery:{label:'Battery pack', col:'#ff6b6b'}};
+const layerLegend = Object.values(CATS).flatMap(cat => cat === CATS.actuator
+  ? Object.keys(M.actuators).map(model => ({label: model, col: '#' + codeColour({model}).getHexString()}))
+  : [cat]);
 const MODS = {pelvis:{label:'Pelvis', col:'#ffb454'}, leg:{label:'Legs', col:'#4fb3ff'}, torso:{label:'Torso core', col:'#4cc38a'},
-  battery:{label:'Battery', col:'#ff6b6b'}, arm:{label:'Arms', col:'#b48cff'}, head:{label:'Head', col:'#e3d26f'}, cover:{label:'Shells', col:'#efe9dc'}};
+  compute:{label:'Computer and regulator', col:'#71d4f2'}, battery:{label:'Battery', col:'#ff6b6b'}, arm:{label:'Arms', col:'#b48cff'}, head:{label:'Head', col:'#e3d26f'}, cover:{label:'Shells', col:'#efe9dc'}};
 const AXCOL = {roll:0xff6b6b, pitch:0x4cc38a, yaw:0x4fb3ff};
 
 // ---------- decode the packed meshes
@@ -126,13 +131,14 @@ zeroAll(); applyDeg(stanceMap()); placePelvis(0, 0, M.pelvis_height); scene.upda
 const FOOT0 = {};
 for (const s of ['left', 'right']) { const T = linkG[`${s}_foot_link`].matrixWorld; FOOT0[s] = {p:new THREE.Vector3().setFromMatrixPosition(T), q:new THREE.Quaternion().setFromRotationMatrix(T)}; }
 // the foot's contact box in the foot frame: description/skeleton.yaml's foot collision box
-const SZ = -M.sole_below_ankle, FL = M.foot[0], FW = M.foot[1] / 2, FX = 0.012;
+const [FX, FY, SZ] = M.sole, FL = M.foot[0], FW = M.foot[1] / 2;
 const HEEL = FX - FL / 2, TOEX = FX + FL / 2, BALL = TOEX - 0.02;   // the toe's last 2 cm carry a lifted heel
-const SOLE = new THREE.Vector3(FX, 0, SZ), TOE = new THREE.Vector3(TOEX, 0, SZ), toeOnly = {};
-const FOOT_RECT = [[HEEL, -FW], [TOEX, -FW], [TOEX, FW], [HEEL, FW]];
+const SOLE = new THREE.Vector3(...M.sole), TOE = new THREE.Vector3(TOEX, FY, SZ), toeOnly = {};
+const FOOT_RECT = [[HEEL, FY - FW], [TOEX, FY - FW], [TOEX, FY + FW], [HEEL, FY + FW]];
 // lift the whole robot so the soles touch z = 0 at stance
 const soleZ0 = new THREE.Vector3().copy(SOLE).applyMatrix4(linkG.left_foot_link.matrixWorld).z;
 const PELVIS_Z = M.pelvis_height - soleZ0;
+placePelvis(0, 0, PELVIS_Z);
 for (const s of ['left', 'right']) FOOT0[s].p.z -= soleZ0;
 
 // ---------- leg inverse kinematics (damped least squares on the real chain)
@@ -192,7 +198,7 @@ const STAIR = {x:0.12, h:0.05};
 const SKILLS = {
   stand:{label:'Stand', T:4, about:'The default stance the walking policies start from: knees bent 20°, feet under the hips.', fn:t => ({
     pel:[0, 0, PELVIS_Z + 0.002 * Math.sin(2 * Math.PI * t / 4), 0, 0, 0], q:{...restArms(), neck_pitch:4 * Math.sin(2 * Math.PI * t / 4)}})},
-  squat:{label:'Squat', T:5, about:'A deep squat with the arms forward for balance: hips back, knees and ankles bend together.', fn:t => {
+  squat:{label:'Squat', T:5, about:'Scripted squat with the arms forward. The separate MuJoCo depth test uses a different arm pose, balance and timing.', fn:t => {
     const s = (1 - Math.cos(2 * Math.PI * t / 5)) / 2;
     return {pel:[-0.10 * K * s, 0, PELVIS_Z - 0.27 * K * s, 0, 22 * s * D2R, 0], q:{...arms(75 * s, 8, 0, 15, 'left'), ...arms(75 * s, 8, 0, 15, 'right'), neck_pitch:-15 * s}};
   }},
@@ -216,7 +222,7 @@ const SKILLS = {
     return {pel:[pel[0], pel[1], PELVIS_Z + pel[2], 0, pel[3] * D2R, 0], feet:{left:[lf[0], 0, lf[2], lc, heel], right:[rf[0], 0, rf[2], rc]},
       q:{...arms(10 * Math.sin(t), 10, 0, 25, 'left'), ...arms(-10 * Math.sin(t), 10, 0, 25, 'right'), neck_pitch:15}};
   }},
-  pour:{label:'Pour', T:7, about:'The right hand held out at chest height, closed on a cup, then the wrist turns 100° to pour and back: the wrist and pincer servos at work.', fn:t => {
+  pour:{label:'Pour', T:7, about:'The right wrist turns 100° and back with the gripper slightly open. The model carries no cup or liquid.', fn:t => {
     const up = seg(t, 0, 1.2) * (1 - seg(t, 6, 7)), tilt = seg(t, 2, 3.5) * (1 - seg(t, 4.5, 5.8));
     return {pel:[0, 0, PELVIS_Z, 0, 0, 0], q:{...restArms(), ...arms(60 * up, 8 + 4 * up, 0, 20 + 50 * up, 'right'), right_wrist_yaw:-100 * tilt, right_gripper:10 * up, neck_pitch:15 * up}};
   }},
@@ -263,7 +269,7 @@ function statics(contacts) {
   // floor push: total weight, centred under the CoM (the centre of pressure), each foot's share by the lever rule,
   // and each foot's push kept inside that foot's outline
   const clampToFoot = (s, x, y, z) => { const T = linkG[`${s}_foot_link`].matrixWorld, inv = T.clone().invert();
-    const l = new THREE.Vector3(x, y, z).applyMatrix4(inv); l.x = Math.max(toeOnly[s] ? BALL : HEEL, Math.min(TOEX, l.x)); l.y = Math.max(-FW, Math.min(FW, l.y)); l.z = SZ;
+    const l = new THREE.Vector3(x, y, z).applyMatrix4(inv); l.x = Math.max(toeOnly[s] ? BALL : HEEL, Math.min(TOEX, l.x)); l.y = Math.max(FY - FW, Math.min(FY + FW, l.y)); l.z = SZ;
     return l.applyMatrix4(T); };
   if (soles.length === 1) { soles[0].F = MASS * G; soles[0].p = clampToFoot(soles[0].s, C.x, C.y, soles[0].p.z); }
   if (soles.length === 2) { const A = soles[0].p, B = soles[1].p, ab = new THREE.Vector2(B.x - A.x, B.y - A.y);
@@ -329,14 +335,6 @@ function moveSpeed(p) { return J[p.joint].speed || 0; }   // joint speed in rad/
 function loadFrac(p) { return (lastStat.tau[p.joint] || 0) / rating(p.joint).rated; }
 
 // ---------- assembly steps
-const ASM = [
-  {t:'Pelvis', d:'The printed pelvis with the two hip roll servos, the waist servo, the IMU. Each servo is given its id and limits on the bench before it goes in.', show:['pelvis'], hi:['pelvis'], anim:{}},
-  {t:'Legs', d:'Each leg is built from the hip roll bracket down to the foot: six servos daisy-chained on one bus, zeroed with the foot flat, then bolted to its hip roll servo’s horn.', show:['pelvis', 'leg'], hi:['leg'], anim:{legs:true}},
-  {t:'Torso core', d:'The torso frame with the shoulder pitch servos, the neck yaw servo, the power board and e-stop, the Orin Nano and the battery. Fit the boards through the rear opening and strap the disconnected pack to the front.', show:['pelvis', 'leg', 'torso', 'battery'], hi:['torso', 'battery'], anim:{torsoLift:true, battery:true}},
-  {t:'Join torso to pelvis', d:'The torso frame bolts to the waist servo’s horn; the leg buses and the 12 V lead run down through the waist.', show:['pelvis', 'leg', 'torso', 'battery'], hi:['torso'], anim:{torsoJoin:true}},
-  {t:'Arms and head', d:'Each arm, from the shoulder bracket down to the wrist and the pincer, goes onto its shoulder pitch servo with one servo cable; the head goes onto the neck yaw servo with the camera’s ribbon cable.', show:['pelvis', 'leg', 'torso', 'battery', 'arm', 'head'], hi:['arm', 'head'], anim:{arms:true}},
-  {t:'Calibrate', d:'Hung from a stand, every joint’s zero is calibrated, and every joint is run through its range at low torque. The clip-on shells go on last: each hooks into slots in the frame and takes one or two M2 screws into heat-set inserts.', show:['pelvis', 'leg', 'torso', 'battery', 'arm', 'head', 'cover'], hi:['cover'], anim:{covers:true}},
-];
 let asmT0 = 0;
 function asmOffsets(now) {
   const s = ASM[state.step], k = 1 - ease((now - asmT0) / 1400), a = s.anim;
@@ -350,6 +348,8 @@ function asmOffsets(now) {
   if (a.torsoJoin) J.waist_yaw.lift.set(0, 0, 0.1 * k);
   for (const m of meshes) {
     m.position.copy(m.userData.home);
+    if (a.compute && m.userData.p.cat === 'compute') m.position.x += 0.1 * k;
+    if (a.compute && m.userData.p.component === 'boost_regulator') m.position.y += 0.05 * k;
     if (a.battery && m.userData.p.module === 'battery') m.position.x += 0.1 * k;
     if (a.covers && m.userData.p.cat === 'cover') { const d = m.userData.home.clone(); m.position.addScaledVector(d.lengthSq() > 1e-6 ? d.normalize() : d, 0.05 * k); }
   }
@@ -433,7 +433,6 @@ function runSkill(dt) {
   placePelvis(P.pel[0], P.pel[1], P.pel[2], P.pel[3], P.pel[4], P.pel[5]);
   for (const n of JN) if (!/hip|knee|ankle/.test(n)) setQ(n, 0);
   applyDeg(stanceMap()); for (const s of ['left', 'right']) for (const n of LEG(s)) setQ(n, prevQ[n] ?? J[n].q);
-  for (const n of ['left_shoulder_roll', 'right_shoulder_roll']) {}
   applyDeg(P.q || {});
   // shoulder coupled limit, as the controller would enforce it
   for (const s of ['left', 'right']) { const lo = coupledMin(J[`${s}_shoulder_pitch`].q * R2D); if (J[`${s}_shoulder_roll`].q * R2D < lo) setQ(`${s}_shoulder_roll`, lo * D2R); }
@@ -456,10 +455,9 @@ function runSkill(dt) {
   worstFlag = maxErr > 0.01 ? `A foot target was out of reach by ${(maxErr * 100).toFixed(1)} cm (a joint hit its limit).` : '';
   $('time').value = simT / S.T; $('o_time').textContent = simT.toFixed(1) + ' s';
 }
+const shoulderLimits = M.coupled.find(c => c.joint === '{side}_shoulder_roll' && c.by === '{side}_shoulder_pitch');
 function coupledMin(pitchDeg) {
-  const c = (M.coupled[0] || {}).min || []; if (!c.length || pitchDeg <= c[0][0] || pitchDeg >= c[c.length - 1][0]) return J.left_shoulder_roll.lower * R2D < 0 ? 0 : 0;
-  for (let i = 1; i < c.length; i++) if (pitchDeg <= c[i][0]) { const [x0, y0] = c[i-1], [x1, y1] = c[i]; return y0 + (y1 - y0) * (pitchDeg - x0) / (x1 - x0); }
-  return 0;
+  return shoulderLimits?.min.length ? coupledMinimum(shoulderLimits.min, pitchDeg) : J.left_shoulder_roll.lower * R2D;
 }
 
 // ---------- joint sliders
@@ -470,16 +468,23 @@ $('jsliders').innerHTML = GROUPS.map(([g, ns]) => `<div class="jgrp">${g}</div>`
   const j = J[n], short = n.replace(/^(left|right)_/, '').replace(/_/g, ' ');
   return `<div class="jrow" id="jr_${n}"><span title="${n}">${short}</span><input type="range" id="j_${n}" min="${Math.round(j.lower * R2D)}" max="${Math.round(j.upper * R2D)}" step="1" aria-label="${n}"><output id="jo_${n}"></output></div>`;
 }).join('')).join('');
-for (const n of JN) $('j_' + n).addEventListener('input', e => { setQ(n, parseFloat(e.target.value) * D2R); enforceCoupled(n); syncSliders(); updateStatics([]); updateAll(); });
-function enforceCoupled(changed) {
+for (const n of JN) $('j_' + n).addEventListener('input', e => { setQ(n, parseFloat(e.target.value) * D2R); syncSliders(); updateStatics([]); updateAll(); });
+function enforceCoupled() {
   for (const s of ['left', 'right']) {
     const lo = coupledMin(J[`${s}_shoulder_pitch`].q * R2D), roll = J[`${s}_shoulder_roll`].q * R2D;
-    $('jr_' + s + '_shoulder_roll').classList.toggle('bad', roll < lo - 0.5);
+    $('jr_' + s + '_shoulder_roll').classList.toggle('bad', !state.couple && roll < lo - 0.5);
     if (state.couple && roll < lo) setQ(`${s}_shoulder_roll`, lo * D2R);
   }
 }
-function syncSliders() { for (const n of JN) { const d = J[n].q * R2D; $('j_' + n).value = Math.round(d); $('jo_' + n).textContent = Math.round(d) + '°'; } enforceCoupled(); }
-$('couple').addEventListener('change', e => { state.couple = e.target.checked; enforceCoupled(); syncSliders(); updateStatics([]); updateAll(); });
+function syncSliders() {
+  enforceCoupled();
+  for (const n of JN) {
+    const d = Number((J[n].q * R2D).toFixed(1));
+    $('j_' + n).value = d;
+    $('jo_' + n).textContent = d + '°';
+  }
+}
+$('couple').addEventListener('change', e => { state.couple = e.target.checked; syncSliders(); updateStatics([]); updateAll(); });
 const JPRE = {
   jStance:() => { zeroAll(); applyDeg(stanceMap()); }, jZero:() => zeroAll(),
   jArms:() => { zeroAll(); applyDeg(stanceMap()); applyDeg({left_shoulder_pitch:90, right_shoulder_pitch:90, left_shoulder_roll:-10, right_shoulder_roll:-10, left_elbow:10, right_elbow:10}); },
@@ -512,7 +517,7 @@ function renderLoads() {
 }
 function setRO(id, v, cls) { const e = $(id); e.querySelector('.v').textContent = v; e.className = 'ro' + (cls ? ' ' + cls : ''); }
 function readouts() {
-  const shown = M.parts.filter(p => state.show[p.cat] && moduleVisible(p));
+  const shown = meshes.filter(m => m.visible);
   setRO('r_mass', `${shown.length} parts`);
   if (lastStat) {
     setRO('r_com', `${lastStat.C.z.toFixed(3)} m`);
@@ -523,7 +528,7 @@ function readouts() {
     else setRO('r_worst', 'see Skills');
   }
   $('legend').innerHTML = state.tab === 'skills' && state.motorcol !== 'off' ? (state.motorcol === 'move' ? '<span><i style="background:#2c333d"></i>motor holding still</span><span><i style="background:#4fb3ff"></i>motor turning (brighter = faster)</span>' : '<span><i style="background:#4cc38a"></i>motor below 70% of rated</span><span><i style="background:#ffb454"></i>70–100%</span><span><i style="background:#ff6b6b"></i>above rated</span>' + (state.motorcol === 'both' ? '<span>dark = holding still, glowing = turning</span>' : '')) + '<span><i style="background:#ffb454;border-radius:50%"></i>centre of mass</span><span><i style="background:#4cc38a"></i>outline of the feet on the ground</span>'
-    : (state.colour === 'module' ? Object.values(MODS) : state.colour === 'cat' ? Object.values(CATS) : []).map(v => `<span><i style="background:${v.col}"></i>${v.label}</span>`).join('');
+    : (state.colour === 'module' ? Object.values(MODS) : state.colour === 'cat' ? layerLegend : []).map(v => `<span><i style="background:${v.col}"></i>${v.label}</span>`).join('');
   const sf = $('skillflag');
   if (state.tab === 'skills') {
     const S = SKILLS[state.skill];
@@ -555,7 +560,7 @@ function showInfo() {
     else if (p.material && p.material !== 'bought' && p.material !== 'body') html += `Material: ${({petg:'white PETG', petg_black:'black PETG', pa_cf:'black PAHT-CF', tpu:'TPU (rubbery print)'})[p.material] || p.material}<br>`;
     if (p.mass) html += `Mass: ${(p.mass * 1000).toFixed(0)} g<br>`;
     html += `Rides on: ${p.link.replace(/_/g, ' ')}`;
-    if (p.kind === 'box') html += '<br>Drawn as an outline box until the real part is chosen.';
+    if (p.kind === 'box') html += '<br>Shown as a simplified outline.';
   }
   box.innerHTML = html; box.hidden = false; $('vx').addEventListener('click', () => { selected = null; showInfo(); updateAll(); });
 }

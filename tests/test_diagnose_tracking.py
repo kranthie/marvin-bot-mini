@@ -265,3 +265,36 @@ def test_invalid_measurements_cannot_supply_drive_evidence(field, value):
     trace[field] = np.asarray(value)
     with pytest.raises(ValueError):
         review.drive_view(trace, slice(0, 2), f, ["wrist"])
+
+
+def test_depth_link_opens_lowest_target_frame_even_when_replay_is_late(run_report):
+    ref = library(["squat.motion"], [12])
+    replay = library(["squat.motion"], [12])
+    ref["gts"][:, :, 2] = replay["gts"][:, :, 2] = 0.28
+    ref["gts"][2:8, :, 2] = 0.14
+    replay["gts"][4:10, :, 2] = 0.14
+    folder = run_report(replay, ref, "--alignment", "time")
+    html = (folder / "index.html").read_text()
+    assert 'href="clip-000.html#frame=2">14.0 / 28.0 cm' in html
+    assert "0.06 of 0.10 s" in html
+
+
+def test_guarded_trace_separates_requested_and_issued_angles(run_report):
+    ref = library(["step.motion"], [10])
+    replay = library(["step.motion"], [10])
+    replay["reference_sampling"] = "motion_player"
+    replay["command_margin_deg"] = 2
+    replay["dps"][1:, 0] = np.deg2rad(40)
+    trace = synthetic_trace(10)
+    trace["requested_rad"] = trace["issued_rad"].copy()
+    trace["requested_rad"][1:] = np.deg2rad(77)
+    trace["issued_rad"][1:] = np.deg2rad(56)
+    replay["drive_trace"] = trace
+    folder = run_report(replay, ref)
+    payload = clip_payload(folder)
+    assert payload["drive"]["requested"][1] == [77]
+    assert payload["drive"]["issued"][1] == [56]
+    assert payload["summary"]["events"][0]["drive"][
+        "mean_abs_requested_minus_issued_deg"
+    ] == pytest.approx(21)
+    assert "2° margin above the coupled" in (folder / "index.html").read_text()

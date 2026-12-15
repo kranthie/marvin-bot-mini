@@ -1,8 +1,8 @@
 """Render the robot in MuJoCo: a still of the stance and animations of the torque check's cases.
 
-Writes docs/media/robot.png (the stance from four sides, the bare frame and with the shells) and an
-animated WebP per moving case of sim/mujoco/check_torques.py (docs/media/<case>.webp), played by the
-simulated servos at the pack's empty voltage, as the check runs them.
+Save robot.png (four sides, bare and covered) and one WebP per moving torque case in
+outputs/renders. The simulated servos drive the covered robot at the pack's empty voltage.
+Use --out-dir to choose a different destination. Only point it at docs/media when publishing.
 
 With --scene DIR it writes scene files instead (sim/mujoco/scene.py) for the path-traced renders
 the docs show (tools/render_isaac.py): DIR/stance_bare.npz and DIR/stance_covers.npz, the stance
@@ -11,10 +11,10 @@ three-quarter on, and DIR/<case>.npz.
 Usage:
   MUJOCO_GL=egl python tools/render_robot.py              # still and every animation
   MUJOCO_GL=egl python tools/render_robot.py --case squat  # one animation
-  python tools/render_robot.py --scene <dir> [--case squat]
+  python tools/render_robot.py --scene <dir> --two-colour [--case squat]
   python tools/render_robot.py --cad-stills <dir>  # detailed bare and shelled CAD with arms apart
 
-Install the sim extra (also the cad extra for --cad-stills). Use MUJOCO_GL=egl without a display.
+Install the sim extra (cad for --cad-stills or --two-colour). Use MUJOCO_GL=egl without a display.
 """
 
 import argparse
@@ -33,7 +33,7 @@ from sim.mujoco import check_torques  # noqa: E402
 from sim.mujoco.model import Robot  # noqa: E402
 from sim.mujoco.scene import Recorder, View  # noqa: E402
 
-MEDIA = ROOT / "docs" / "media"
+DEFAULT_OUT = ROOT / "outputs" / "renders"
 W, H = 360, 360
 FPS = 15
 
@@ -53,7 +53,7 @@ def frame(r: Robot, renderer: mujoco.Renderer, cam: mujoco.MjvCamera, follow=Tru
     return renderer.render()
 
 
-def still() -> Path:
+def still(out_dir: Path) -> Path:
     """The stance from four sides, the bare frame above and with the clip-on shells below."""
     rows = []
     for covers in (False, True):
@@ -64,19 +64,24 @@ def still() -> Path:
             rows.append(
                 np.concatenate([frame(r, rd, camera(az)) for az in (150, 90, 180, 30)], axis=1)
             )
-    out = MEDIA / "robot.png"
+    out = out_dir / "robot.png"
     Image.fromarray(np.concatenate(rows, axis=0)).save(out)
     return out
 
 
-def stance_scenes(out_dir: Path) -> list[Path]:
+def stance_scenes(out_dir: Path, *, two_colour: bool = False) -> list[Path]:
     """The stance as two scene files, the bare frame and with the shells."""
     paths = []
     for name, covers in (("bare", False), ("covers", True)):
         r = Robot(visual=True, covers=covers)
         r.set_pose(check_torques.STANCE)
         r.place_on_floor()
-        rec = Recorder(r.model, 1, View(azimuth=146, elevation=-10, distance=1.9, fov=25))
+        rec = Recorder(
+            r.model,
+            1,
+            View(azimuth=146, elevation=-10, distance=1.9, fov=25),
+            two_colour=two_colour,
+        )
         rec.add(r.data)
         paths.append(out_dir / f"stance_{name}.npz")
         rec.save(paths[-1])
@@ -182,21 +187,25 @@ def cad_stills(out_dir: Path) -> list[Path]:
     return paths
 
 
-def animate(case: str, azimuth: float = 140, scene_dir: Path | None = None) -> Path:
+def animate(
+    case: str, out_dir: Path, *, scene: bool = False, two_colour: bool = False, azimuth: float = 140
+) -> Path:
     # Show the covered frame from the side for the deep-flexion regression.
     deep = case == "deep-squat"
     if deep:
         azimuth = 113
-    r = Robot(v_supply=check_torques.V_EMPTY, visual=True, covers=deep)
+    r = Robot(v_supply=check_torques.V_EMPTY, visual=True, covers=True)
     frames = []
     every = int(round(1 / (FPS * r.model.opt.timestep)))
     size = (480, 480) if deep else (H, W)
-    rd = None if scene_dir else mujoco.Renderer(r.model, *size)
+    rd = None if scene else mujoco.Renderer(r.model, *size)
     aim = 0.2 if case in ("push-up", "sit-up") else 0.27
     cam = camera(azimuth, z=aim)
     if deep:
         cam.elevation, cam.distance, cam.lookat[2] = -6, 0.88, 0.285
-    rec = Recorder(r.model, FPS, View(azimuth, elevation=-12, distance=1.6, aim_z=aim))
+    rec = Recorder(
+        r.model, FPS, View(azimuth, elevation=-12, distance=1.6, aim_z=aim), two_colour=two_colour
+    )
 
     def record(i):
         if i % every == 0:
@@ -210,11 +219,11 @@ def animate(case: str, azimuth: float = 140, scene_dir: Path | None = None) -> P
     finally:
         if rd is not None:
             rd.close()
-    if scene_dir:
-        out = scene_dir / f"{case}.npz"
+    if scene:
+        out = out_dir / f"{case}.npz"
         rec.save(out)
         return out
-    out = MEDIA / f"{case}.webp"
+    out = out_dir / f"{case}.webp"
     frames[0].save(
         out, save_all=True, append_images=frames[1:], duration=1000 // FPS, loop=0, quality=70
     )
@@ -224,32 +233,45 @@ def animate(case: str, azimuth: float = 140, scene_dir: Path | None = None) -> P
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--case", choices=sorted(check_torques.CASES), action="append")
-    ap.add_argument("--scene", type=Path, help="write scene files to this directory instead")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--out-dir",
+        type=Path,
+        default=DEFAULT_OUT,
+        help="save MuJoCo previews here (default: outputs/renders)",
+    )
+    mode.add_argument("--scene", type=Path, help="write scene files to this directory instead")
     ap.add_argument(
+        "--two-colour", action="store_true", help="use 3MF colours with --scene (cad extra)"
+    )
+    mode.add_argument(
         "--cad-stills",
         type=Path,
         metavar="DIR",
         help="export detailed CAD assembly scenes for the README",
     )
     args = ap.parse_args()
+    if args.two_colour and not args.scene:
+        ap.error("--two-colour requires --scene")
+    if args.cad_stills and args.case:
+        ap.error("--case does not apply to --cad-stills")
     if args.cad_stills:
         args.cad_stills.mkdir(parents=True, exist_ok=True)
         for path in cad_stills(args.cad_stills):
             print(f"wrote {path}")
         return 0
     cases = args.case or [c for c in check_torques.CASES if c != "stand"]
-    if args.scene:
-        args.scene.mkdir(parents=True, exist_ok=True)
-        for path in ([] if args.case else stance_scenes(args.scene)) + [
-            animate(c, scene_dir=args.scene) for c in cases
-        ]:
-            print(f"wrote {path}")
-        return 0
-    MEDIA.mkdir(parents=True, exist_ok=True)
+    out_dir = args.scene or args.out_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
     if not args.case:
-        print(f"wrote {still().relative_to(ROOT)}")
+        if args.scene:
+            for path in stance_scenes(out_dir, two_colour=args.two_colour):
+                print(f"wrote {path}")
+        else:
+            print(f"wrote {still(out_dir)}")
     for case in cases:
-        print(f"wrote {animate(case).relative_to(ROOT)}")
+        path = animate(case, out_dir, scene=bool(args.scene), two_colour=args.two_colour)
+        print(f"wrote {path}")
     return 0
 
 

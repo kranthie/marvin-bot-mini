@@ -1,8 +1,7 @@
 """Compare a ProtoMotions tracking rollout with its reference motions, clip by clip.
 
-ProtoMotions' evaluation counts a clip as tracked when the torso never strays more than
-25 cm in height from the reference. A policy that shuffles on the spot while the reference
-walks off passes that test, so this also prints how far the robot went against the reference
+Height alone can miss a policy shuffling on the spot while the reference walks away.
+This check also prints how far the robot went against the reference
 (travel, path length in the plane), the joint-angle error, and the body-position error in the
 pelvis frame (heading-aligned, so a slow turn is not counted as error): averaged over all bodies,
 and for the hands and feet alone, since the all-body average dilutes a limb that misses (an arm
@@ -126,9 +125,7 @@ def main() -> None:
             if args.max_grip_rms is not None and not float(joint_rms[jaw]) <= args.max_grip_rms:
                 misses.append(label)
     print("travel, path: the robot's against the reference's; joint: RMS error; body, hands, feet:")
-    print(
-        "mean position error relative to the pelvis; pelvis: its lowest height (under 0.15 m: fell)"
-    )
+    print("mean position error relative to the pelvis; pelvis: lowest measured height")
     if misses:
         raise SystemExit(
             f"FAIL: {args.active_hand} grip exceeds {args.max_grip_rms:g}° RMS "

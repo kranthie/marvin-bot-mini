@@ -16,7 +16,7 @@ Explore the Reframe design with the two-colour PETG covers fitted. Select **Bare
 
 This viewer uses the same generated parts and joint definitions as the simulators. It includes 27 servo-driven joints and 28 links. Each servo shows its case, horns and plugs. The electronics appear as simple boxes.
 
-The motions below are scripted demonstrations. Read the [design review](/marvin-bot-mini/reframe/) for the Reframe simulation results, fit checks and open hardware questions. The [skills gallery](/marvin-bot-mini/simulation/skills/) shows recordings of the original Mini.
+The browser animates scripted poses without payloads. Its squat differs from the balanced depth test and from the trained policy replay. Read the [design review](/marvin-bot-mini/reframe/) for the Reframe simulation results, fit checks and open hardware questions. The [skills gallery](/marvin-bot-mini/simulation/skills/) compares 30 target motions with the original Mini controller’s performance on Reframe in MuJoCo.
 
 Four tabs on the left: **Layers** (what is it made of?), **Assembly** (how is it built?), **Skills** (how does it move?) and **Joints** (pose it by hand).
 
@@ -30,7 +30,7 @@ Four tabs on the left: **Layers** (what is it made of?), **Assembly** (how is it
 3. <b>Joints:</b> press *Arms forward*: the shoulder pitch servos hold both arms straight out, which is why they are the stronger STS3250 (`docs/decisions.md`, 2026-11-09).
 :::
 
-The loads are quasi-static: gravity only, with the weight shared between the feet on the ground, no accelerations or impacts. The project's own checks are in MuJoCo (`sim/mujoco/check_torques.py` for held poses, `check_policy.py` for walking), with the servo model.
+The load estimates include gravity and the support forces at the feet. They exclude accelerations and impacts. The project's own checks are in MuJoCo (`sim/mujoco/check_torques.py` for held poses, `check_policy.py` for walking), with the servo model.
 
 ## Your note
 

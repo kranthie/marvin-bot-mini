@@ -1,8 +1,8 @@
 # Motion pipeline: human motion to a Marvin Bot Mini tracking policy
 
-> The training runs and [skill gallery](../../docs/skills.md) use the original Mini.
-> New runs use Reframe by default. See the [Reframe motion tests](../../docs/reframe.md#motion-tests)
-> for the existing tracker on the new frame.
+> The [gallery](../../docs/skills.md) replays the original Mini’s v8b tracker and
+> target joint angles on the covered Reframe. New targets use the current skeleton.
+> The [motion tests](../../docs/reframe.md#motion-tests) compare the learned and scripted squats.
 
 Marvin Bot's motion pipeline ([its README](https://github.com/kranthie/marvin-bot/blob/main/sim/motion/README.md)
 explains every step and why), run on the mini. The same 25 human motions generated with Kimodo
@@ -35,7 +35,8 @@ the contact penalty, the root paths, the head and sole fixes). What changes:
   0.24 m straight leg over the source's 0.853 m), the shoulders 0.37 as wide (its 0.19 m shoulder
   span over the source's 0.51 m) and the arms by 0.33 about each shoulder (its 0.18 m
   reach to the wrist). The shoulder height scale is 0.42 on Reframe, up from 0.39 on the
-  original Mini. The shoulders move 2.4 cm forward. Scaled down, the human's feet end up
+  original Mini. The forward correction now includes the waist offset. It is 1.64 cm
+  on Reframe, down from 2.44 cm on the original Mini. Scaled down, the human's feet end up
   about 5 cm apart against the mini's 9 cm hips, so the feet move out 2 cm each and the knees 1 cm.
   Marvin Bot's figures are 0.69, 0.62, 0.79 and 6.5 cm. The speeds scale with the size, so a
   1.2 m/s human walk becomes about 0.34 m/s.
@@ -133,13 +134,14 @@ $P $M/sim/motion/add_head_motion.py $W/npz $W/retargeted \
     protomotions/data/assets/urdf/for_retargeting/marvin_bot_mini.urdf
 $P $M/sim/motion/add_hand_motion.py $W/npz $W/retargeted \
     protomotions/data/assets/urdf/for_retargeting/marvin_bot_mini.urdf
-$P $M/sim/motion/fit_servos.py . $W/retargeted $W/contacts   # edits in place: run once
+$P $M/sim/motion/fit_servos.py . $W/retargeted $W/contacts \
+    --shoulder-pitch-deg bow right 1.5   # edits in place: run once
 $P $M/sim/motion/setup_protomotions.py . --covers   # the mass with the shells, to balance and train on
 $P $M/sim/motion/fix_balance.py . $W/retargeted
 $P data/scripts/convert_pyroki_retargeted_robot_motions_to_proto.py \
     --retargeted-motion-dir $W/retargeted --output-dir $W/proto --robot-type marvin_bot_mini \
     --contact-labels-dir $W/contacts --apply-motion-filter --force-remake
-$P $M/sim/motion/fix_sole_height.py . $W/proto
+$P $M/sim/motion/fix_sole_height.py . $W/proto --stationary squat pick_up
 $P protomotions/components/motion_lib.py --motion-path $W/proto --output-file $W/mini_motions.pt
 $P $M/sim/motion/weight_motions.py $W/mini_motions.pt squat=4 pick_up=4 wave_both=3
 $P $M/sim/motion/check_feasibility.py $W/mini_motions.pt   # per clip; --clip <name> for frames
@@ -160,17 +162,166 @@ $P $M/sim/motion/replay_mujoco.py $W/onnx/unified_pipeline.onnx $W/mini_motions.
 $P $M/sim/motion/check_tracking.py $W/mujoco.pt $W/mini_motions.pt
 $P $M/sim/motion/render_tracking.py export $W/mujoco.pt $W/mini_motions.pt $W/v.npz   # the clips show the MuJoCo replay
 cd "$M"
-python sim/motion/render_tracking.py scene $W/v.npz $W/scenes   # this repo's env: one scene per clip
+# Repo environment with sim and cad extras, from a clean checkout or after a design change.
+python -m cad.build
+python sim/motion/render_tracking.py score "$W/v.npz"
+python sim/motion/render_tracking.py scene "$W/v.npz" "$W/scenes" --two-colour
 # In the Isaac Lab environment (sim/isaaclab/README.md), render both poses at the same scale.
 python tools/render_isaac.py "$W/scenes" "$W/pairs" --batch --compare --size 640x384 --scale 1 --spp 96
 # In the repo environment with the sim and cad extras. KIMODO is the Kimodo checkout.
-MUJOCO_GL=egl python sim/motion/render_showcase.py "$W" "$W/scenes" "$W/pairs" docs/media/skills \
+MUJOCO_GL=egl python sim/motion/render_showcase.py "$W" "$W/scenes" "$W/pairs" "$W/showcase" \
     --skin "$KIMODO/kimodo/assets/skeletons/somaskel77/skin_standard.npz"
 MUJOCO_GL=egl python sim/motion/render_tracking.py render $W/v.npz <dir>   # or in MuJoCo, no Isaac Sim
 ```
 
+Use a separate work directory per target library. Review the staged clips in
+`$W/showcase` before copying them to `docs/media/skills/`. The `score` command evaluates
+both poses on the current geometry. The training report compares with stored Cartesian
+targets, which can differ after a skeleton change. See [how to read the results](../../docs/skills.md#reading-the-results).
+
 The human clips were checked before Marvin Bot was trained on them (`check_clips.py human`; all 25
 pass); `check_clips.py robot` reruns the skill checks on the mini's references.
+
+### Fitting and sampling deep poses on Reframe
+
+The experimental library used the 30 existing SOMA keypoint files and PyRoki with JAX
+0.12.0.1 and its matching CUDA 12 plugin. For GPU retargeting, replace the parallel
+CPU loop above with the two invocations below. The CPU backend handles solver
+callbacks. Check the fitted clips again when changing solvers or hardware.
+
+```bash
+JAX_PLATFORMS=cuda,cpu XLA_PYTHON_CLIENT_PREALLOCATE=false \
+    "$R" "$M/sim/motion/retarget_mini.py" --protomotions . --keypoints-folder-path "$W/keypoints" \
+    --output-dir "$W/retargeted" --source-type soma --no-visualize
+"$R" "$M/sim/motion/retarget_mini.py" --protomotions . --keypoints-folder-path "$W/keypoints" \
+    --output-dir "$W/retargeted" --source-type soma --no-visualize \
+    --save-contacts-only --contacts-dir "$W/contacts"
+```
+
+The raw Reframe bow brought the right palm and hand cover into the thigh cover.
+The `--shoulder-pitch-deg bow right 1.5` option adds 1.5° before fitting joint limits,
+coupling, speed and the entry from standing. The minimum installed hand clearance
+on that fitted bow was 2.58 mm at frame 131. Omit the option for libraries without
+this clip. Check the final angles after balancing from the Mini checkout with the
+CAD and simulation extras installed.
+
+```bash
+(cd "$M" && .venv/bin/python -m cad.check_hand_clearance --min-gap-mm 2 \
+    "$W"/retargeted/*_retargeted.npz)
+```
+
+Run the sole adjustment once on newly converted motions. Only list clips under
+`--stationary` if both feet should stay planted throughout. For the squat and pick-up,
+the feet drifted together by several centimeters. The correction translates every body
+by the same amount in the floor plane and updates velocities, preserving the joint angles,
+height and timing. It rejects lifts over 5 mm, more than 4 cm of common drift and more than
+1 cm of remaining foot travel. It can restore an internal contact gap of at most 0.12 s
+when the lowest sole corner stays within 1 mm of the floor. Omit the option for walking
+or stepping motions.
+
+Check balance, contact labels and servo loads on the complete reference library before
+adding extra samples. To train more often on the lowest poses, create a separate file
+after weighting the original clips.
+
+```bash
+$P "$M/sim/motion/depth_windows.py" "$W/mini_motions.pt" "$W/train.pt" \
+    --clips squat pick_up --band-cm 1 --min-hold-s 0.12 --padding-s 0.75 --weight 4
+```
+
+This keeps the full clips and appends copies of each sustained low interval, including its
+approach and recovery. Intervals within 1 cm of the clip's lowest pelvis height must last
+at least 0.12 s. The tool adds 0.75 s on each side where available, merges overlapping
+windows and divides the extra weight equally among the windows of each skill. File names
+include the inclusive source frame range. The output path must be new.
+
+For an experiment, use a fresh experiment name and `--motion-file "$W/train.pt"` in the
+training command above. Pair its Newton evaluation with `train.pt`. Replay the exported
+policy against the original `mini_motions.pt` so the additional short windows cannot inflate
+the full-skill scores. Compare depth, hold time and servo loads on the same full clips
+before and after training.
+
+### Experimental Reframe training comparison
+
+Keep the gallery baseline and its matching reference library. The rebuilt targets
+and the following trial are experimental. In the new library, the squat and pick-up
+pass the reference balance, joint speed and available torque checks over all 570
+frames. Movement checks still flag eight references, including the pick-up's hand
+height. Walking and jogging still have support and foot-contact warnings.
+
+Use a separate experiment directory and keep the original checkpoint and ONNX
+export. Set `START` to the original v8b `last.ckpt` and `BASE` to its
+`unified_pipeline.onnx`. With the covered Reframe MJCF installed in the ProtoMotions
+checkout, run a small Newton trial. The actor learning rate is a quarter of the original
+rate to limit changes during this comparison.
+
+```bash
+RUN=mini_reframe_40
+$P protomotions/train_agent.py --robot-name marvin_bot_mini --simulator newton \
+    --experiment-path examples/experiments/mimic/mlp_bm_marvin_bot_mini.py \
+    --experiment-name "$RUN" --motion-file "$W/train.pt" --checkpoint "$START" \
+    --num-envs 2048 --batch-size 8192 --headless --training-max-iterations 40 \
+    --overrides agent.model.actor_optimizer.lr=0.000005
+mkdir -p "$W/$RUN"
+$P deployment/export_bm_tracker_onnx.py --checkpoint "results/$RUN/last.ckpt" \
+    --output "$W/$RUN/onnx"
+```
+
+For each export compare the raw command with a bounded command on identical full clips.
+The guard first applies the model's joint ranges. During shoulder motion it uses the
+highest coupled roll limit between measured and commanded pitch, plus the selected
+margin. The previous action and the simulated bus both receive the bounded command.
+A margin of zero still enables the guard. Omitting the option preserves the raw replay.
+This guard runs in the replay program and is external to the ONNX policy.
+
+```bash
+for policy in baseline "$RUN"; do
+  onnx="$BASE"
+  if [ "$policy" = "$RUN" ]; then onnx="$W/$RUN/onnx/unified_pipeline.onnx"; fi
+  for mode in raw guard0 guard2; do
+    options=()
+    if [ "$mode" != raw ]; then options=(--command-margin-deg "${mode#guard}"); fi
+    out="$W/$policy-$mode"
+    "$P" "$M/sim/motion/replay_mujoco.py" "$onnx" "$W/mini_motions.pt" "$out.pt" \
+        --covers --record-drives --max-rms-rated 1 "${options[@]}" || echo "Review $out"
+    "$P" "$M/sim/motion/diagnose_tracking.py" "$out.pt" "$W/mini_motions.pt" "$out"
+  done
+done
+```
+
+The torque check flags a clip if any joint's RMS torque exceeds its rated torque.
+It writes the replay before returning a failure. Inspect `rms_over_rated` per clip
+and joint, and compare `drive_trace.requested_rad` against `issued_rad` in guarded
+rollouts. A bounded command can still miss the target or cause a collision under
+load and delay. Check the actual replay geometry separately.
+
+**Trial results.** The training library kept all 30 full motions and added three
+squat windows and one pick-up window. A time limit interrupted the first run after
+its epoch-30 checkpoint. The experiment restored that checkpoint's training state
+and skipped the extra evaluation normally triggered by a restart in the local
+ProtoMotions copy. The command above runs all 40 updates continuously.
+
+The full-clip comparisons use 14,070 samples per policy with covers, simulated
+torso position, 11.1 V, 10 ms command delay, seed 0 and the 2° guard. The table shows
+each clip's lowest measured pelvis height. RMS is the highest joint RMS torque as a
+percentage of rated torque across the library.
+
+| Run | Squat | Pick-up | Highest RMS | Sustained error intervals |
+|---|---:|---:|---:|---:|
+| Rebuilt reference | 137.7 mm | 140.4 mm | — | — |
+| v8b on rebuilt reference | 236.1 mm | 240.6 mm | 63% | 721 |
+| 10 updates | 236.8 mm | 241.1 mm | 61% | 678 |
+| 40 updates | 235.1 mm | 239.7 mm | 62% | 570 |
+
+The reference holds near its minimum for 0.58 s in the squat and 0.82 s in the
+pick-up. None of these replays reached either hold. At the target minima the
+40-update replay measured 237.7 mm and 240.1 mm respectively. The default frame
+review still flagged 29 of the 30 clips.
+
+The raw 40-update export drove the left shoulder yaw against its stop in drink,
+pour and carry-walk, reaching 195%, 263% and 149% of rated torque by RMS. The guard
+changed at least one command in 4,306 of the 14,040 control intervals. This limits
+the simulated load but leaves hand-clearance errors. Keep this checkpoint experimental.
+See the [Reframe motion tests](../../docs/reframe.md#motion-tests) for the CAD results.
 
 ### Inspecting tracking frame by frame
 
@@ -204,6 +355,12 @@ times and fractional source frames for locating the same phase in training data.
 is measured from the ground, horizontal travel from each trajectory's starting point, and limb
 placement relative to each pelvis and heading. This distinguishes a shallow squat from a hand
 that misses despite the pelvis following the target.
+
+The depth link opens the frame with the lowest target pelvis height. The index compares
+the two heights at that frame. Each clip's `pelvis_depth` in `summary.json` also records
+the replay's own minimum and the longest continuous holds within 1 cm of the target
+minimum, separately and simultaneously. Timing is measured between sampled endpoints
+over the scored portion, so check coverage before interpreting the result.
 
 The default review flags errors lasting at least 0.12 s at more than 4 cm in pelvis height,
 8 cm in horizontal travel, 20° in heading, 15° in pelvis tilt, 6 cm in any body position or
@@ -276,8 +433,8 @@ pack voltage both reference clips stayed within available torque and joint speed
 sample. The squat still had three unbalanced frames. A foot labeled planted traveled up to
 6.1 cm in the squat and 2.9 cm in the pick-up. In nominal v8b replay with foot odometry, the
 pelvis reached 24.0 cm against a 13.7 cm squat target and 23.0 cm against a 17.1 cm pick-up
-target. Correcting the labels and rewarding accurate depth within the servo limits are open
-training tasks.
+target. The Reframe stance adjustment above addresses the contact gap. Accurate depth
+under servo load still needs a separate replay check.
 
 ### Replaying with stance-foot odometry
 

@@ -67,7 +67,7 @@ const phases = [
   <div class="looks" id="looks" hidden role="group" aria-label="How to show the model">
     <button data-l="shells" class="on" aria-pressed="true">Finished</button><button data-l="bare" aria-pressed="false">Printed frame</button><button data-l="motors" aria-pressed="false">X-ray servos</button><button data-l="electronics" aria-pressed="false">X-ray electronics</button>
   </div>
-  <a class="explore" href={u('model/')}>Explore every part, the assembly order and the skills in 3-D →</a>
+  <a class="explore" href={u('model/')}>Explore every part, the assembly order and scripted poses in 3-D →</a>
   <dl class="stats" id="stats-max">
     <div><dt>height</dt><dd>0.62 m</dd></div><div><dt>estimated with shells</dt><dd>4.21 kg</dd></div><div><dt>powered joints</dt><dd>27</dd></div>
     <div><dt>Feetech servos</dt><dd>14 + 13</dd></div><div><dt>3S battery</dt><dd>37 Wh</dd></div><div><dt>to replicate</dt><dd>≈ $1.8k</dd></div>
@@ -83,7 +83,7 @@ const phases = [
   <section class="cards">
     <a class="card" href={u('reframe/')}><h3>Design</h3><p>See the raised waist, revised shoulder yokes and reinforced grippers. Review clearances, filament estimates and load tests.</p><span>See the design →</span></a>
     <a class="card" href={u('reframe/#motion-tests')}><h3>Simulation</h3><p>Watch a slow squat and compare its depth with the result from the original tracking policy on the new model.</p><span>See the results →</span></a>
-    <a class="card" href={u('simulation/skills/')}><h3>Skills</h3><p>Compare human motion, the robot target and the trained policy side by side. These recordings show the original Mini.</p><span>See the skills →</span></a>
+    <a class="card" href={u('simulation/skills/')}><h3>Skills</h3><p>Compare 30 human motions with the targets and the original Mini controller’s replay on Reframe in MuJoCo.</p><span>See the skills →</span></a>
     <a class="card" href={u('build/bom/')}><h3>Build</h3><p>Reframe uses the same Feetech servos, Jetson Orin Nano Super, battery, hardware and filament stock as the original Mini.</p><span>See the parts →</span></a>
   </section>
   <section>

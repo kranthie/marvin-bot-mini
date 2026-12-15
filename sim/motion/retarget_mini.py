@@ -89,10 +89,12 @@ LEG = (_DIMS["thigh"] + _DIMS["shin"]) / 0.853
 _SHOULDER_ABOVE_HIP = _DIMS["shoulder_height"] - _DIMS["hip_axis_height"]
 _W = _SHOULDER_SPAN / 0.51
 TORSO = (_W, _W, 0.75 * _SHOULDER_ABOVE_HIP / 0.365)
-# and forward (m, along the hips' heading): the source's shoulders are 2.5-4 cm behind its hips
-# the original Mini's were over its hips. Keep that target offset for continuity with the
-# existing clip library. Reframe's shoulders are 8 mm aft at zero waist yaw.
-SHOULDER_FORWARD = 0.065 * 0.24 / 0.64
+# The source's shoulders sit behind the hips. Retain the source correction from
+# Marvin Bot and add the Mini's signed shoulder offset along the heading at zero yaw.
+# The waist moves both shoulders and the elbow/wrist targets that follow them.
+_SHOULDER_X = _xyz("waist_yaw")[0] + _xyz("left_shoulder_pitch")[0]
+_HIP_X = _xyz("left_hip_roll")[0] + _xyz("left_hip_pitch")[0]
+SHOULDER_FORWARD = 0.065 * (_DIMS["thigh"] + _DIMS["shin"]) / 0.64 + _SHOULDER_X - _HIP_X
 _REACH = _ROLL_DROP + _DIMS["upper_arm"] + _DIMS["forearm"]
 ARM = (_REACH + 0.005) / 0.56  # 0.33 for the mini's 0.18 m reach to the wrist
 # The source's pelvis keypoint is 8 cm above its hips; the robot's pelvis origin is on the hip

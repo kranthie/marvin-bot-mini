@@ -39,7 +39,6 @@ export function partGeometry(p, AB) {
 }
 
 // Black PAHT-CF and PETG frame, two-colour PETG covers and black TPU soles.
-// The URDF colours distinguish the motor models in the X-ray views.
 const FINISH = {
   alu: [0.78, 0.80, 0.83], graphite: [0.16, 0.17, 0.19], motor: [0.30, 0.31, 0.34], cover: [0.92, 0.93, 0.94],
   gloss: [0.05, 0.05, 0.06], dark: [0.09, 0.09, 0.10], bought: [0.25, 0.25, 0.27], tpu: [0.10, 0.10, 0.11], box: [0.22, 0.23, 0.26],
@@ -62,8 +61,9 @@ function finishOf(p) {
 }
 const srgb = (c) => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
 
-// the URDF colour (sRGB values, as a colour picker gives them): each motor model has its own
-export const codeColour = (p) => srgb(p.rgba);
+// The physical servo finishes are both dark. Use distinct colours for X-ray views.
+const MOTOR_COLOURS = { STS3250: '#ffb454', 'STS3215-C018': '#4fb3ff' };
+export const codeColour = (p) => MOTOR_COLOURS[p.model] ? new THREE.Color(MOTOR_COLOURS[p.model]) : srgb(p.rgba);
 
 export function partMaterial(p) {
   const f = finishOf(p);

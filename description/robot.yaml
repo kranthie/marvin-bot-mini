@@ -61,11 +61,10 @@ joints:
 
 # Limits that depend on another joint (Marvin Bot's form): the joint's lowest angle, piecewise
 # linear in the other joint's angle (degrees; beyond the first and last points their values hold).
-# Hanging straight, the hand reaches the hip's pod under 4° of shoulder roll; 15° forward or back
-# of that the arm clears it and reaches the torso's side at about -2°; swung further forward, it
-# can come in to -15° (python -m cad.check checks the points and the midpoints). The retarget's
-# servo fit (sim/motion/fit_servos.py), the walking tasks' arm motion and the feasibility check
-# keep it; the controller must too.
+# Retain the original conservative envelope after removing the hip covers. Keep the hand
+# away from the hip brackets near the neutral pose and limit inward roll beside the torso.
+# cad.check samples the points and midpoints. The retarget's servo fit (sim/motion/fit_servos.py),
+# the walking tasks and the feasibility check respect this envelope. The controller must too.
 coupled_limits:
   - {joint: "{side}_shoulder_roll", by: "{side}_shoulder_pitch", min: [[-15, -2], [-10, 4], [10, 4], [15, -2], [30, -2], [60, -15], [150, -15]]}
 
