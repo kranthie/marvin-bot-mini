@@ -23,12 +23,13 @@
 </div>
 <div class="tabpane" id="tab-assembly">
 <h4>Assembly order</h4>
-<p class="hint" style="font-size:12.5px;color:var(--muted);margin:0 0 6px">The planned build order (phase 3). Click a step; the new parts slide in, highlighted.</p>
+<p class="hint" style="font-size:12.5px;color:var(--muted);margin:0 0 6px">These steps group parts by module. See the <a href="/marvin-bot-mini/build/assembly/#build-order">assembly guide</a> for the full sequence and fasteners.</p>
 <ol class="steps" id="steps"></ol>
 <div class="presets" style="margin-top:8px"><button id="asmPrev">◀ Back</button><button id="asmNext">Next ▶</button><button id="asmReplay">Replay step</button></div>
 </div>
 <div class="tabpane" id="tab-skills">
-<h4>Skills (scripted, not the trained policy)</h4>
+<h4>Scripted movements</h4>
+<p class="hint">These poses illustrate joint motion without a payload. See the <a href="/marvin-bot-mini/reframe/#motion-tests">MuJoCo tests</a> for simulated performance.</p>
 <div class="skills" id="skills"></div>
 <div class="timeline"><button aria-label="Play or pause" id="playbtn">❚❚</button><input aria-label="Time in the movement" id="time" max="1" min="0" step="0.001" type="range" value="0"/><output class="mono" id="o_time" style="font-size:12px;color:var(--muted)"></output></div>
 <div class="ctl"><label>Speed <output id="o_speed"></output></label><input id="speed" max="1.5" min="0.25" step="0.05" type="range" value="1"/></div>
@@ -40,7 +41,7 @@
 <div class="tabpane" id="tab-joints">
 <h4>Pose by hand (robot hung on a gantry)</h4>
 <p class="hint" style="font-size:12.5px;color:var(--muted);margin:0 0 6px">Check clearance when combining joint angles. Each slider spans one modeled range from <code>robot.yaml</code>, in degrees. The pelvis is held still, as on a test stand, so the loads shown are what each servo needs to hold its limb up against gravity.</p>
-<div class="presets"><button id="jStance">Stance</button><button id="jZero">All zero</button><button id="jArms">Arms forward</button><button id="jClap">Clap pose</button></div>
+<div class="presets"><button id="jStance">Stance</button><button id="jZero">Zero within limits</button><button id="jArms">Arms forward</button><button id="jClap">Clap pose</button></div>
 <div class="ctl" hidden><label><span><input checked="" id="couple" type="checkbox"/> Enforce the shoulder's coupled limit</span></label></div>
 <div id="jsliders"></div>
 </div>

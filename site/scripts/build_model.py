@@ -122,12 +122,14 @@ def parse_urdf(path: Path) -> tuple[dict, list[dict]]:
     return links, joints
 
 
-def module_of(link: str, cat: str) -> str:
+def module_of(link: str, cat: str, component: str | None) -> str:
     """The assembly module a part belongs to."""
     if cat == "cover":
         return "cover"
-    if cat == "battery":
-        return "battery"
+    if cat in ("battery", "compute"):
+        return cat
+    if component == "boost_regulator":
+        return "compute"
     if link == "pelvis":
         return "pelvis"
     if link in ("neck_link", "head_link"):
@@ -159,25 +161,35 @@ def build(out: Path) -> None:
             for d in m["drives"]:
                 motor_of[d.replace("{side}", side) if side else d] = m["model"]
 
-    def side_key(link: str, size) -> tuple:
-        generic = link.replace("left_", "{s}_").replace("right_", "{s}_")
-        return generic, tuple(round(x, 4) for x in size)
+    # Ankle height in robot.yaml is measured from the pitch axis. The foot
+    # frame starts at the roll axis, so use its collision box directly.
+    (foot,) = [c for c in skel["collisions"] if c["link"] == "left_foot_link"]
+    x, y, z = foot["xyz"]
+    length, width, depth = foot["size"]
+    sole = [x, y, z - depth / 2]
 
-    boxed = ("compute", "battery", "electronics", "camera", "arm_frame", "head_frame")
-    budget_boxes = {
-        side_key(b["link"], b["size"]): b for b in skel["bodies"] if b["budget"] in boxed
-    }
-    box_names = {
-        "compute": "Jetson Orin Nano Super developer kit (outline)",
-        "battery": "3S Li-ion pack (outline)",
-        "electronics": "power board, servo bus adapters and IMU (outline)",
-        "camera": "head camera (outline)",
-    }
+    def box_key(link, xyz, size):
+        return link, tuple(np.round([*xyz, *size], 6))
+
     box_cat = {
         "compute": "compute",
         "battery": "battery",
         "electronics": "electronics",
         "camera": "sensors",
+        "eye_bolts": "hardware",
+    }
+    budget_boxes = {
+        box_key(b["link"], b["xyz"], b["size"]): b for b in skel["bodies"] if b["budget"] in box_cat
+    }
+    box_names = {
+        "compute": "Jetson Orin Nano Super developer kit",
+        "battery": "3S Li-ion pack",
+        "camera": "Head camera",
+        "eye_bolts": "Steel eye bolt and nut",
+        "imu": "Pelvis IMU",
+        "power_board_and_bus_adapters": "Power board and three bus adapters",
+        "boost_regulator": "Boost regulator",
+        "emergency_stop": "Emergency stop switch",
     }
     # Match the URDF envelopes to the exact placements used to generate them.
     motors = {(m["link"], m["model"], tuple(np.round(m["xyz"], 6))): m for m in motor_placements()}
@@ -279,19 +291,21 @@ def build(out: Path) -> None:
                         )
                         total += len(case.tri_verts)
                 else:
-                    b = budget_boxes.get(side_key(lname, size))
-                    kind = b["budget"] if b else "box"
+                    b = budget_boxes[box_key(lname, v["xyz"], size)]
+                    kind = b["budget"]
+                    component = b.get("name", kind)
                     p.update(
                         kind="box",
                         size=size,
-                        cat=box_cat.get(kind, "print"),
-                        name=box_names.get(kind, "box"),
-                        mass=b["mass"] if b else None,
+                        cat=box_cat[kind],
+                        component=component,
+                        name=box_names[component],
+                        mass=b["mass"],
                         budget=kind,
                     )
             else:
                 continue
-            p["module"] = module_of(lname, p["cat"])
+            p["module"] = module_of(lname, p["cat"], p.get("component"))
             parts.append(p)
 
     model = {
@@ -315,8 +329,8 @@ def build(out: Path) -> None:
         "coupled": robot.get("coupled_limits", []),
         "stance": dict(robot["stance"]),
         "pelvis_height": robot["stance_pelvis_height"],
-        "sole_below_ankle": robot["dimensions"]["ankle_height"],
-        "foot": [robot["dimensions"]["foot_length"], robot["dimensions"]["foot_width"]],
+        "sole": sole,
+        "foot": [length, width],
         "source": SOURCE,
         "bin": base64.b64encode(bytes(blob)).decode(),
     }

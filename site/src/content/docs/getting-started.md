@@ -33,11 +33,11 @@ getting up in MuJoCo with its servos modelled.
 
 ```bash
 python -m cad.build                          # part meshes and masses (git-ignored outputs)
-MUJOCO_GL=egl python tools/render_robot.py   # MuJoCo renders
+MUJOCO_GL=egl python tools/render_robot.py   # MuJoCo renders in outputs/renders/
 ```
 
 Or open the [3-D model](/marvin-bot-mini/model/) in your browser: it is generated from the same
-files, and you can X-ray the servos, follow the assembly order and play simple skills.
+files, and you can X-ray the servos, follow the assembly order and play scripted poses.
 
 Reframe is the default model. The [design review](/marvin-bot-mini/reframe/) includes
 the studio renders, material choices, simulation results and first fit checks.
@@ -50,7 +50,7 @@ The [assembly guide](/marvin-bot-mini/build/assembly/#printing) covers print exp
 | understand the project in ten minutes | the [overview](/marvin-bot-mini/overview/) |
 | know what is planned and what is done | the [plan](/marvin-bot-mini/plan/) and the [roadmap](/marvin-bot-mini/roadmap/) |
 | know why something is the way it is | the [decision log](/marvin-bot-mini/decisions/), newest first |
-| compare original Mini tracking clips | the [skills page](/marvin-bot-mini/simulation/skills/) |
+| compare Reframe targets with the trained controller’s replay | the [skills page](/marvin-bot-mini/simulation/skills/) |
 | train or check the walking policies | [walking in Isaac Lab](/marvin-bot-mini/simulation/isaac-lab/) |
 | work on motion tracking | the [motion tracking pipeline](/marvin-bot-mini/simulation/motion-tracking/) |
 | price or buy parts | the [bill of materials](/marvin-bot-mini/build/bom/) |

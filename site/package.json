@@ -6,11 +6,15 @@
   "license": "Apache-2.0",
   "engines": { "node": ">=22.22.0" },
   "scripts": {
+    "test": "node --test scripts/model.test.mjs",
     "sync": "node scripts/sync-docs.mjs",
     "dev": "npm run sync && astro dev",
     "build": "npm run sync && astro build",
     "preview": "astro preview",
     "check-links": "node scripts/check-links.mjs"
+  },
+  "overrides": {
+    "css-what": "8.1.0"
   },
   "dependencies": {
     "@astrojs/starlight": "0.42.5",

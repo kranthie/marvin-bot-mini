@@ -20,6 +20,15 @@ on:
   pull_request:
     paths:
       - "site/**"
+      - "docs/**"
+      - "description/**"
+      - "cad/**"
+      - "tools/build_urdf.py"
+      - "*.md"
+      - "sim/*/README.md"
+      - "bom/README.md"
+      - "electrical/**"
+      - "LICENSES/README.md"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -55,6 +64,7 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: "1"
         run: |
           npm ci
+          npm test
           npm run build
           npm run check-links
       - uses: actions/upload-pages-artifact@v5

@@ -11,7 +11,10 @@ parts:
 | Documentation | the repository's own Markdown (`README.md`, `docs/`, `sim/*/README.md`, `bom/README.md`, `CONTRIBUTING.md`, …), copied in at build time by `scripts/sync-docs.mjs`; plus two pages written for the site (`src/content/docs/getting-started.md`, `tutorials.md`) |
 
 It is built with [Astro Starlight](https://starlight.astro.build) (MIT) and three.js (MIT).
-Dependencies are pinned in `package.json` and `package-lock.json`.
+Dependencies are pinned in `package.json` and `package-lock.json`. The `css-what`
+override keeps both SVGO and its selector engine on the patched parser. Remove it
+when both resolve to 8.1.0 or later without the override. Check with `npm ls css-what` and
+run `npm test`, the build and the link check after updating the lockfile.
 
 ## Editing
 
@@ -39,6 +42,7 @@ You need Node.js 22.22 or later and the repository's Python environment (for the
 pip install -e ".[cad]" && python -m cad.build && python site/scripts/build_model.py
 cd site
 npm ci
+npm test               # viewer data, contact geometry, limits and assembly order
 npm run dev            # http://localhost:4321/marvin-bot-mini/
 npm run build          # the static site in dist/
 npm run check-links    # every internal link, image and #anchor in dist/ resolves

@@ -46,7 +46,7 @@ export function mountMarvin(host, opts = {}) {
   const pose = d => { for (const n in J) setDeg(n, (d[n] ?? stance[n] ?? 0)); };
   if (lite) stance.column_lift = ST.column_lift;  // Lite stands on its wheels: its root is on the floor
   pose({}); base.position.set(0, 0, M.pelvis_height); scene.updateMatrixWorld(true);
-  if (!lite) { const sole = new THREE.Vector3(0.012, 0, -M.sole_below_ankle).applyMatrix4(linkG.left_foot_link.matrixWorld).z; base.position.z -= sole; }
+  if (!lite) { const sole = new THREE.Vector3(...M.sole).applyMatrix4(linkG.left_foot_link.matrixWorld).z; base.position.z -= sole; }
 
   const XR = {motors:['actuator'], electronics:['electronics', 'sensors', 'compute', 'battery']};
   function setLook(look) {
