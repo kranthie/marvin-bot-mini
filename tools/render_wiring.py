@@ -110,12 +110,34 @@ def scene():
     return groups, wire_meshes()
 
 
-def wire_meshes():
-    """World-space routed cables at the CAD zero pose, in metres."""
+def arm_rotation(roll, side=1):
+    """Rotate a world-space mesh in metres about the shoulder roll axis."""
+    from cad.layout import ORIGIN
+
+    pivot = ORIGIN["left_shoulder_roll_link"] * [1, side, 1] / 1000
+    return trimesh.transformations.rotation_matrix(np.radians(roll * side), [1, 0, 0], pivot)
+
+
+def wire_meshes(roll=0):
+    """Routed cables in metres. The optional splay approximates the arm service loop."""
+
     routes = yaml.safe_load(ROUTES.read_text())
     wires: dict = {"lead": [], "power": [], "signal": [], "ribbon": []}
     for lead in routes["leads"]:
         P = np.asarray(lead["path"], float)
+        if (
+            roll
+            and lead["chain"] == "left arm"
+            and lead["to"] not in ("left_shoulder_pitch", "left_shoulder_roll")
+        ):
+            # At the pivot blend the fixed end into the moving portion.
+            moved = trimesh.transform_points(P / 1000, arm_rotation(roll)) * 1000
+            if lead["to"] == "left_shoulder_yaw":
+                from cad.layout import ORIGIN
+
+                h = ORIGIN["left_shoulder_roll_link"][2]
+                moved = P + (moved - P) * np.clip((h + 10 - P[:, 2:3]) / 20, 0, 1)
+            P = moved
         wires["lead"].append(tube(P, 1.6))
         if lead["chain"].startswith("left"):
             right = P * [1, -1, 1]

@@ -107,10 +107,12 @@ def loop_mm(j: str) -> float:
     return LOOP_R * math.radians(hi - lo) / 2 + LOOP_SLACK
 
 
-def table() -> list[dict]:
+def table(routes: dict | None = None) -> list[dict]:
     from . import wiring
 
-    routed = {(r["chain"], r["to"]): r["routed_mm"] for r in wiring.load()["leads"]}
+    if routes is None:
+        routes = wiring.load()
+    routed = {(r["chain"], r["to"]): r["routed_mm"] for r in routes["leads"]}
     rows = []
     for chain, (start, servos) in CHAINS.items():
         prev_p, prev_link, prev_name = (
@@ -163,7 +165,7 @@ def table() -> list[dict]:
         feed = first["mm"] + ROUTE * float(np.linalg.norm(terminal - el.servo_socket(key)))
         rows.append(dict(first, chain=f"{side} power", frm="power board", stock=None, mm=feed))
     # the electronics' cables
-    for r in wiring.load().get("runs", []):
+    for r in routes.get("runs", []):
         loops = sum(loop_mm(j) for j in r["crosses"])
         rows.append(
             dict(

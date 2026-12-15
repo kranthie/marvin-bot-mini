@@ -34,6 +34,7 @@ from bom.book import (  # noqa: E402
     read_book,
 )
 
+from . import trim  # noqa: E402
 from .build import MODEL, PRINT_MM, parts  # noqa: E402
 
 OUTPUT = ROOT / "outputs" / "reframe"
@@ -54,7 +55,7 @@ PAD_MM = (12.0, 14.0, 1.0)
 PAD_QTY = 4
 
 
-def lay_flat(mesh: trimesh.Trimesh, tries: int = 24) -> trimesh.Trimesh:
+def bed_transform(mesh: trimesh.Trimesh, tries: int = 24) -> np.ndarray:
     """The mesh (mm) turned to stand on the face of its convex hull that puts the most of its
     own surface on the bed and fits the printer, on the bed (z = 0) and centred on it. A plate
     lies flat and a sleeve stands on a side wall."""
@@ -75,8 +76,12 @@ def lay_flat(mesh: trimesh.Trimesh, tries: int = 24) -> trimesh.Trimesh:
         best = np.eye(4)
     out = mesh.copy().apply_transform(best)
     lo, hi = out.bounds
-    out.apply_translation([-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]])
-    return out
+    best[:3, 3] = [-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]]
+    return best
+
+
+def lay_flat(mesh: trimesh.Trimesh, tries: int = 24) -> trimesh.Trimesh:
+    return mesh.copy().apply_transform(bed_transform(mesh, tries))
 
 
 def print_stl(mesh: trimesh.Trimesh, name: str, volume: float) -> bytes:
@@ -179,11 +184,15 @@ def main() -> int:
         return 0
     CHANGES.write_text(changes)
     STL_DIR.mkdir(parents=True, exist_ok=True)
+    two_colour = OUTPUT / "two-colour"
+    two_colour.mkdir(exist_ok=True)
     made = set()
     for name, solid, *_ in parts():
         g = solid.to_mesh64()  # keep CAD precision in mm through bed alignment
         mesh = trimesh.Trimesh(g.vert_properties[:, :3], g.tri_verts, process=False)
-        raw = print_stl(lay_flat(mesh), name, solid.volume())
+        transform = bed_transform(mesh)
+        raw = print_stl(mesh.apply_transform(transform), name, solid.volume())
+        trim.write(two_colour / f"{name}.3mf", solid, transform)
         (STL_DIR / f"{name}.stl").write_bytes(raw)
         made.add(name)
     pad = trimesh.creation.box(PAD_MM)

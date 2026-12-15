@@ -1,15 +1,16 @@
-"""The visor and side inserts need both an insertion path and a surface to glue to."""
+"""Check the helmet's glued seats, optical path and clearance at the neck."""
 
+import math
 import sys
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-pytest.importorskip("manifold3d")
+mf = pytest.importorskip("manifold3d")
 
-from cad import check, drawing, frame, shells  # noqa: E402
-from cad.lib import Part, cyl, hull  # noqa: E402
+from cad import check, drawing, frame, layout, shells, wiring  # noqa: E402
+from cad.lib import Part, cyl, hull, union  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -30,14 +31,29 @@ def helmet():
 )
 def test_glued_inserts(helmet, insert, shell, direction):
     part, seat = helmet[insert], helmet[shell]
-    # The convex envelope includes the windows in each vented insert.
-    # Sweep that envelope in from behind the face or outside each side.
-    sweep = hull(part, part.translate([-24 * v for v in direction]))
-    assert (sweep ^ seat).volume() < 0.001
+    sections = (part,)
+    start = [-24 * v for v in direction]
+    if insert == "head_face_panel":
+        # Feed the visor up and forward beneath the roof screw posts. Sweep
+        # both sides of the face plane separately so the convex hull doesn't
+        # fill the empty space from the raised brow to the lower glue flange.
+        start = (-32, 0, -32)
+        sections = part.split_by_plane((1, 0, 0), shells.VISOR_FACE_X)
+    for section in sections:
+        sweep = hull(section, section.translate(start))
+        assert (sweep ^ seat).volume() < 0.001
     # A 0.05 mm virtual overtravel measures the projected seating area.
     # A floating panel or an edge-only contact cannot support the glue.
     past = part.translate([0.05 * v for v in direction])
     assert (past ^ seat).volume() / 0.05 > 100  # mm²
+
+
+def test_brow_is_integral_to_the_visor(helmet):
+    panel = helmet["head_face_panel"]
+    brow = shells.visor_brow()
+    assert len(panel.decompose()) == 1
+    assert (brow - panel).volume() < 0.001
+    assert len((panel - brow).decompose()) == 1
 
 
 def test_camera_path(helmet):
@@ -46,6 +62,29 @@ def test_camera_path(helmet):
     gauge = cyl(7.8, 20, "x", (38, 0, 20))
     for name, part in helmet.items():
         assert (gauge ^ part).volume() < 0.001, name
+
+
+def test_visor_view_cone(helmet):
+    # The curved visor flares away from a 100° cone with its vertex at
+    # the centre of the camera plate's outer face. This gauges the opening
+    # independently of the lens installed on the build.
+    cone = mf.Manifold.cylinder(9, 0, 9 * math.tan(math.radians(50)), 64)
+    cone = cone.rotate((0, 90, 0)).translate((32, 0, 20))
+    for name, part in helmet.items():
+        assert (cone ^ part).volume() < 0.001, name
+
+
+def test_chin_clears_wired_yoke(helmet):
+    # The cable guides sit closer to the jaw than the bare yoke at full nod.
+    yoke = frame.neck_yoke()
+    clips, _ = wiring.features(yoke.name, layout.ORIGIN[yoke.link])
+    neck = union(yoke.solid, *clips).translate(
+        layout.ORIGIN[yoke.link] - layout.ORIGIN["head_link"]
+    )
+    lo, hi = layout.RANGES["neck_pitch"]
+    for pitch in range(lo, hi + 1):
+        chin = helmet["head_cover_face"].rotate((0, pitch, 0))
+        assert chin.min_gap(neck, 2) >= 1, pitch
 
 
 def test_same_link_check_catches_a_buried_insert(helmet):

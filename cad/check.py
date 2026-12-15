@@ -123,6 +123,9 @@ def poses() -> list[tuple[str, dict]]:
             )
     out += [
         ("squat", {"left_hip_pitch": 100, "left_knee": 120, "left_ankle_pitch": -30}),
+        # The foot's upper follower screw comes closest to the shin between
+        # neutral and half travel, well away from either pitch limit.
+        ("ankle follower screw", {"left_ankle_pitch": 5.5}),
         ("arm forward, elbow bent", {"left_shoulder_pitch": 90, "left_elbow": 120}),
         (
             "arm across the chest",

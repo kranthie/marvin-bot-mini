@@ -1,6 +1,7 @@
 """Create the local, self-contained comparison from the two generated URDF and STL sets.
 Run python tools/compare_frames.py <original-description> after building the meshes
 in both versions. See docs/reframe.md for creating a baseline from the original kit.
+Use --style with the earlier Reframe description to compare shell revisions instead.
 Measurements cover the printed torso and thigh. Use cad.check_thigh_clearance for
 the installed assembly, the full pitch range or retargeted clips.
 """
@@ -21,6 +22,7 @@ from scipy.spatial.transform import Rotation
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "outputs" / "reframe"
 sys.path.insert(0, str(ROOT))
+from cad import trim  # noqa: E402
 from sim.motion.inspection_model import STL_TRIANGLE, _box  # noqa: E402
 
 LIMIT = 12.0
@@ -34,13 +36,14 @@ def encode(a, dtype):
     return base64.b64encode(a.astype(dtype).tobytes()).decode()
 
 
-def geometry(fn, material):
-    # Small display LOD, with the full meshes used separately to check clearances.
+def geometry(fn, material, shell):
+    # Preserve the shell curves in close-ups, simplify the internal parts for
+    # display and use the original meshes separately to check clearances.
     stl = np.fromfile(fn, dtype=STL_TRIANGLE, offset=84)
     v = stl["vertices"].reshape(-1, 3) * 1000
-    cell = 0.25 if material in ("petg", "petg_black") else 0.56
+    cell = 0.01 if shell else 0.25 if material in ("petg", "petg_black") else 0.56
     _, inv, count = np.unique(
-        np.rint(v / cell).astype("i2"), axis=0, return_inverse=True, return_counts=True
+        np.rint(v / cell).astype("i4"), axis=0, return_inverse=True, return_counts=True
     )
     inv = inv.ravel()
     points = np.column_stack([np.bincount(inv, weights=a) / count for a in v.T])
@@ -48,7 +51,31 @@ def geometry(fn, material):
     return points, inv.reshape(-1, 3)[(a != b) & (a != c) & (b != c)]
 
 
-def read_model(folder):
+def viewer_part(link, material, shell, points, faces):
+    assert len(points) < 65536
+    xyz = np.rint(points * 100)  # hundredths of a millimetre, decoded in the viewer
+    assert np.abs(xyz).max() < 32768
+    return dict(
+        link=link,
+        material=material,
+        shell=shell,
+        xyz=encode(xyz, "<i2"),
+        faces=encode(faces, "<u2"),
+    )
+
+
+def read_solid(fn):
+    m = trimesh.load(fn)
+    solid = mf.Manifold(mf.Mesh((m.vertices * 1000).astype("f4"), m.faces.astype("u4")))
+    volume = m.volume * 1e9
+    assert solid.volume() > 0 and abs(volume - solid.volume()) < abs(volume) * 0.002, (
+        fn,
+        solid.status(),
+    )
+    return solid
+
+
+def read_model(folder, *, two_tone=False):
     print("Reading", folder, flush=True)
     data = yaml.safe_load((folder / "cad_model.yaml").read_text())
     urdf = folder / "urdf" / "marvin_bot_mini_covers.urdf"
@@ -56,41 +83,37 @@ def read_model(folder):
     links = [x.attrib["name"] for x in root.findall("link")]
     spaces = {"torso_link": [], "left_thigh_link": []}
     parts = []
-    for link in root.findall("link"):
+    for index, link in enumerate(root.findall("link")):
         name = link.attrib["name"]
         for visual in link.findall("visual"):
             mesh = visual.find("geometry/mesh")
             mat = visual.find("material").attrib["name"]
-            shell = False
-            if mesh is not None:
-                fn = urdf.parent / mesh.attrib["filename"]
-                shell = data[fn.stem]["process"] == "cover"
-                points, faces = geometry(fn, mat)
-                if name in spaces:
-                    m = trimesh.load(fn)
-                    solid = mf.Manifold(
-                        mf.Mesh((m.vertices * 1000).astype("f4"), m.faces.astype("u4"))
-                    )
-                    assert (
-                        solid.volume() > 0
-                        and abs(m.volume * 1e9 - solid.volume()) < abs(m.volume * 1e9) * 0.002
-                    ), (fn, solid.status())
-                    spaces[name].append((fn.stem, shell, solid))
-            else:
+            if mesh is None:
                 points, faces = _box(
                     vector(visual.find("geometry/box"), "size") * 1000,
                     vector(visual.find("origin")) * 1000,
                 )
-            assert len(points) < 65536
-            parts.append(
-                dict(
-                    link=links.index(name),
-                    material=mat,
-                    shell=shell,
-                    xyz=encode(np.rint(points * 10), "<i2"),
-                    faces=encode(faces, "<u2"),
-                )
-            )
+                parts.append(viewer_part(index, mat, False, points, faces))
+                continue
+
+            fn = urdf.parent / mesh.attrib["filename"]
+            shell = data[fn.stem]["process"] == "cover"
+            # Measurements always use the full, unsplit STL.
+            regions = {}
+            if name in spaces or (two_tone and shell):
+                solid = read_solid(fn)
+                if name in spaces:
+                    spaces[name].append((fn.stem, shell, solid))
+                if two_tone and shell:
+                    regions = trim.split(fn.stem, solid)
+            if regions:
+                for color, region in regions.items():
+                    if not region.is_empty():
+                        g = region.to_mesh()
+                        points = g.vert_properties[:, :3]
+                        parts.append(viewer_part(index, color, shell, points, g.tri_verts))
+            else:
+                parts.append(viewer_part(index, mat, shell, *geometry(fn, mat, shell)))
     joints = []
     for j in root.findall("joint"):
         assert "rpy" not in j.find("origin").attrib
@@ -173,12 +196,17 @@ def read_model(folder):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("baseline", type=Path, help="original description folder with meshes and URDFs")
+    ap.add_argument("baseline", type=Path, help="earlier description folder with meshes and URDFs")
+    ap.add_argument(
+        "--style",
+        action="store_true",
+        help="compare the earlier Reframe shells with the current design in style.html",
+    )
     args = ap.parse_args()
     for folder in (args.baseline, ROOT / "description"):
         if not (folder / "meshes" / "pelvis.stl").is_file():
             ap.error(f"Missing meshes in {folder}. Run python -m cad.build in that revision.")
-    models = [read_model(args.baseline), read_model(ROOT / "description")]
+    models = [read_model(args.baseline), read_model(ROOT / "description", two_tone=True)]
     # Use the same offline software rasterizer as the skill inspection reports.
     render = (ROOT / "sim/motion/inspection_model.js").read_text()
     raster = render[render.index("  function paint(") : render.index("  function draw(")]
@@ -188,11 +216,13 @@ def main():
         .with_suffix(".html")
         .read_text()
         .replace("/*RASTER*/", raster)
+        .replace("/*STYLE*/", json.dumps(args.style))
         .replace("/*DATA*/", data)
     )
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "compare.html").write_text(html)
-    print("Wrote", OUT / "compare.html")
+    output = OUT / ("style.html" if args.style else "compare.html")
+    output.write_text(html)
+    print("Wrote", output)
 
 
 if __name__ == "__main__":

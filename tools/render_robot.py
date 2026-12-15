@@ -12,7 +12,7 @@ Usage:
   MUJOCO_GL=egl python tools/render_robot.py              # still and every animation
   MUJOCO_GL=egl python tools/render_robot.py --case squat  # one animation
   python tools/render_robot.py --scene <dir> [--case squat]
-  python tools/render_robot.py --cad-stills <dir>  # detailed bare and shelled CAD at zero pose
+  python tools/render_robot.py --cad-stills <dir>  # detailed bare and shelled CAD with arms apart
 
 Install the sim extra (also the cad extra for --cad-stills). Use MUJOCO_GL=egl without a display.
 """
@@ -84,14 +84,14 @@ def stance_scenes(out_dir: Path) -> list[Path]:
 
 
 def cad_stills(out_dir: Path) -> list[Path]:
-    """Static assembly views at the zero pose, where the CAD harness routes are defined."""
+    """CAD assembly views with the arms clear of the hips and optional PETG trim."""
     import trimesh
 
-    from cad import frame
+    from cad import frame, trim
     from cad.build import all_parts
     from cad.drawing import UPPER_OFFSET
     from tools.render_assembly import servo_cases, world_mesh
-    from tools.render_wiring import wire_meshes
+    from tools.render_wiring import arm_rotation, is_arm, wire_meshes
 
     parts = all_parts()
     # Combine meshes by finish to keep the exported stage small. All coordinates here are
@@ -99,6 +99,7 @@ def cad_stills(out_dir: Path) -> list[Path]:
     finishes = {
         "petg": (0.90, 0.91, 0.92),
         "petg_black": (0.13, 0.14, 0.15),
+        "visor": (0.06, 0.07, 0.08),
         "pa_cf": (0.30, 0.31, 0.33),
         "tpu": (0.12, 0.13, 0.14),
         "servo": (0.16, 0.17, 0.19),
@@ -110,7 +111,16 @@ def cad_stills(out_dir: Path) -> list[Path]:
         "signal": (0.15, 0.17, 0.20),
         "ribbon": (0.62, 0.46, 0.26),
     }
-    common = {"servo": [m for _, m in servo_cases()], **wire_meshes()}
+    roll = 10  # degrees, as in the frame comparison viewer
+
+    def pose(mesh, link):
+        if is_arm(link) and not link.endswith("shoulder_pitch_link"):
+            side = 1 if mesh.bounds[:, 1].mean() > 0 else -1
+            # servo_cases mirrors its first result lazily. Keep the source unposed.
+            mesh = mesh.copy().apply_transform(arm_rotation(roll, side))
+        return mesh
+
+    common = {"servo": [pose(m, s.link) for s, m in servo_cases()], **wire_meshes(roll)}
     (x0, x1), (y0, y1), (z0, z1) = frame.COMPUTER
     common["pack"] = [
         trimesh.creation.box(bounds=(np.array([[x0, y0, z0], [x1, y1, z1]]) + UPPER_OFFSET) / 1000)
@@ -121,7 +131,12 @@ def cad_stills(out_dir: Path) -> list[Path]:
         for p in parts:
             if not covered and p.process == "cover":
                 continue
-            groups.setdefault(p.material, []).append(world_mesh(p.solid, p.link))
+            # The face insert uses the same black stock with a smooth finish.
+            regions = trim.split(p.name, p.solid) or {p.material: p.solid}
+            for material, solid in regions.items():
+                visor = p.name == "head_face_panel" and material == "petg_black"
+                finish = "visor" if visor else material
+                groups.setdefault(finish, []).append(pose(world_mesh(solid, p.link), p.link))
             for it in p.extra.get("hardware", []):
                 if it.name.startswith(("M2", "M3", "M6")):
                     key = "metal"
@@ -129,7 +144,8 @@ def cad_stills(out_dir: Path) -> list[Path]:
                     key = "pack"
                 else:
                     key = "board"
-                groups.setdefault(key, []).append(world_mesh(it.solid, it.link or p.link))
+                link = it.link or p.link
+                groups.setdefault(key, []).append(pose(world_mesh(it.solid, link), link))
         geom = {}
         floor = np.inf
         for i, (finish, pieces) in enumerate(groups.items()):
@@ -137,6 +153,7 @@ def cad_stills(out_dir: Path) -> list[Path]:
             geom.update(
                 {
                     f"b{i}": 1,
+                    f"finish{i}": finish,
                     f"c{i}": np.array([*finishes[finish], 1]),
                     f"v{i}": m.vertices.astype(np.float32),
                     f"f{i}": m.faces.astype(np.int32),

@@ -2,6 +2,24 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-15 — Bring the Max V2 styling to the existing Mini kit
+
+Keep the rectangular visor, matching brow and chest stripe, and tapered calf profile from
+Max V2. Use two colours of PETG for passive markings within the original parts. The
+ordinary STL remains complete for a single-colour printer. This keeps all hardware,
+quantities and printed part identities unchanged. Consolidating the openings on the rear
+computer panel leaves a thermal test outstanding. See the [design review](reframe.md).
+
+The pelvic guard shares the original snap rail and front screw. Keep it narrow between
+the hip brackets and wrap the side guards under them. The hand passes within about
+1.1 mm of the curved edge at the inward roll limit. Keep the cuffs separate across
+the wrist joint so the palm can turn and the gripper lead can flex.
+
+Retain the fitted harness and adjust the thigh plug exits, shoulder bend and boost lead.
+The automatic route on the new panels requested two extra 300 mm leads. Save a candidate
+separately if a future routing pass differs from the documented stock. The ankle check
+now includes the intermediate pitch where the follower screw needed a local shin relief.
+
 ## 2026-12-14 — Reframe prototype on the original purchase list
 
 Keep the leg lengths, joint order, servo IDs and purchased stock fixed. Move waist yaw up

@@ -12,7 +12,7 @@
 robot:
   name: marvin_bot_mini
   version: "0.2-reframe"
-  height: 0.611           # sole to the top of the head, standing straight
+  height: 0.620           # sole to the top of the head, standing straight
   mass_target_kg: 3.6      # bare; 3.0 before the wrists, grippers and the stress check's frame
   mass_limit_kg: 4.3      # as it runs, with battery and shells. Also check servo loads.
 

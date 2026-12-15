@@ -2,10 +2,10 @@
 
 [![CI](https://github.com/kranthie/marvin-bot-mini/actions/workflows/ci.yml/badge.svg)](https://github.com/kranthie/marvin-bot-mini/actions/workflows/ci.yml) ![Software: Apache-2.0](https://img.shields.io/badge/software-Apache--2.0-blue) ![Hardware: CERN-OHL-S-2.0](https://img.shields.io/badge/hardware-CERN--OHL--S--2.0-blue) ![Stage: simulation](https://img.shields.io/badge/stage-simulation%20only-orange)
 
-A 611 mm open humanoid designed around the [original Mini kit](bom/README.md). It keeps all
+A 620 mm open humanoid designed around the [original Mini kit](bom/README.md). It keeps all
 27 Feetech servos, their bus assignments, the Jetson, battery, camera and fasteners. The new
 frame raises the waist, opens the electronics bay and gives the thighs room to fold. The
-assembled mass estimate with covers is **4.129 kg**, down 97 g.
+assembled mass estimate with covers is **4.224 kg**, about 76 g below the 4.3 kg limit.
 
 **Experimental branch** · Read the [design review](docs/reframe.md) for the CAD changes,
 motion tests, tradeoffs and first fit checks. The [assembly guide](docs/assembly.md) covers
@@ -22,10 +22,12 @@ and skill animations show the original Mini.
 > everything is provided as is, without warranty, under the licences below. Report safety issues
 > privately ([SECURITY.md](SECURITY.md)).
 
-![Reframe CAD from the rear with the shells removed, then fully assembled from the front and rear](docs/media/reframe.png)
+![Mini with the Max V2 style panels, front and rear three-quarter views](docs/media/reframe.png)
 
-<sub>Reframe at zero pose with the installed hardware and routed cables. The assembly comes from
-<code>tools/render_robot.py --cad-stills</code>, rendered with Mitsuba.</sub>
+<sub>CAD assembly with 10° shoulder roll and the optional two-colour prints. The visor brow and
+chest stripe use white and black PETG from the kit. Both are passive. See the
+[head and chest](docs/media/reframe-detail.png), [pelvis and wrists](docs/media/reframe-hips.png)
+and [printing options](docs/assembly.md#printing).</sub>
 
 ## In simulation
 
@@ -93,7 +95,7 @@ Every source, with its licence and what was used from it, is in [ACKNOWLEDGMENTS
 
 | | |
 |---|---|
-| Height, mass | 611 mm, 3.857 kg bare, 4.129 kg with the clip-on shells (`tools/check_description.py`; the printed parts from the CAD, the servos weighed, the computer from its datasheet, the other bought parts estimates); 3.6 kg target, 4.3 kg limit |
+| Height, mass | 620 mm, 3.859 kg bare, 4.224 kg with the clip-on shells (`tools/check_description.py`; the printed parts from the CAD, the servos weighed, the computer from its datasheet, the other bought parts estimates); 3.6 kg target, 4.3 kg limit |
 | Joints | 6 per leg (hip roll, pitch and yaw, knee, ankle pitch and roll), 6 per arm (shoulder pitch, roll and yaw, elbow, wrist yaw, a one-servo pincer), waist yaw, 2 neck; Marvin Bot's joint names |
 | Servos | Feetech STS3250 (4.9 N·m stall) on the legs and shoulder pitch, STS3215 12 V (2.9 N·m stall) on the rest of the arms, the wrists, grippers, waist and neck; magnetic 12-bit encoders, position control |
 | Buses | three Feetech serial buses at 1 Mbit/s (each leg, the upper body), 50 Hz control |

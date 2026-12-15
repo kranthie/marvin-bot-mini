@@ -69,7 +69,7 @@ Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass 
 - [x] Calibrated flat v9c on the current model and tested both directions of travel, sidestep and turn. All 18 held-out trials passed. [Walking results](../sim/isaaclab/README.md#flat-ground-command-calibration)
 - [x] Replayed three held-out left-hand gestures with v8b and a scheduled gripper aperture. Nine trials passed the body and gripper checks. [Left-hand skills](../sim/motion/README.md#left-hand-wave-hand-over-and-knob-turn)
 - [ ] Getting up from the floor (R13): the task gets to kneeling, not to standing; recorded get-up clips for the tracker cannot be balanced on the mini and failed (decisions 2026-11-30); next, a get-up keyframed on the robot's own model. Parked
-- [ ] Lights: an LED strip and a diffuser behind the chest's slot and the head's two eye slots, and their wiring (decisions 2026-11-27)
+- [ ] Check cooling in the [Reframe covers](reframe.md) under load. The new brow and chest bar are passive printed markings.
 
 ## Open items to verify before ordering
 

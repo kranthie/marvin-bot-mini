@@ -112,3 +112,56 @@ def test_checklist_keeps_purchases_and_isolates_prints(tmp_path, monkeypatch):
     state = checklist.read_state()
     assert state[buy_key]["inHand"] and state["make/pelvis"]["ordered"]
     assert state[key]["inHand"] and not state[key]["ordered"]
+
+
+def test_route_requiring_more_cables_preserves_fitted_harness(tmp_path, monkeypatch):
+    candidate = wiring.load()
+    candidate["leads"][0]["routed_mm"] = 500
+    fitted = tmp_path / "harness_routes.yaml"
+    fitted.write_text("fitted")
+    monkeypatch.setattr(wiring, "ROOT", tmp_path)
+    monkeypatch.setattr(wiring, "OUT", fitted)
+    monkeypatch.setattr(wiring, "route", lambda: candidate)
+    assert wiring.main() == 1
+    assert fitted.read_text() == "fitted"
+    path = tmp_path / "outputs" / "reframe" / "candidate_routes.yaml"
+    assert yaml.safe_load(path.read_text()) == candidate
+
+
+def test_hip_guards_clear_belt_in_combined_flexion():
+    # The front lip of each hip guard can swing into the belt even when
+    # independent pitch and roll sweeps both pass.
+    from cad import check, shells
+
+    pieces = [frame.pelvis(), frame.hip_pitch_bracket()]
+    frames = {p.name: p.solid.translate(drawing.ORIGIN[p.link]) for p in pieces}
+    belt = shells.girdle(frames)[0].solid
+    pod = shells.hip_guard(frames)[0]
+    hip = "left_hip_pitch_link"
+    for roll, pitch in ((0, 120), (15, 80), (30, 75), (45, 65)):
+        poses = check.link_poses({"left_hip_pitch": pitch, "left_hip_roll": roll})
+        placed = drawing.to_link(pod, hip).transform(poses[hip][:3])
+        assert (placed ^ belt).volume() < 1e-5, (roll, pitch)
+
+
+def test_wrist_passes_hip_guard_at_inward_roll_limit():
+    # The closest approach is between the sampled shoulder poses, just
+    # before the coupled roll limit reaches its minimum at 15 degrees.
+    from cad import check, shells
+
+    pieces = [
+        frame.hip_pitch_bracket(),
+        frame.shoulder_bracket(),
+        frame.upper_arm(),
+        frame.forearm(),
+        frame.palm(),
+    ]
+    frames = {p.name: p.solid.translate(drawing.ORIGIN[p.link]) for p in pieces}
+    guard = shells.hip_guard(frames)[0]
+    hand = next(p for p in shells.arm_shells(frames) if p.name == "left_hand_cover")
+    for pitch in (13, 13.4, 13.5, 14, 15, 16):
+        pose = {"left_shoulder_pitch": pitch}
+        pose["left_shoulder_roll"] = check.lowest("left_shoulder_roll", pose)
+        world = check.link_poses(pose)
+        placed = hand.solid.transform(world[hand.link][:3])
+        assert placed.min_gap(guard, 2) > 1, pitch

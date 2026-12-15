@@ -111,7 +111,7 @@ collisions:
   - {link: torso_link,          xyz: [-0.0673, 0.044, 0.151], size: [0.0265, 0.006, 0.025]}  # the eye bolts' eyes, just off the shell
   - {link: torso_link,          xyz: [-0.0673, -0.044, 0.151], size: [0.0265, 0.006, 0.025]}
   - {link: torso_link,          xyz: [-0.0693, 0, 0.109],     size: [0.0305, 0.040, 0.040]}  # the e-stop's head, 30.5 mm out of the back
-  - {link: head_link,           xyz: [-0.003, 0, 0.015],  size: [0.088, 0.092, 0.062]}
+  - {link: head_link,           xyz: [-0.003, 0, 0.018],  size: [0.088, 0.092, 0.068]}
   - {link: left_upper_arm_link, xyz: [-0.010, 0, -0.025],  size: [0.05, 0.045, 0.07]}
   - {link: left_forearm_link,   xyz: [-0.010, 0, -0.045], size: [0.05, 0.04, 0.07]}
   - {link: left_palm_link,      xyz: [0, 0, -0.040],      size: [0.035, 0.045, 0.08]}   # to the fingertips

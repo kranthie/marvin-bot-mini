@@ -5,7 +5,7 @@ the space between the belly and the thighs during deep flexion. Moving the waist
 the servo cases room too. The cost is a higher centre of mass. The main remaining motion
 problem is squat depth under the existing controller.
 
-![Reframe assembly with the frame exposed, then front and rear views with covers](media/reframe.png)
+![Reframe with the Max V2 style covers, front and rear](media/reframe.png)
 
 ## What changes
 
@@ -19,16 +19,16 @@ zero joint angles with the soles on the floor.
 | Hip spacing and thigh / shin lengths | 90 and 120 / 120 mm | unchanged |
 | Shoulder pitch above floor | 480 mm | 494 mm |
 | Sole footprint | 100 × 55 mm | 100 × 60 mm |
-| Bare mass | 3.880 kg | 3.857 kg |
-| Covers | 346 g | 272 g |
-| Running mass | 4.226 kg | 4.129 kg |
-| Margin to 4.3 kg limit | 74 g | 171 g |
+| Bare mass | 3.880 kg | 3.859 kg |
+| Covers | 346 g | 366 g |
+| Running mass | 4.226 kg | 4.224 kg |
+| Margin to 4.3 kg limit | 74 g | 76 g |
 | Centre of mass above floor | 317 mm | 324 mm |
-| Centre of mass behind pelvis origin | 1.3 mm | 6.1 mm |
+| Centre of mass behind pelvis origin | 1.3 mm | 6.0 mm |
 
-The standing assembly is about **611 mm tall** including the screw heads. It still exceeds
-the 3.6 kg bare target by about 257 g. Weigh a printed set and the bought parts before
-relying on the 171 g margin.
+The standing assembly is about **620 mm tall** including the screw heads. It still exceeds
+the 3.6 kg bare target by about 259 g. Weigh a printed set and the bought parts before
+relying on the 76 g margin.
 
 - **Pelvis and waist.** A crossmember and paired side webs carry the raised waist. A continuous
   flange joins the servo tabs while preserving screw engagement. The new hip opening, swept
@@ -45,9 +45,28 @@ relying on the 171 g margin.
   A preliminary simulation held the old inertias fixed and tried widths of 55, 58, 60, 62
   and 64 mm. At 64 mm the right sidestep reached only 0.05 m/s against a 0.10 m/s command.
   The 60 mm version passed that trial and leaves more room between the feet than 62 mm.
-- **Covers and head.** Vented arm and leg covers, a shorter camera housing and a recessed
-  dark visor use the existing mounts and materials. Verify the camera view with the actual
-  lens. Ventilation and cooling performance remain unmeasured.
+- **Covers and head.** The Max V2 family resemblance comes from the rounded rectangular
+  face, raised brow, matching chest bar, angled waist seam, joint rings and tapered calf
+  shields. The camera and grippers stay in place. The shoulders, elbows and knees keep
+  openings for their swept motion. The dark rear waist panel carries the only grille.
+
+![Detail of the recessed camera, printed brow, shoulder rings and chest stripe](media/reframe-detail.png)
+
+![Curved pelvic guard and hip shells between the two wrist cuffs](media/reframe-hips.png)
+
+The curved belt hooks onto the existing rail and drops between the hip brackets. A
+rounded guard follows each bracket as the leg lifts. On each wrist the forearm cuff
+wraps the motor, while a shorter cuff rotates with the palm. The inner openings give
+the gripper leads room to flex. Both cuffs reuse the original screw positions.
+
+Compared with the earlier Reframe at `10de28f`, the covers add about 94 g and the crown
+is 9 mm higher. The two-tone render shows the optional colour regions. The bars have no
+LEDs or electrical connections. The ordinary STLs keep the full outer geometry in a single
+material per print. See [printing options](assembly.md#printing).
+
+The opening clears a 100° geometric cone from the camera plate in CAD. Actual lens framing
+still needs a check. Measure computer and servo temperatures in the new covers. The rear
+grille and open joint areas have no measured cooling performance yet.
 
 ## Same purchase list
 
@@ -59,12 +78,13 @@ an old part will fit. Use a complete set from one revision.
 
 | Print stock | Estimated material in finished parts | BOM stock |
 |---|---:|---:|
-| White PETG | 723 g | 2,000 g |
-| Black PETG | 97 g | 500 g |
-| Nylon–carbon | 537 g | 1,000 g |
+| White PETG | 809 g | 2,000 g |
+| Black PETG | 106 g | 500 g |
+| Nylon–carbon | 538 g | 1,000 g |
 | TPU, including four finger pads | 25 g | 500 g |
 
-These estimates exclude supports, purging and failed prints. The per-part hardware counts
+These estimates use the single-colour prints and exclude supports, purging and failed prints.
+The optional colour regions divide the same PETG volume between the two spools. The per-part hardware counts
 match the original CAD for all 62 parts. The print export also checks that every part keeps
 its quantity, material and process. It reopens each binary STL to check for a closed volume,
 degenerate triangles, volume drift above 5 parts per million or a bounds change above 0.001 mm.
@@ -101,13 +121,29 @@ thigh and torso links. It uses the original target joint angles to make the comp
 Frame indices start at zero. The 8,460 motion samples and the neutral sweep test a specific
 interface. They do not prove clearance between every pair of links or between samples.
 Flexible wires, tolerances and deformation are outside this check. The separate CAD check
-found no interference above its tolerances in 75 poses. A separate MuJoCo check of the
+found no interference above its tolerances in 76 poses. A separate MuJoCo check of the
 covered collision shapes found no penetrating self-contacts in the 8,460 target frames.
 The regression tests include the neutral sweep and a deliberately obstructed pose to
 verify detection on both sides. Reframe also checks each cover against the prints on
 its own link with a tighter 0.3 mm³ volume tolerance. This exposed small interferences
 at the girdle latch, the toe cap and the shoulder openings that the 50 mm³ general
-tolerance missed. The corresponding surfaces have been relieved.
+tolerance missed. The corresponding surfaces have been relieved. A finer ankle sweep also found a follower
+screw touching the shin at +5.5° pitch. A local relief clears the screw, and the pose is now
+in the regular checks. Dry-fit the heel caps and check the screw clearance on the print.
+
+### How close are the wrists and hips?
+
+A separate scan of all 8,460 target frames found no overlap above 0.001 mm³ for the
+selected printed pairs on either side. It checked the hand and forearm covers, palm
+and jaw against the hip guards, brackets and thigh covers. It also checked the belt
+against the moving hip and thigh parts. This scan excludes flexible leads and hardware.
+
+The tightest hand-to-guard gap in a finer shoulder scan was **1.13 mm** at 13.4° pitch
+and −0.08° roll. The scan covered −25° to 25° pitch at 0.1° steps and eight offsets
+from the minimum allowed roll. The guard and belt cleared each other in 1,891 sampled
+combinations of hip pitch and roll. The underlying frame still interferes at extreme
+combinations such as 120° pitch with 45° roll. Do not combine the individual maxima.
+Check the arm swing, gripper lead and hip travel on an unpowered fit-up.
 
 ### Will the existing policies work?
 
@@ -137,14 +173,14 @@ beyond 0.01° of numerical tolerance.
 
 | At 10.5 V | Bare | With covers |
 |---|---:|---:|
-| Lowest pelvis height | 136.5 mm | 136.1 mm |
-| Continuous time at or below 145 mm | 0.454 s | 0.466 s |
-| Smallest remaining knee travel | 1.73° | 1.52° |
+| Lowest pelvis height | 136.5 mm | 135.6 mm |
+| Continuous time at or below 145 mm | 0.454 s | 0.473 s |
+| Smallest remaining knee travel | 1.72° | 1.35° |
 | Final pelvis height | 285 mm | 285 mm |
 
-The covered model used at most 64% of the project's peak torque allowance and 71% of
+The covered model used at most 65% of the project's peak torque allowance and 73% of
 rated torque over the cycle by RMS. At 30 ms intervals the installed thigh and torso
-geometry had at least 8.89 mm between them on the covered run. The deeper motion is
+geometry had at least 9.46 mm between them on the covered run. The deeper motion is
 possible along this slow, symmetric path. The human clip asks for a different arm pose,
 balance and timing, so this test cannot establish that the controller can follow it.
 
@@ -175,7 +211,7 @@ The neck stall case had a higher local peak of 23.25 MPa before smoothing. The p
 uses smoothed stress for its threshold. The rim and the neck mount deserve closer
 mesh and physical checks given the small reserve at individual corners.
 
-These screens predate the last clip and latch adjustments. Repeat with the final geometry
+These screens predate the final clip, latch and shin relief changes and the heavier covers. Repeat with the final geometry
 and measured masses before fabrication. A full qualification would also require
 mesh convergence, print-specific strength data, checks of the hardware and physical tests.
 
@@ -197,7 +233,25 @@ MUJOCO_GL=egl python tools/render_robot.py --case deep-squat
 The exports go to `outputs/reframe/stl/` and `outputs/reframe/reframe.xlsx`. There are
 63 distinct STLs. Print four copies of the finger pad. The CAD build regenerates the
 shared simulation meshes, so rerun it after switching between frame revisions.
-After changing the layout, run `python -m cad.wiring` before rebuilding.
+Keep the committed harness for this version. If the layout changes, review the new
+`python -m cad.wiring` route against the [wiring notes](assembly.md#wiring) before rebuilding.
+
+### Studio renders
+
+Install `pip install -e ".[cad,sim,studio]"`. The shots show the actual fasteners and
+two-colour regions. The shoulders open 10° to clear the hips. Cables at the moving
+shoulder loops are illustrative. The renderer can use the CPU library from Open Image
+Denoise 2 with `--oidn /path/to/libOpenImageDenoise.so.2`.
+
+```sh
+python tools/render_robot.py --cad-stills outputs/studio
+python tools/render_studio.py outputs/studio/assembly_covers.npz docs/media/reframe.png \
+  --angles -22 146 --height 0.705 --spacing 0.401 --size 1760 1400 --samples 512
+python tools/render_studio.py outputs/studio/assembly_covers.npz docs/media/reframe-detail.png \
+  --angles 27 --aim 0.50 --height 0.289 --size 1520 1100 --samples 576
+python tools/render_studio.py outputs/studio/assembly_covers.npz docs/media/reframe-hips.png \
+  --angles -24 --aim 0.312 --height 0.244 --size 1620 1010 --samples 384
+```
 
 With local motion clips, the walking export and the optional FEA dependencies, examples are
 
@@ -226,6 +280,12 @@ Open `outputs/reframe/compare.html` locally. Drag either model, switch the cover
 off and select **Hip detail**. The viewer measures only the printed parts. At 120° the
 original has 300 mm³ of overlap between the worst pair with covers fitted. The new frame
 has a 4.77 mm gap. Including the servo reduces this to 4.30 mm in the neutral sweep above.
+
+To compare the panels against the previous Reframe, repeat the baseline build above
+using `10de28f` in place of `f6feb47`, then run
+`python tools/compare_frames.py --style "$base/description"`. Open
+`outputs/reframe/style.html`. Choose **Pelvis**, **Wrist**, **Head** or **Torso** for
+synchronized close-ups.
 
 ## What to prototype first
 

@@ -445,6 +445,10 @@ def shin() -> Part:
         for y in (17, 62):
             m = m - plate(opening, "y", y, 10)
     m = m - tie_slots((12.2, 46, -160), "x", "y")
+    # The foot's upper follower screw sweeps past the lower front corner
+    # at small positive ankle pitch. Relieve only this edge, preserving the
+    # 1.6 mm end wall under the case's central 24 mm bearing patch.
+    m = m - cyl(15, 6, "x", (15, 45, -255.5))
     return Part(
         "left_shin",
         "left_shin_link",

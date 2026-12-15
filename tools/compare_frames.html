@@ -7,7 +7,7 @@
 *{box-sizing:border-box}body{max-width:1360px;margin:auto;padding:22px clamp(12px,3vw,45px) 35px}
 h1,h2,p{margin:0}h1{font-weight:650;line-height:1.1;letter-spacing:-.04em;font-size:clamp(28px,3.2vw,44px)}
 small,.key,label{font:600 11px/1.3 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.09em}
-header,.bar,.row,.controls,.title,.help,.tools,.readout{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,.bar,.controls,.title,.tools,.readout{display:flex;align-items:center;justify-content:space-between;gap:12px}
 header{margin-bottom:18px}.logo{color:var(--teal);margin-bottom:6px;display:flex;align-items:center;gap:8px}
 .logo svg{width:18px;height:18px}.rum{font-weight:450;color:#52676e}
 header>.side{text-align:right;font-size:13px;color:#4c666b}.side strong{display:block;font-size:18px;color:var(--teal);font-weight:600}
@@ -39,43 +39,41 @@ label{display:flex;align-items:center;justify-content:space-between;gap:13px;whi
 input{width:100%;accent-color:#08755d;margin:0;cursor:ew-resize}
 .hero{flex:1;min-width:120px;display:flex;align-items:center;gap:12px}
 .controls .tools{gap:6px}
-.help{justify-content:center;font-size:12px;color:#acbfc8;gap:16px}
 #reset{font-size:12px;opacity:.88;border:1px solid #54707e}
-#detail{display:flex;align-items:center;gap:7px}
-#detail svg{height:16px;width:16px}
 .complete{color:#5b6e77;font-size:13px;line-height:1.55;margin:13px 0 19px}
 .features{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
 .features>article{border-top:1px solid var(--b);padding:12px 0}
 .features .key{color:#4d6970}
 .features strong{display:block;font-size:21px;letter-spacing:-.03em;font-weight:590;line-height:1.15;margin:4px 0}
 .features p{color:#4d636c;font-size:13px;line-height:1.4}
-@media(max-width:980px){.help{display:none}.controls{gap:10px}.controls .tools button{padding:7px 10px}}
+@media(max-width:980px){.controls{gap:10px}.tools button{padding:7px 9px}}
+@media(max-width:850px){#focus{order:2;width:100%}#focus button{flex:1}}
 @media(max-width:750px){body{padding-top:14px}.bar{padding:8px 10px;gap:6px}.tools button{padding:6px 8px;font-size:12px}
-header{margin-bottom:14px}.side{display:none}.title{inset:11px 12px auto;gap:2px;display:block}.title .weight{font-size:13px;font-weight:400}h2{font-size:16px}
+header{margin-bottom:14px;display:block}header>.side{font-size:0;text-align:left}.side strong{font-size:14px;margin-top:6px}.title{inset:11px 12px auto;gap:2px;display:block}.title .weight{font-size:13px;font-weight:400}h2{font-size:16px}
 canvas{height:clamp(300px,48vh,460px)}.readout{flex-direction:column;gap:3px;padding:9px 4px;font-size:11px}.gap{font-size:12px}
 .controls{flex-wrap:wrap;padding:13px 12px;gap:12px 8px}.controls .tools{justify-content:center;flex-basis:100%;gap:4px}
 label{gap:7px}output{min-width:42px;font-size:16px}.features{grid-template-columns:1fr;gap:0}
 .features p,.complete{font-size:12px}.features strong{font-size:19px}.hero{gap:6px}
 .features>article{padding:10px 0}.workspace{border-radius:14px}.tools.toggle{padding:2px}#reset{padding:5px 8px}}
-@media(max-width:550px){.bar .tools:first-child{order:3;width:100%;justify-content:space-between}.bar .tools:first-child button{flex:1}.controls .tools button{flex:1;padding:7px 6px;font-size:12px}}
+@media(max-width:550px){#focus{display:grid;grid-template-columns:repeat(3,1fr)}#views{order:1;width:100%}#views button{flex:1}.controls .tools button{flex:1;padding:7px 6px;font-size:12px}}
 
 .detail .title{inset:0 0 auto;padding:14px 20px 21px;background:linear-gradient(#112431eb,#132e3f00)}
 .summary{display:flex;align-items:center;gap:15px;padding:10px 19px;background:#f9fbfa;color:#415e65;border-top:1px solid #dbe3e3;font-size:13px;justify-content:space-between}
 .summary>span{display:flex;gap:8px;align-items:center}
-.summary>span:before{content:'';display:inline-block;width:8px;height:8px;border-radius:10px;background:#d07758}
-.summary>span:last-child:before{background:#11947c}
+.summary>span:before{content:'';display:inline-block;width:8px;height:8px;border-radius:10px;background:#11947c}
+.summary>span.overlap:before{background:#d07758}
 .legend{display:none;color:#c3d6da;align-items:center;gap:10px;font-size:12px}
-.detail .legend{display:flex}.detail .help{display:none}
+.detail:not(.hip) :is(.readout,.controls,.summary){display:none}
+.hip .legend{display:flex;order:3;justify-content:center;width:100%}
 .legend span{display:inline-flex;align-items:center;gap:5px}
 .legend span:before{background:var(--swatch);width:10px;height:10px;border-radius:2px;content:''}
-@media(max-width:900px){.detail .legend{order:4;justify-content:center;width:100%}}
 @media(max-width:750px){.summary{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:10px 13px;font-size:12px}.summary>span{display:block}.summary>span:before{margin-right:5px}.detail .title{padding:10px 12px 14px}.detail .legend{padding:4px 0}}
-@media(max-width:390px){.title{inset:9px 8px auto}.readout{font-size:10px}.gap{font-size:11px}.controls .tools button{padding:6px 5px;font-size:11px}.tools.toggle button{padding:6px}.summary{gap:12px}}
+@media(max-width:390px){.logo{font-size:10px;letter-spacing:.04em}h1{font-size:clamp(22px,7.1vw,28px)}.title{inset:9px 8px auto}.readout{font-size:10px}.gap{font-size:11px}.controls .tools button{padding:6px 5px;font-size:11px}.tools.toggle button{padding:6px}.summary{gap:12px}}
 </style>
 <header>
 <div>
 <small class="logo"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M0 21V3h5l7 9 7-9h5v18h-5V10l-7 9-7-9v11Z"/></svg>Marvin Bot Mini &nbsp; / &nbsp; CAD comparison</small>
-<h1>Original <span class="rum">vs.</span> Reframe</h1>
+<h1><span id="heading"></span> <span class="rum" id="suffix"></span></h1>
 </div>
 <div class="side"><strong id="saved"></strong>Same 27 servos and purchased hardware</div>
 </header>
@@ -85,7 +83,9 @@ label{gap:7px}output{min-width:42px;font-size:16px}.features{grid-template-colum
 <div class="tools" id="views">
 <button data-az="0">Front</button><button data-az="32" aria-pressed="true">¾ view</button><button data-az="90">Side</button><button data-az="180">Back</button>
 </div>
-<div class="help">Drag either model to rotate both</div>
+<div class="tools toggle" id="focus" role="group" aria-label="Zoom">
+<button data-focus="body" aria-pressed="true">Full body</button><button data-focus="head">Head</button><button data-focus="torso">Torso</button><button data-focus="pelvis">Pelvis</button><button data-focus="wrist">Wrist</button><button data-focus="hip" id="detail">Hip detail</button>
+</div>
 <div class="legend"><span style="--swatch:#5dddbd">Thigh</span><span style="--swatch:#f6c473">Torso</span><span style="--swatch:#ff684b">Overlap</span></div>
 <div class="tools toggle" id="cover">
 <button data-shell="1" aria-pressed="true">Shells on</button><button data-shell="0">Bare frame</button>
@@ -93,38 +93,74 @@ label{gap:7px}output{min-width:42px;font-size:16px}.features{grid-template-colum
 <button id="reset">↺ Reset</button>
 </div>
 <div class="stage">
-<article class="panel"><div class="title"><h2>Original</h2><span class="weight"></span></div><canvas id="old" aria-label="Original 3-D model"></canvas><div class="readout"><span>Thigh to torso</span><span class="gap"></span></div></article>
-<article class="panel"><div class="title"><h2>Reframe</h2><span class="weight"></span></div><canvas id="new" aria-label="Reframe 3-D model"></canvas><div class="readout"><span>Thigh to torso</span><span class="gap"></span></div></article>
+<article class="panel"><div class="title"><h2></h2><span class="weight"></span></div><canvas id="old"></canvas><div class="readout"><span>Thigh to torso</span><span class="gap"></span></div></article>
+<article class="panel"><div class="title"><h2></h2><span class="weight"></span></div><canvas id="new"></canvas><div class="readout"><span>Thigh to torso</span><span class="gap"></span></div></article>
 </div>
 <div class="controls">
 <label for="pitch">Left hip pitch <output id="degrees">0°</output></label>
 <div class="hero"><input id="pitch" type="range" min="0" max="120" step="1" value="0" aria-describedby="note"></div>
-<div class="tools"><button data-angle="0">0°</button><button data-angle="90">90°</button><button data-angle="120">120°</button>
-<button id="detail" aria-pressed="false"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6 10h8m-4-4v8"/></svg><span>Hip detail</span></button></div>
+<div class="tools"><button data-angle="0">0°</button><button data-angle="90">90°</button><button data-angle="120">120°</button></div>
 </div>
 <div class="summary"><span></span><span></span></div>
 </section>
-<p class="complete" id="note">Drag to rotate both models. The left knee follows the hip to keep the shin vertical. Each degree is checked using full meshes of the printed thigh and torso, excluding hardware and cables. The ring locates the largest overlapping pair. Gaps are capped at 12 mm. Display meshes are simplified, bought parts appear as boxes, and masses are estimates.</p>
+<p class="complete" id="note">Drag either model to rotate both. The left knee follows the hip to keep the shin vertical. The readouts always measure the printed thigh and torso, using full meshes at each degree and excluding hardware and cables. Full body and Hip detail mark the largest overlapping pair with a ring. Gaps are capped at 12 mm. Display meshes are simplified, bought parts appear as boxes, and masses are estimates.</p>
 <section class="features">
-<article><div class="key">Waist pivot</div><strong id="offset"></strong><p>The torso moves away from the raised thigh. Select Hip detail to compare the same angle on both frames.</p></article>
-<article><div class="key">Sole width</div><strong id="width"></strong><p>The heel and toe extend farther sideways. Openings in the sole remove material over the hollow cells.</p></article>
-<article><div class="key">Shell mass</div><strong id="trim"></strong><p>Vented panels and a shorter helmet reduce the printed mass carried by the body and limbs.</p></article>
+<article><div class="key"></div><strong></strong><p></p></article>
+<article><div class="key"></div><strong></strong><p></p></article>
+<article><div class="key"></div><strong></strong><p></p></article>
 </section>
 </main>
 <script>
 'use strict';
 const data=/*DATA*/;
+const styleMode=/*STYLE*/;
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const [o,r]=data, shell=m=>Math.round(m.mass[1]-m.mass[0]), delta=o.waist.map((x,i)=>x-r.waist[i]);
-$('#offset').textContent=delta[0]+' mm back, '+(-delta[2])+' mm up';
-$('#width').textContent=o.width+' → '+r.width+' mm';
-$('#trim').textContent=shell(o)+' → '+shell(r)+' g';
-const state={angle:32,elevation:6,pitch:0,shell:1,detail:false};
+const names=styleMode?['Earlier Reframe','Max V2 styling']:['Original','Reframe'];
+$('#heading').textContent=styleMode?'Reframe':'Original';
+$('#suffix').textContent=styleMode?'shell comparison':'vs. Reframe';
+document.title='Marvin Bot Mini • '+$('h1').textContent;
+$$('.panel').forEach((panel,i)=>{
+  panel.querySelector('h2').textContent=names[i];
+  panel.querySelector('canvas').setAttribute('aria-label',names[i]+' 3-D model');
+});
+const cards=styleMode?[
+  ['Head','Recessed visor','The white brow sits above the original camera mount. Both the brow and chest stripe are printed in PETG.'],
+  ['Torso','Unbroken white panels','The decorative cuts are gone. Select Torso and Back to see the single cooling grille on the dark rear panel.'],
+  ['Shell mass',shell(o)+' → '+shell(r)+' g','Use Pelvis and Wrist to inspect the flared belt, hip guards and rotating cuffs. Switch to Bare frame to see their mounts.'],
+]:[
+  ['Waist pivot',delta[0]+' mm back, '+(-delta[2])+' mm up','The torso moves away from the raised thigh. Select Hip detail to compare the same angle on both frames.'],
+  ['Sole width',o.width+' → '+r.width+' mm','The heel and toe extend farther sideways. Openings in the sole remove material over the hollow cells.'],
+  ['Shell mass',shell(o)+' → '+shell(r)+' g','The covers include a rounded crown, a recessed camera visor and smooth arm and leg panels.'],
+];
+$$('.features article').forEach((card,i)=>{
+  cards[i].forEach((text,j)=>card.children[j].textContent=text);
+});
+function massChange(index){
+  const diff=r.mass[index]-o.mass[index], grams=Math.round(Math.abs(diff));
+  if(!grams)return (index?'Same covered mass':'Same bare mass')+(diff?' (to 1 g)':'');
+  return grams+' g '+(diff>0?'heavier':'lighter')+(index?' with shells':' bare');
+}
+const measurementNote=$('#note').textContent;
+const initial={angle:32,elevation:6,pitch:0,shell:1,focus:'body'};
+const state={...initial};
 function decode(s,T) {const raw=atob(s);let a=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)a[i]=raw.charCodeAt(i);return new T(a.buffer)}
 const colors={petg:[231,236,238],petg_black:[55,63,70],pa_cf:[122,134,146],tpu:[42,48,56],body:[64,91,96],STS3250:[43,49,57],'STS3215-C018':[43,49,57]};
 function finish(mat,tag){return tag?'steel'===tag?[138,165,176]:tag==='leg'?[93,221,189]:[246,196,115]:colors[mat]||[50,55,60]}
 function viewer(model,canvas){
  const ctx=canvas.getContext('2d'), panel=canvas.closest('.panel'),gap=panel.querySelector('.gap'),weight=panel.querySelector('.weight');
+ // Align each close-up to its own link while keeping the two scales identical.
+ function center(link,dx,dz){
+   const p=model.frames[0][model.links.indexOf(link)];
+   return [p[3]+dx,p[7],p[11]+dz];
+ }
+ const views={
+   head:{center:center('head_link',-3,11),height:112,width:135},
+   torso:{center:center('torso_link',0,103),height:238,width:250},
+   pelvis:{center:[0,0,0],height:193,width:252},
+   wrist:{center:center('left_palm_link',0,15),height:205,width:140},
+   hip:{center:[39,24,34],height:229,width:235},
+ };
  let depth,pixels,image;
  for(const part of model.parts){
    part.vertices=decode(part.xyz,Int16Array);part.faces=decode(part.faces,Uint16Array);
@@ -132,7 +168,8 @@ function viewer(model,canvas){
  }
  /*RASTER*/
  return function draw(){
-   const {pitch,angle,elevation,shell,detail}=state;
+   const {pitch,angle,elevation,shell,focus}=state;
+   const zoom=views[focus], hip=focus==='hip';
    const res=Math.max(1.75,Math.min(2.5,window.devicePixelRatio));
    const w=Math.round(canvas.clientWidth*res),h=Math.round(canvas.clientHeight*res);
    if(!w||!h)return;
@@ -142,26 +179,28 @@ function viewer(model,canvas){
    depth.fill(-Infinity);pixels.fill(0);
    const a=angle*Math.PI/180,e=elevation*Math.PI/180,s=Math.sin(a),c=Math.cos(a),u=Math.sin(e),v=Math.cos(e);
    const R=[[-s,c,0],[u*c,u*s,-v],[v*c,v*s,u]];
-   const scale=detail?Math.min((h-64*res)/229,(w-22*res)/235):Math.min((h-58*res)/662,(w-12*res)/399);
-   const base=detail?[39,24,34]:[22*Math.sin(pitch*.014),0,13];
+   const scale=zoom?Math.min((h-64*res)/zoom.height,(w-22*res)/zoom.width):Math.min((h-58*res)/662,(w-12*res)/399);
+   const base=zoom?zoom.center:[22*Math.sin(pitch*.014),0,13];
    const ctr=[w/2,h/2+14*res,0];
    const pose=model.frames[pitch];
    for(const p of model.parts){
      if(p.shell&&!shell)continue;
-     if(detail&&!['pelvis','left_hip_roll_link','left_hip_pitch_link','left_thigh_link','torso_link'].includes(p.name))continue;
+     if(focus==='wrist'&&!['left_palm_link','left_jaw_link','left_forearm_link'].includes(p.name))continue;
+     if(hip&&!['pelvis','left_hip_roll_link','left_hip_pitch_link','left_thigh_link','torso_link'].includes(p.name))continue;
      const T=pose[p.link],vertices=p.vertices,screen=p.screen;
      for(let i=0;i<3;i++){
        const [x,y,z]=R[i];
-       const A=.1*scale*(x*T[0]+y*T[4]+z*T[8]),B=.1*scale*(x*T[1]+y*T[5]+z*T[9]),C=.1*scale*(x*T[2]+y*T[6]+z*T[10]);
+       const unit=scale/100; // positions are encoded in hundredths of a millimetre
+       const A=unit*(x*T[0]+y*T[4]+z*T[8]),B=unit*(x*T[1]+y*T[5]+z*T[9]),C=unit*(x*T[2]+y*T[6]+z*T[10]);
        const D=ctr[i]+scale*(x*(T[3]-base[0])+y*(T[7]-base[1])+z*(T[11]-base[2]));
        for(let j=0;j<vertices.length;j+=3)screen[j+i]=A*vertices[j]+B*vertices[j+1]+C*vertices[j+2]+D;
      }
      const printed=['petg','petg_black','pa_cf'].includes(p.material)
-     const tag=detail&&printed?(p.name==='left_thigh_link'?'leg':p.name==='torso_link'?'torso':'steel'):null;
+     const tag=hip&&printed?(p.name==='left_thigh_link'?'leg':p.name==='torso_link'?'torso':'steel'):null;
      paint(p,tag);
    }
    ctx.putImageData(image,0,0);
-   if(!detail){
+   if(!zoom){
      ctx.save();ctx.globalCompositeOperation='destination-over';
      ctx.translate(w/2,h/2+14*res+scale*(290+base[2])*v);
      ctx.scale(162*scale,17*scale);
@@ -170,7 +209,7 @@ function viewer(model,canvas){
      ctx.fillStyle=shadow;ctx.fillRect(-1,-1,2,2);ctx.restore();
    }
    const point=model.intersections[pitch][shell];
-   if(point){
+   if(point&&(!zoom||hip)){
      let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
      for(let i=0;i<point.length;i+=3){
        const x=point[i]-base[0],y=point[i+1]-base[1],z=point[i+2]-base[2];
@@ -200,31 +239,38 @@ function refresh(){
    queued=false;
    $('#pitch').value=state.pitch;
    $('#degrees').value=state.pitch+'°';
-   $('.workspace').classList.toggle('detail',state.detail);
+   $('.workspace').classList.toggle('detail',state.focus!=='body');
+   $('.workspace').classList.toggle('hip',state.focus==='hip');
+   const detail=['head','torso','pelvis','wrist'].includes(state.focus);
+   $('#note').textContent=detail
+     ?'Drag either view to rotate both models. Select Bare frame to see the mounts. The masses describe the whole robot. Display meshes are simplified and omit fasteners and cables.'
+     :measurementNote;
    $$('.summary span').forEach((el,i)=>{
       const gaps=data[i].gaps.map(g=>g[state.shell]),first=gaps.findIndex(g=>g<0);
-      el.textContent=(i?'Reframe':'Original')+(first<0?' clears all 121 angles':' first overlaps at '+first+'°')
+      el.classList.toggle('overlap',first>=0);
+      el.textContent=names[i]+(first<0?' clears all 121 angles':' first overlaps at '+first+'°')
    });
-   $('#saved').textContent=Math.round(o.mass[state.shell]-r.mass[state.shell])+' g lighter '+(state.shell?'with shells':'bare');
+   $('#saved').textContent=massChange(state.shell);
    $$('[data-az]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.az===state.angle));
    $$('[data-shell]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.shell===state.shell));
    $$('[data-angle]').forEach(b=>b.dataset.active=(+b.dataset.angle===state.pitch));
-   $('#detail span').textContent=state.detail?'Full body':'Hip detail';
-   $('#detail').setAttribute('aria-pressed',state.detail);
+   $$('[data-focus]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.focus===state.focus));
    render.forEach(draw=>draw());
  });
 }
-$$('[data-az]').forEach(b=>b.onclick=()=>{state.angle=+b.dataset.az;state.elevation=state.detail?0:6;refresh()});
+$$('[data-az]').forEach(b=>b.onclick=()=>{state.angle=+b.dataset.az;state.elevation=state.focus==='hip'?0:6;refresh()});
 $$('[data-shell]').forEach(b=>b.onclick=()=>{state.shell=+b.dataset.shell;refresh()});
 $$('[data-angle]').forEach(b=>b.onclick=()=>{state.pitch=+b.dataset.angle;refresh()});
 $('#pitch').oninput=e=>{state.pitch=+e.target.value;refresh()};
-$('#detail').onclick=()=>{
- state.detail=!state.detail;
- if(state.detail)Object.assign(state,{angle:90,elevation:0,pitch:120});
- else Object.assign(state,{angle:32,elevation:6});
+$$('[data-focus]').forEach(b=>b.onclick=()=>{
+ if(b.dataset.focus==='hip')Object.assign(state,{angle:90,elevation:0,pitch:120});
+ else if(b.dataset.focus==='pelvis')Object.assign(state,{angle:18,elevation:6,pitch:0});
+ else if(b.dataset.focus==='wrist')Object.assign(state,{angle:58,elevation:4,pitch:0});
+ else if(state.focus==='hip')Object.assign(state,{angle:32,elevation:6,pitch:0});
+ state.focus=b.dataset.focus;
  refresh()
-};
-$('#reset').onclick=()=>{Object.assign(state,{angle:32,elevation:6,pitch:0,shell:1,detail:false});refresh()};
+});
+$('#reset').onclick=()=>{Object.assign(state,initial);refresh()};
 for (const canvas of $$('canvas')){
  let drag;
  canvas.onpointerdown=ev=>{canvas.setPointerCapture(ev.pointerId);drag={x:ev.clientX,y:ev.clientY,a:state.angle,e:state.elevation}};
@@ -236,6 +282,7 @@ for (const canvas of $$('canvas')){
  canvas.onlostpointercapture=()=>drag=null;
  new ResizeObserver(refresh).observe(canvas)
 }
-if(location.hash==='#hip')$('#detail').click();else refresh();
+const preset=$$('[data-focus]').find(b=>location.hash==='#'+b.dataset.focus);
+if(preset)preset.click();else refresh();
 </script>
 </html>

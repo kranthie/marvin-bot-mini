@@ -4,7 +4,7 @@ Marvin Bot Mini is designed from scratch, but it learns from open projects, publ
 
 ## Marvin Bot
 
-- **Marvin Bot**: https://github.com/kranthie/marvin-bot (software Apache-2.0, hardware CERN-OHL-S-2.0), by the same contributors. The architecture, conventions, the description file format, the description check and the BOM summary are carried over from it, under the same licences; so are the code-CAD toolkit (`cad/lib.py`), the finite-element stress check (`cad/fea.py`), the way the shells are drawn, fitted and fastened, and the head's wide rounded-box proportions (`cad/shells.py`), the clearance check over the joints' ranges (`cad/check.py`), and the STS3250 case figures.
+- **Marvin Bot**: https://github.com/kranthie/marvin-bot (software Apache-2.0, hardware CERN-OHL-S-2.0), by the same contributors. The architecture, conventions, the description file format, the description check and the BOM summary are carried over from it, under the same licences; so are the code-CAD toolkit (`cad/lib.py`), the finite-element stress check (`cad/fea.py`), the way the shells are drawn, fitted and fastened, and the head's wide rounded-box proportions (`cad/shells.py`), the clearance check over the joints' ranges (`cad/check.py`), and the STS3250 case figures. The Reframe covers take their visor, chest marking and tapered calf shapes from the larger robot’s V2 design.
 
 ## Small open humanoids and servo models (ideas and methods)
 
