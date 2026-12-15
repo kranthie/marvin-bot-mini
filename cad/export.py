@@ -3,7 +3,7 @@
 Writes slicer-ready STLs in mm to outputs/reframe/stl/ and a workbook copy with the
 revised Made parts sheet to outputs/reframe/reframe.xlsx. The grippers take four copies
 of finger_pad.stl. Each part is laid on its largest supporting face that fits the bed.
-The tracked description/print_changes.csv records any size and mass changes from the kit.
+The tracked description/print_changes.csv records size, mass and filament changes from the kit.
 
 Adapted from Marvin Bot's cad/export.py (every part here is printed, so no DXF).
 
@@ -18,6 +18,7 @@ import argparse
 import csv
 import io
 import sys
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -34,7 +35,7 @@ from bom.book import (  # noqa: E402
     read_book,
 )
 
-from . import trim  # noqa: E402
+from . import frame, trim  # noqa: E402
 from .build import MODEL, PRINT_MM, parts  # noqa: E402
 
 OUTPUT = ROOT / "outputs" / "reframe"
@@ -46,12 +47,34 @@ MATERIALS = {
     "petg_black": ("PETG, black", "palms and jaws, hip girdle, abdomen, the head's trim"),
     "tpu": ("TPU 95A", "printed flexible"),
 }
+# Only these originally white PETG parts move to another spool already in the kit.
+FRAME_STOCK = {
+    "torso": "pa_cf",
+    "left_shoulder_yoke": "pa_cf",
+    "right_shoulder_yoke": "pa_cf",
+    "left_shoulder_bracket": "petg_black",
+    "right_shoulder_bracket": "petg_black",
+    "left_upper_arm": "petg_black",
+    "right_upper_arm": "petg_black",
+    "left_forearm": "petg_black",
+    "right_forearm": "petg_black",
+    "head_frame": "petg_black",
+    "neck_yoke": "petg_black",
+}
+FRAME_NOTES = {"pa_cf": "Black nylon-carbon, printed dry", "petg_black": "Black PETG frame"}
+# Purchase line and grams per spool. The quantities come from the workbook.
+SPOOLS = {
+    "pa_cf": ("filament-pa-cf", 1000),
+    "petg": ("filament-petg", 1000),
+    "petg_black": ("filament-petg-black", 500),
+    "tpu": ("filament-tpu", 500),
+}
 
 
 # The pads glued to the jaws' gripping faces (cad/frame.py palm, jaw), the four alike: the faces
 # stand 2 mm apart closed, so two 1 mm pads meet. Sized to the narrower moving jaw's face, near
-# the tips: 12 mm across (the faces taper from 16 to 12) and 14 mm along them.
-PAD_MM = (12.0, 14.0, 1.0)
+# the tips: 12 mm across and 14 mm along them.
+PAD_MM = frame.PAD_MM
 PAD_QTY = 4
 
 
@@ -120,6 +143,8 @@ def part_rows() -> list[dict]:
     rows = []
     for name, p in model.items():
         material, notes = MATERIALS[p["material"]]
+        if name in FRAME_STOCK:
+            notes = FRAME_NOTES[FRAME_STOCK[name]]
         rows.append(
             dict(
                 part=name,
@@ -150,22 +175,54 @@ def part_rows() -> list[dict]:
 
 
 def print_changes(data, rows):
-    """Only size and mass may differ from the bought design. Keep an auditable delta."""
+    """Require the same parts and processes and the reviewed filament assignments."""
     original = {p["part"]: p for p in data["parts"]}
     same_spec = []
+    used = Counter()
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
-    writer.writerow(["part", "original_g", "reframe_g", "original_mm", "reframe_mm"])
+    fields = ("mass_g", "size_mm", "material")
+    writer.writerow(
+        [
+            "part",
+            "original_g",
+            "reframe_g",
+            "original_mm",
+            "reframe_mm",
+            "original_material",
+            "reframe_material",
+            "reframe_notes",
+        ]
+    )
     for part in rows:
         name = part["part"]
         if name not in original:
             raise ValueError(f"additional part: {name}")
         old = original[name]
-        same_spec.append(dict(part, mass_g=old["mass_g"], size_mm=old["size_mm"]))
-        if part["mass_g"] != old["mass_g"] or part["size_mm"] != old["size_mm"]:
-            writer.writerow([name, old["mass_g"], part["mass_g"], old["size_mm"], part["size_mm"]])
+        check = dict(part, mass_g=old["mass_g"], size_mm=old["size_mm"])
+        if name in FRAME_STOCK:
+            stock = FRAME_STOCK[name]
+            if (
+                old["material"] != MATERIALS["petg"][0]
+                or part["material"] != MATERIALS[stock][0]
+                or part["notes"] != FRAME_NOTES[stock]
+            ):
+                raise ValueError(f"{name}: expected white PETG to {MATERIALS[stock][0]}")
+            check.update(material=old["material"], notes=old["notes"])
+        same_spec.append(check)
+        used[part["material"]] += part["mass_g"] * part["qty"]
+        if any(old[f] != part[f] for f in fields):
+            writer.writerow([name, *(p[f] for f in fields for p in (old, part)), part["notes"]])
     if generated_stale(data, same_spec):
         raise ValueError("part list, quantities, materials or processes changed from the BOM")
+    # Single-colour printed parts only. Supports, purge and failed prints use the remainder.
+    qty = {line["id"]: line["qty"] for line in data["lines"]}
+    for stock, (line_id, grams) in SPOOLS.items():
+        label = MATERIALS[stock][0]
+        needed = round(used[label], 1)
+        available = grams * qty.get(line_id, 0)
+        if needed > available:
+            raise ValueError(f"{label}: prints need {needed} g, BOM provides {available} g")
     return out.getvalue()
 
 
@@ -180,7 +237,7 @@ def main() -> int:
         if not CHANGES.exists() or CHANGES.read_text() != changes:
             print("description/print_changes.csv out of date: run python -m cad.export")
             return 1
-        print("Print list matches purchased design and recorded mass and size changes")
+        print("Print quantities, filament budgets and recorded changes match")
         return 0
     CHANGES.write_text(changes)
     STL_DIR.mkdir(parents=True, exist_ok=True)

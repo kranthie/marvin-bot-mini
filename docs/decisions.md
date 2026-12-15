@@ -2,6 +2,19 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-15 — Split the black frame across the existing spools
+
+An all-PAHT-CF frame needs about 1.07 kg before supports. Reserve the 1 kg spool for
+the legs, pelvis, torso and ribbed shoulder yokes. Assign the remaining rigid frame
+parts to black PETG. Keep the purchase workbook intact and check the part assignments
+and filament totals in the print export. The [design review](reframe.md) gives the
+stock estimates, stress checks and outstanding hardware tests.
+
+Give the shoulder cable a straight run behind the yoke and leave room for the full
+battery strap thickness. Reinforce the moving jaw and taper its outer edge to clear
+the hip screw. A blocked grip at full stall exceeded the stress target even after
+reinforcement. Model both grippers with a 60% limit pending a physical load test.
+
 ## 2026-12-15 — Bring the Max V2 styling to the existing Mini kit
 
 Keep the rectangular visor, matching brow and chest stripe, and tapered calf profile from

@@ -113,18 +113,22 @@ label{gap:7px}output{min-width:42px;font-size:16px}.features{grid-template-colum
 <script>
 'use strict';
 const data=/*DATA*/;
-const styleMode=/*STYLE*/;
+const styleMode=/*STYLE*/, frameMode=/*FRAME*/;
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const [o,r]=data, shell=m=>Math.round(m.mass[1]-m.mass[0]), delta=o.waist.map((x,i)=>x-r.waist[i]);
-const names=styleMode?['Earlier Reframe','Max V2 styling']:['Original','Reframe'];
-$('#heading').textContent=styleMode?'Reframe':'Original';
-$('#suffix').textContent=styleMode?'shell comparison':'vs. Reframe';
+const names=frameMode?['Previous frame','Black frame']:styleMode?['Earlier Reframe','Max V2 styling']:['Original','Reframe'];
+$('#heading').textContent=frameMode?'Frame':styleMode?'Reframe':'Original';
+$('#suffix').textContent=frameMode?'before and after':styleMode?'shell comparison':'vs. Reframe';
 document.title='Marvin Bot Mini • '+$('h1').textContent;
 $$('.panel').forEach((panel,i)=>{
   panel.querySelector('h2').textContent=names[i];
   panel.querySelector('canvas').setAttribute('aria-label',names[i]+' 3-D model');
 });
-const cards=styleMode?[
+const cards=frameMode?[
+  ['Black PAHT-CF','Torso, shoulder yokes and legs','The torso and ribbed shoulder yokes join the pelvis and legs in black nylon-carbon. Estimated total of '+r.grams.pa_cf+' g before supports.'],
+  ['Black PETG','Arms, grippers and head','The shoulder brackets, arms, hands, neck yoke and head frame share the black spool with the dark panels. Estimated total of '+r.grams.petg_black+' g for single-colour prints.'],
+  ['Gripper','Reinforced fingers','Select Wrist to inspect the tapered jaw. Its simulated torque and speed limits are 60% of nominal. Verify grip force and clearances on a bench before use.'],
+]:styleMode?[
   ['Head','Recessed visor','The white brow sits above the original camera mount. Both the brow and chest stripe are printed in PETG.'],
   ['Torso','Unbroken white panels','The decorative cuts are gone. Select Torso and Back to see the single cooling grille on the dark rear panel.'],
   ['Shell mass',shell(o)+' → '+shell(r)+' g','Use Pelvis and Wrist to inspect the flared belt, hip guards and rotating cuffs. Switch to Bare frame to see their mounts.'],
@@ -142,10 +146,10 @@ function massChange(index){
   return grams+' g '+(diff>0?'heavier':'lighter')+(index?' with shells':' bare');
 }
 const measurementNote=$('#note').textContent;
-const initial={angle:32,elevation:6,pitch:0,shell:1,focus:'body'};
+const initial={angle:32,elevation:6,pitch:0,shell:frameMode?0:1,focus:'body'};
 const state={...initial};
 function decode(s,T) {const raw=atob(s);let a=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)a[i]=raw.charCodeAt(i);return new T(a.buffer)}
-const colors={petg:[231,236,238],petg_black:[55,63,70],pa_cf:[122,134,146],tpu:[42,48,56],body:[64,91,96],STS3250:[43,49,57],'STS3215-C018':[43,49,57]};
+const colors={petg:[231,236,238],petg_black:[55,63,70],pa_cf:[65,73,81],tpu:[42,48,56],body:[64,91,96],STS3250:[43,49,57],'STS3215-C018':[43,49,57]};
 function finish(mat,tag){return tag?'steel'===tag?[138,165,176]:tag==='leg'?[93,221,189]:[246,196,115]:colors[mat]||[50,55,60]}
 function viewer(model,canvas){
  const ctx=canvas.getContext('2d'), panel=canvas.closest('.panel'),gap=panel.querySelector('.gap'),weight=panel.querySelector('.weight');

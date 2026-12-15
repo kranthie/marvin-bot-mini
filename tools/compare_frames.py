@@ -1,7 +1,8 @@
 """Create the local, self-contained comparison from the two generated URDF and STL sets.
 Run python tools/compare_frames.py <original-description> after building the meshes
 in both versions. See docs/reframe.md for creating a baseline from the original kit.
-Use --style with the earlier Reframe description to compare shell revisions instead.
+Use --style to compare the earlier Reframe shells or --frame to compare the bare
+frames of two revisions sharing the Max V2 shells.
 Measurements cover the printed torso and thigh. Use cad.check_thigh_clearance for
 the installed assembly, the full pitch range or retargeted clips.
 """
@@ -190,6 +191,10 @@ def read_model(folder, *, two_tone=False):
         intersections=intersections,
         waist=waist,
         width=data["left_foot_sole"]["size_mm"][1],
+        grams={
+            key: round(1000 * sum(p["mass"] for p in data.values() if p["material"] == key))
+            for key in ("pa_cf", "petg_black")
+        },
         mass=[mass(urdf.with_name("marvin_bot_mini.urdf")), mass(urdf)],
     )
 
@@ -197,7 +202,13 @@ def read_model(folder, *, two_tone=False):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("baseline", type=Path, help="earlier description folder with meshes and URDFs")
-    ap.add_argument(
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--frame",
+        action="store_true",
+        help="compare the previous and current black frame revisions in frame.html",
+    )
+    mode.add_argument(
         "--style",
         action="store_true",
         help="compare the earlier Reframe shells with the current design in style.html",
@@ -206,7 +217,10 @@ def main():
     for folder in (args.baseline, ROOT / "description"):
         if not (folder / "meshes" / "pelvis.stl").is_file():
             ap.error(f"Missing meshes in {folder}. Run python -m cad.build in that revision.")
-    models = [read_model(args.baseline), read_model(ROOT / "description", two_tone=True)]
+    models = [
+        read_model(args.baseline, two_tone=args.frame),
+        read_model(ROOT / "description", two_tone=True),
+    ]
     # Use the same offline software rasterizer as the skill inspection reports.
     render = (ROOT / "sim/motion/inspection_model.js").read_text()
     raster = render[render.index("  function paint(") : render.index("  function draw(")]
@@ -217,10 +231,11 @@ def main():
         .read_text()
         .replace("/*RASTER*/", raster)
         .replace("/*STYLE*/", json.dumps(args.style))
+        .replace("/*FRAME*/", json.dumps(args.frame))
         .replace("/*DATA*/", data)
     )
     OUT.mkdir(parents=True, exist_ok=True)
-    output = OUT / ("style.html" if args.style else "compare.html")
+    output = OUT / ("frame.html" if args.frame else "style.html" if args.style else "compare.html")
     output.write_text(html)
     print("Wrote", output)
 

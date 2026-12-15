@@ -89,7 +89,7 @@ def cad_stills(out_dir: Path) -> list[Path]:
 
     from cad import frame, trim
     from cad.build import all_parts
-    from cad.drawing import UPPER_OFFSET
+    from cad.drawing import UPPER_OFFSET, to_link
     from tools.render_assembly import servo_cases, world_mesh
     from tools.render_wiring import arm_rotation, is_arm, wire_meshes
 
@@ -100,7 +100,7 @@ def cad_stills(out_dir: Path) -> list[Path]:
         "petg": (0.90, 0.91, 0.92),
         "petg_black": (0.13, 0.14, 0.15),
         "visor": (0.06, 0.07, 0.08),
-        "pa_cf": (0.30, 0.31, 0.33),
+        "pa_cf": (0.16, 0.17, 0.19),
         "tpu": (0.12, 0.13, 0.14),
         "servo": (0.16, 0.17, 0.19),
         "metal": (0.54, 0.56, 0.58),
@@ -125,6 +125,12 @@ def cad_stills(out_dir: Path) -> list[Path]:
     common["pack"] = [
         trimesh.creation.box(bounds=(np.array([[x0, y0, z0], [x1, y1, z1]]) + UPPER_OFFSET) / 1000)
     ]
+    for moving in (False, True):
+        link = "left_jaw_link" if moving else "left_palm_link"
+        pad = to_link(frame.finger_pad(moving), link)
+        for side, part in (("left", pad), ("right", pad.mirror([0, 1, 0]))):
+            name = link.replace("left", side)
+            common.setdefault("tpu", []).append(pose(world_mesh(part, name), name))
     paths = []
     for covered in (False, True):
         groups = {k: list(v) for k, v in common.items()}

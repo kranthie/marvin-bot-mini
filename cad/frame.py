@@ -7,7 +7,8 @@ of details: 3 mm plates with 4 mm rounded corners on hubs over the horns, 2.4 mm
 lightening windows with 3 mm corners, M2 pan heads into the servos' cases, M3 button heads into
 their horns.
 
-Load-carrying leg and hip parts are nylon-carbon; the arms, torso and head PETG.
+The rigid frame is black. The legs, hips, torso and shoulder yokes use nylon-carbon.
+The upper limbs, including the shoulder brackets, and the head and neck use PETG.
 
 Wiring: each servo's plugs stand out of its sleeve's open bottom face, beside the shaft. Each
 lead is routed along the frame and held in printed clips, with slots where it passes a wall
@@ -861,7 +862,7 @@ def torso() -> Part:
     )
     _HW[("electronics", "")] = el.torso_items()
     return Part(
-        "torso", "torso_link", "petg", to_link(m, "torso_link"), "torso_frame", hardware=hw, step=8
+        "torso", "torso_link", "pa_cf", to_link(m, "torso_link"), "torso_frame", hardware=hw, step=8
     )
 
 
@@ -881,7 +882,7 @@ def shoulder_bracket() -> Part:
     return Part(
         "left_shoulder_bracket",
         "left_shoulder_pitch_link",
-        "petg",
+        "petg_black",
         to_link(m, "left_shoulder_pitch_link"),
         "arm_frame",
         hardware=add_hw(hw1, hw2),
@@ -900,12 +901,20 @@ def shoulder_yoke() -> Part:
     bottom, hw3 = drive(
         "left_shoulder_yaw", 13.0, [((17.0, 95, 157), 11.0), ((-20.0, 95, 157), 13.0)], 5.5
     )
-    m = union(hn, idl, bottom)
+    # End the yaw plate flush with the roll plates. Two tapered ribs
+    # carry the front wall into the hub, either side of the screw heads.
+    # The rear stays open for the roll-to-yaw lead and its clips.
+    bottom = bottom ^ span((-24.8, 24.6), (80, 110), (154, 165))
+    rib = rounded(
+        poly([(4.2, 161.4), (23, 161.4), (23, 165.9), (17, 163.9), (6.7, 163.9), (4.2, 162.4)]),
+        0.55,
+    )
+    m = union(hn, idl, bottom, plate(rib, "y", 85.2, 5.4), plate(rib, "y", 99.4, 5.4))
     m = finish(m, [sv.keepout(sr), sv.keepout(sy)])
     return Part(
         "left_shoulder_yoke",
         "left_shoulder_roll_link",
-        "petg",
+        "pa_cf",
         to_link(m, "left_shoulder_roll_link"),
         "arm_frame",
         hardware=add_hw(hw1, hw2, hw3),
@@ -927,7 +936,7 @@ def upper_arm() -> Part:
     return Part(
         "left_upper_arm",
         "left_upper_arm_link",
-        "petg",
+        "petg_black",
         to_link(m, "left_upper_arm_link"),
         "arm_frame",
         hardware=add_hw(hw1, hw2),
@@ -943,15 +952,15 @@ def forearm() -> Part:
     idl, hw2 = follower("left_elbow", 12.0, reach)
     c_w, hw3 = sleeve("left_wrist_yaw")
     webs = union(
-        span((-12.0, 10.0), (108.0, 117.4), (40.0, 50.0)),
-        span((-12.0, 10.0), (70.6, 82.0), (40.0, 50.0)),
+        rbox((22, 9.4, 10), (-1, 112.7, 45), 2, "y"),
+        rbox((22, 11.4, 10), (-1, 76.3, 45), 2, "y"),
     )
     m = union(hn, idl, c_w, webs)
     m = finish(m, [sv.keepout(e), sv.keepout(wy)], keep=[c_w])
     return Part(
         "left_forearm",
         "left_forearm_link",
-        "petg",
+        "petg_black",
         to_link(m, "left_forearm_link"),
         "arm_frame",
         hardware=add_hw(hw1, hw2, hw3),
@@ -964,6 +973,34 @@ TIP_Z = 10.0 - 80.0  # fingertips: robot.yaml's hand below the wrist's output fa
 JAW_Z = -57.0  # the moving jaw's bridge, clear of the gripper's sleeve as the jaw opens
 
 
+PAD_MM = (12.0, 14.0, 1.0)
+PAD_Z = TIP_Z + 1.0 + PAD_MM[1] / 2  # 1 mm back from the fingertip
+
+
+def finger_pad(moving: bool):
+    """The existing TPU pad, in the upper drawing. Both pads meet at x=0."""
+    sign = 1 if moving else -1
+    return box((PAD_MM[2], *PAD_MM[:2]), (sign * PAD_MM[2] / 2, sum(FINGER_Y) / 2, PAD_Z))
+
+
+def _grip_patch(moving: bool):
+    # A circular contact inside the glued face, loaded through the compliant pad.
+    sign = 1 if moving else -1
+    _IF.append(
+        dict(
+            joint="pad",
+            kind="face",
+            role="contact",
+            centre=[sign * PAD_MM[2], sum(FINGER_Y) / 2, PAD_Z],
+            axis=[-sign, 0, 0],
+            r0=0,
+            r1=min(PAD_MM[:2]) / 2,
+            span=(-1.0, 1.0),
+            rigid=False,
+        )
+    )
+
+
 def palm() -> Part:
     begin()
     wy, g = S("left_wrist_yaw"), S("left_gripper")
@@ -971,11 +1008,12 @@ def palm() -> Part:
     c_g, hw2 = sleeve("left_gripper")
     pad = span((-14.0, 14.0), (78.0, 109.0), (5.5, 7.5))
     # the fixed jaw: from the sleeve's lower end down to the fingertip, its gripping face at x -1
+    _grip_patch(False)
     jaw = hull(
-        rounded_box((-9.0, -1.0), FINGER_Y, (-46.0, -44.0)),
-        rounded_box((-6.0, -1.0), (FINGER_Y[0] + 2, FINGER_Y[1] - 2), (TIP_Z, TIP_Z + 2)),
+        plate(rounded(rect2(-9, -1, *FINGER_Y), 1.6), "z", -46, 2),
+        plate(rounded(rect2(-6, -1, 88, 102), 0.9), "z", TIP_Z, 2),
     )
-    stem = span((-14.0, -1.0), (79.0, 108.0), (-47.0, -42.0))
+    stem = plate(rounded(rect2(-14, -1, 79, 108), 2), "z", -47, 5)
     m = union(top, c_g, pad, jaw, stem)
     m = finish(m, [sv.keepout(wy), sv.keepout(g)], keep=[c_g])
     return Part(
@@ -992,14 +1030,30 @@ def palm() -> Part:
 def jaw() -> Part:
     begin()
     g = S("left_gripper")
-    arm, hw1 = drive("left_gripper", 11.0, [((8.0, 110.0, JAW_Z + 3), 6.0)])
-    bridge = span((1.0, 13.0), (FINGER_Y[0], 119.0), (JAW_Z, JAW_Z + 6))
+    _grip_patch(True)
+    # Keep the original horn screw seats. Build outwards from the horn
+    # so the return to the finger can spread its load into the drive arm.
+    thickness = 9.5
+    arm, hw1 = drive("left_gripper", 13, [((5.5, 110, JAW_Z + 4), 11.5)], thickness, ts=T)
+    outside = g.at([0, 0, sv.DRIVE_Z])[1] + thickness
+    bridge = plate(rounded(rect2(1, 17, FINGER_Y[0], outside), 2), "z", JAW_Z - 3, 9)
     finger = hull(
-        rounded_box((1.0, 9.0), FINGER_Y, (JAW_Z, JAW_Z + 2)),
-        rounded_box((1.0, 6.0), (FINGER_Y[0] + 2, FINGER_Y[1] - 2), (TIP_Z, TIP_Z + 2)),
+        plate(rounded(rect2(1, 11, 86.8, 103.2), 1.6), "z", JAW_Z - 1, 2),
+        plate(rounded(rect2(1, 6.6, 88, 102), 0.9), "z", TIP_Z, 2),
     )
-    m = union(arm, bridge, finger)
+    # The inner corner follows the sleeve as the jaw opens to 60 degrees.
+    gusset = hull(
+        plate(rounded(rect2(1.2, 16.5, JAW_Z - 3, JAW_Z + 6), 1.5), "y", 112.5, 4.5),
+        plate(rounded(rect2(-4.35, 15.5, JAW_Z + 3, JAW_Z + 14), 2.5), "y", 116.65, thickness - 1),
+    )
+    m = union(arm, bridge, finger, gusset)
     m = finish(m, [sv.keepout(g)])
+    # Keep the full root thickness. At the opposite end the wrist swings
+    # past the hip screw, so taper to 3.2 mm and bevel the leading edge.
+    m -= plate(
+        poly([(127, -37.3), (140, -37.3), (140, -5), (119.8, -5), (119.8, -22.9)]), "x", -25, 50
+    )
+    m -= plate(poly([(8, 130), (22, 116), (22, 130)]), "z", -75, 65)
     return Part(
         "left_jaw",
         "left_jaw_link",
@@ -1009,10 +1063,6 @@ def jaw() -> Part:
         hardware=add_hw(hw1, {"TPU finger pad (glued)": 1}),
         step=13,
     )
-
-
-def rounded_box(x, y, z):
-    return span(x, y, z)
 
 
 # --------------------------------------------------------------------------------- head
@@ -1069,7 +1119,7 @@ def neck_yoke() -> Part:
     return Part(
         "neck_yoke",
         "neck_link",
-        "petg",
+        "petg_black",
         to_link(m, "neck_link"),
         "head_frame",
         hardware=add_hw(hw1, hw2, hw3),
@@ -1097,7 +1147,7 @@ def head_frame() -> Part:
     return Part(
         "head_frame",
         "head_link",
-        "petg",
+        "petg_black",
         to_link(m, "head_link"),
         "head_frame",
         hardware=add_hw(hw, {"M2 x 6 screw (camera)": 2}),

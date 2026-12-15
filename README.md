@@ -5,7 +5,7 @@
 A 620 mm open humanoid designed around the [original Mini kit](bom/README.md). It keeps all
 27 Feetech servos, their bus assignments, the Jetson, battery, camera and fasteners. The new
 frame raises the waist, opens the electronics bay and gives the thighs room to fold. The
-assembled mass estimate with covers is **4.224 kg**, about 76 g below the 4.3 kg limit.
+assembled mass estimate with covers is **4.229 kg**, about 71 g below the 4.3 kg limit.
 
 **Experimental branch** · Read the [design review](docs/reframe.md) for the CAD changes,
 motion tests, tradeoffs and first fit checks. The [assembly guide](docs/assembly.md) covers
@@ -26,7 +26,7 @@ and skill animations show the original Mini.
 
 <sub>CAD assembly with 10° shoulder roll and the optional two-colour prints. The visor brow and
 chest stripe use white and black PETG from the kit. Both are passive. See the
-[head and chest](docs/media/reframe-detail.png), [pelvis and wrists](docs/media/reframe-hips.png)
+[bare black frame](docs/media/reframe-frame.png), [head and chest](docs/media/reframe-detail.png), [pelvis and wrists](docs/media/reframe-hips.png)
 and [printing options](docs/assembly.md#printing).</sub>
 
 ## In simulation
@@ -95,14 +95,14 @@ Every source, with its licence and what was used from it, is in [ACKNOWLEDGMENTS
 
 | | |
 |---|---|
-| Height, mass | 620 mm, 3.859 kg bare, 4.224 kg with the clip-on shells (`tools/check_description.py`; the printed parts from the CAD, the servos weighed, the computer from its datasheet, the other bought parts estimates); 3.6 kg target, 4.3 kg limit |
+| Height, mass | 620 mm, 3.863 kg bare, 4.229 kg with the clip-on shells (`tools/check_description.py`; the printed parts from the CAD, the servos weighed, the computer from its datasheet, the other bought parts estimates); 3.6 kg target, 4.3 kg limit |
 | Joints | 6 per leg (hip roll, pitch and yaw, knee, ankle pitch and roll), 6 per arm (shoulder pitch, roll and yaw, elbow, wrist yaw, a one-servo pincer), waist yaw, 2 neck; Marvin Bot's joint names |
 | Servos | Feetech STS3250 (4.9 N·m stall) on the legs and shoulder pitch, STS3215 12 V (2.9 N·m stall) on the rest of the arms, the wrists, grippers, waist and neck; magnetic 12-bit encoders, position control |
 | Buses | three Feetech serial buses at 1 Mbit/s (each leg, the upper body), 50 Hz control |
 | Compute | Jetson Orin Nano Super 8 GB onboard: control loop, policies, light vision; desktop GPU for training |
 | Sensing | pelvis IMU, wide-angle head camera, the servos' position, load, voltage and temperature |
 | Power | 3S Li-ion, 3.3 Ah (37 Wh), straight to the 12 V servos through a fuse and the e-stop relay; a boost regulator for the computer ([electrical/README.md](electrical/README.md)) |
-| Frame | printed (nylon-carbon legs and pelvis, PETG arms, torso and head): every joint a sleeve screwed to its servo's faces and a plate on its horn, the loaded ones also carried on the servo's second (follower) horn on the far side; clip-on PETG or PLA shells, hooked and screwed |
+| Frame | Black PAHT-CF for the legs, pelvis, torso and shoulder yokes. Black PETG for the shoulder brackets, arms, neck and head. The servos carry each joint on a sleeve and horn plate, with a second horn for the higher loads. The PETG shells clip and screw on. |
 | Software | Isaac Lab for training with the servo model, MuJoCo as a cross-check, ProtoMotions for motion tracking |
 
 The joint list, ranges and servos are defined in [description/robot.yaml](description/robot.yaml), the single source of truth for everything else.

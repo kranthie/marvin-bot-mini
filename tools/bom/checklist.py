@@ -34,7 +34,14 @@ def catalog():
     # Keep purchases shared and print progress specific to this revision.
     changes = BOOK.parents[1] / "description" / "print_changes.csv"
     with changes.open(encoding="utf-8", newline="") as stream:
-        sizes = {row["part"]: row["reframe_mm"] for row in csv.DictReader(stream)}
+        revised = {row["part"]: row for row in csv.DictReader(stream)}
+    for part in data["parts"]:
+        if row := revised.get(part["part"]):
+            part.update(
+                material=row["reframe_material"],
+                size_mm=row["reframe_mm"],
+                notes=row["reframe_notes"],
+            )
     made = [
         dict(
             key="make/" + r["part"] + "/reframe",
@@ -46,7 +53,7 @@ def catalog():
                 filter(
                     None,
                     [
-                        sizes.get(r["part"], r["size_mm"]) + " mm" if r.get("size_mm") else "",
+                        r["size_mm"] + " mm" if r.get("size_mm") else "",
                         r.get("notes"),
                     ],
                 )

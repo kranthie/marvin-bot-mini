@@ -54,9 +54,11 @@ BMS = ((38.6, 43.0), (-26.0, 26.0), (167.6, 190.6))  # on the pack's front, foam
 # the two straps across its front, round the lips' front edges (12.7 mm wide)
 STRAPS_Z = ((153.5, 166.2), (192.6, 205.3))
 LIP_Y = (35.3, 37.8)  # the side lips, either side of the pack
-LIP_FRONT = 42.0  # the lips' front edge: the post each strap goes round
-STRAP_SLOT_X = (38.5, 40.0)  # the slot behind each post
 STRAP_T = 1.5
+# Thread the full strap straight across the pack with the same 0.3 mm clearance
+# on either face as at its top and bottom. Keep 2 mm of post ahead of each slot.
+STRAP_SLOT_X = (PACK[0][1] - 0.3, PACK[0][1] + STRAP_T + 0.3)
+LIP_FRONT = STRAP_SLOT_X[1] + 2.0
 
 # ---------------------------------------------------------------------------- the back bay
 
@@ -206,12 +208,10 @@ def torso_items() -> list[Item]:
     ]
     for z0, z1 in STRAPS_Z:  # across the pack's front, through the slots and round the posts
         x0 = PACK[0][1]
-        bands = [((x0, x0 + STRAP_T), (-LIP_Y[0], LIP_Y[0]), (z0, z1))]
+        bands = [((x0, x0 + STRAP_T), (-LIP_Y[1], LIP_Y[1]), (z0, z1))]
         for sy in (1, -1):
-            a, b = sorted((sy * LIP_Y[0], sy * LIP_Y[1]))  # through the slot
-            bands.append(((STRAP_SLOT_X[0] + 0.1, STRAP_SLOT_X[1] - 0.1), (a, b), (z0, z1)))
             a, b = sorted((sy * LIP_Y[1], sy * (LIP_Y[1] + STRAP_T)))  # round the post's outside
-            bands.append(((STRAP_SLOT_X[0], LIP_FRONT + STRAP_T), (a, b), (z0, z1)))
+            bands.append(((x0, LIP_FRONT + STRAP_T), (a, b), (z0, z1)))
             a, b = sorted((sy * LIP_Y[0], sy * (LIP_Y[1] + STRAP_T)))  # and its front
             bands.append(((LIP_FRONT, LIP_FRONT + STRAP_T), (a, b), (z0, z1)))
         items.append(_item("hook-and-loop strap, 12.7 x 200 mm (battery)", *bands))

@@ -19,16 +19,16 @@ zero joint angles with the soles on the floor.
 | Hip spacing and thigh / shin lengths | 90 and 120 / 120 mm | unchanged |
 | Shoulder pitch above floor | 480 mm | 494 mm |
 | Sole footprint | 100 × 55 mm | 100 × 60 mm |
-| Bare mass | 3.880 kg | 3.859 kg |
+| Bare mass | 3.880 kg | 3.863 kg |
 | Covers | 346 g | 366 g |
-| Running mass | 4.226 kg | 4.224 kg |
-| Margin to 4.3 kg limit | 74 g | 76 g |
-| Centre of mass above floor | 317 mm | 324 mm |
+| Running mass | 4.226 kg | 4.229 kg |
+| Margin to 4.3 kg limit | 74 g | 71 g |
+| Centre of mass above floor | 317 mm | 323 mm |
 | Centre of mass behind pelvis origin | 1.3 mm | 6.0 mm |
 
 The standing assembly is about **620 mm tall** including the screw heads. It still exceeds
-the 3.6 kg bare target by about 259 g. Weigh a printed set and the bought parts before
-relying on the 76 g margin.
+the 3.6 kg bare target by about 263 g. Weigh a printed set and the bought parts before
+relying on the 71 g margin.
 
 - **Pelvis and waist.** A crossmember and paired side webs carry the raised waist. A continuous
   flange joins the servo tabs while preserving screw engagement. The new hip opening, swept
@@ -68,25 +68,46 @@ The opening clears a 100° geometric cone from the camera plate in CAD. Actual l
 still needs a check. Measure computer and servo temperatures in the new covers. The rear
 grille and open joint areas have no measured cooling performance yet.
 
+## Black frame
+
+![Bare black frame showing the battery and rear service bay](media/reframe-frame.png)
+
+The black PAHT-CF spool covers the load path from the feet through the pelvis and
+torso to both shoulder yokes. Each yoke has two tapered ribs beside the horn screws
+and a straight cable path across the back. The torso slots now fit the full thickness
+of the two battery straps with 0.3 mm clearance per side.
+
+The shoulder brackets, upper arms, forearms, palms, jaws, neck yoke and camera frame
+use black PETG. The forearm webs have rounded corners. The moving finger has a wider
+bridge and a gusset at the horn. A taper clears the hip screw at full wrist rotation.
+Both fingers have flat seats for the existing 12 × 14 × 1 mm TPU pads. See the
+[grip load check](#structural-screening) before using the hands.
+
 ## Same purchase list
 
 The [purchase workbook](../bom/bom.xlsx) is unchanged. It still has 34 lines. The assignment
-is 14 STS3250s and 13 STS3215-C018s, with the same IDs, three buses, joint limits, controller,
-sensors, pack, fasteners and materials. The [print comparison](../description/print_changes.csv)
-lists changes in rounded dimensions or weight. A matching size alone cannot establish that
+is 14 STS3250s and 13 STS3215-C018s, with the same IDs, three buses, joint travel, controller weights,
+sensors, pack, fasteners and filament stock. The gripper torque and speed limits in
+the simulation have changed. The [print comparison](../description/print_changes.csv)
+lists changes in material, rounded dimensions or weight. A matching size alone cannot establish that
 an old part will fit. Use a complete set from one revision.
 
 | Print stock | Estimated material in finished parts | BOM stock |
 |---|---:|---:|
-| White PETG | 809 g | 2,000 g |
-| Black PETG | 106 g | 500 g |
-| Nylon–carbon | 538 g | 1,000 g |
+| White PETG | 318 g | 2,000 g |
+| Black PETG | 356 g | 500 g |
+| Black PAHT-CF | 783 g | 1,000 g |
 | TPU, including four finger pads | 25 g | 500 g |
 
 These estimates use the single-colour prints and exclude supports, purging and failed prints.
-The optional colour regions divide the same PETG volume between the two spools. The per-part hardware counts
-match the original CAD for all 62 parts. The print export also checks that every part keeps
-its quantity, material and process. It reopens each binary STL to check for a closed volume,
+The two-colour option moves about 1.25 g from white to black PETG before purging.
+At the CAD densities of 1.20 g/cm³ for nylon-carbon and 1.27 g/cm³ for PETG, an
+all-PAHT-CF rigid frame would use about 1.07 kg. The split leaves about 217 g of
+PAHT-CF and 144 g of black PETG. Check the sliced total with your filament profiles.
+
+The hardware counts match the original CAD for all 62 parts. The export checks the
+part list, quantities, processes, approved filament changes and spool totals.
+It reopens each binary STL to check for a closed volume,
 degenerate triangles, volume drift above 5 parts per million or a bounds change above 0.001 mm.
 
 The [local checklist](../bom/README.md) shares purchase progress with the original Mini.
@@ -138,7 +159,9 @@ selected printed pairs on either side. It checked the hand and forearm covers, p
 and jaw against the hip guards, brackets and thigh covers. It also checked the belt
 against the moving hip and thigh parts. This scan excludes flexible leads and hardware.
 
-The tightest hand-to-guard gap in a finer shoulder scan was **1.13 mm** at 13.4° pitch
+A separate sweep of the closed left jaw at 120° to 150° wrist yaw in 1° increments
+found at least 2.47 mm to the hip screw and 1.63 mm to the guard with the other
+joints at rest. The smallest hand cover gap in a finer shoulder scan was **1.13 mm** at 13.4° pitch
 and −0.08° roll. The scan covered −25° to 25° pitch at 0.1° steps and eight offsets
 from the minimum allowed roll. The guard and belt cleared each other in 1,891 sampled
 combinations of hip pitch and roll. The underlying frame still interferes at extreme
@@ -173,14 +196,14 @@ beyond 0.01° of numerical tolerance.
 
 | At 10.5 V | Bare | With covers |
 |---|---:|---:|
-| Lowest pelvis height | 136.5 mm | 135.6 mm |
-| Continuous time at or below 145 mm | 0.454 s | 0.473 s |
-| Smallest remaining knee travel | 1.72° | 1.35° |
+| Lowest pelvis height | 136.5 mm | 135.7 mm |
+| Continuous time at or below 145 mm | 0.452 s | 0.470 s |
+| Smallest remaining knee travel | 1.75° | 1.37° |
 | Final pelvis height | 285 mm | 285 mm |
 
 The covered model used at most 65% of the project's peak torque allowance and 73% of
 rated torque over the cycle by RMS. At 30 ms intervals the installed thigh and torso
-geometry had at least 9.46 mm between them on the covered run. The deeper motion is
+geometry had at least 8.89 mm between them on the covered run. The deeper motion is
 possible along this slow, symmetric path. The human clip asks for a different arm pose,
 balance and timing, so this test cannot establish that the controller can follow it.
 
@@ -192,7 +215,32 @@ the other 28 clips and the walking trials as regression tests.
 ## Structural screening
 
 The project compares smoothed von Mises stress with an assumed 25 MPa yield strength and
-a target safety factor of 2.2. The first raised waist scored 1.6 and the first wider foot
+a target safety factor of 2.2. These are linear, isotropic estimates. The material model
+uses the same assumed yield strength for both rigid filaments.
+
+| Black frame part | Nominal mesh | Load case | Modeled factor |
+|---|---:|---|---:|
+| Shoulder yoke | 1.8 mm | Catching a fall, 4.3 kg robot | 2.96 |
+| Forearm | 1.8 mm | Wrist torque | 4.62 |
+| Fixed finger and palm | 1.5 mm | Blocked grip at full stall | 2.99 |
+| Moving jaw | 1.5 / 1.25 mm | Blocked grip at full stall | **2.12 / 1.94** |
+| Moving jaw | 1.5 / 1.25 mm | Blocked grip at 60% | 3.6 / 3.3 |
+
+The grip check loads a 6 mm radius patch at each closed pad centre, 32 mm from
+the gripper axis. The moving jaw fell below target at 2.94 N·m. The model now
+limits each gripper to 60% of nominal torque and no-load speed (1.764 N·m and
+2.83 rad/s at 12 V). These settings are simulation inputs. The physical servos
+must be checked separately. The grip check excludes off-centre contact,
+an open jaw under load, a full battery at 12.6 V and sustained grip.
+
+Independent meshes give slightly different local peaks. One shoulder bracket
+mesh produced an extreme unsmoothed peak that did not recur on two remeshes
+(about 10 MPa). Resolve that discrepancy and repeat the torso analysis with
+the current strap slots, material and measured mass before relying on the frame.
+
+### Earlier prototype results
+
+The first raised waist scored 1.6 and the first wider foot
 2.1 under the landing case. Joining the waist tabs and reinforcing the heel increased the
 margin in the development solves.
 
@@ -203,8 +251,8 @@ margin in the development solves.
 | Shin | 1.5 mm | Ankle pitch torque | 2.7 |
 | Torso, later routing trial | 3 mm | Shoulder stall | 2.38 |
 
-The original torso reached 3.1 in the 3 mm comparison. The first lighter torso reached
-2.64 at the original 4.23 kg load. With revised anchor locations and a new mesh at
+These torso results apply to the earlier PETG version. The original torso reached
+3.1 in the 3 mm comparison. The first lighter torso reached 2.64 at the original 4.23 kg load. With revised anchor locations and a new mesh at
 4.125 kg, the lowest factor was 2.38, at the front floor rim beside the left port opening.
 The smoothed stress there was 10.51 MPa and the unsmoothed peak was 14.89 MPa.
 The neck stall case had a higher local peak of 23.25 MPa before smoothing. The project
@@ -245,10 +293,12 @@ Denoise 2 with `--oidn /path/to/libOpenImageDenoise.so.2`.
 
 ```sh
 python tools/render_robot.py --cad-stills outputs/studio
+python tools/render_studio.py outputs/studio/assembly_bare.npz docs/media/reframe-frame.png \
+  --angles -22 146 --height 0.705 --spacing 0.401 --size 1760 1400 --samples 384
 python tools/render_studio.py outputs/studio/assembly_covers.npz docs/media/reframe.png \
   --angles -22 146 --height 0.705 --spacing 0.401 --size 1760 1400 --samples 512
 python tools/render_studio.py outputs/studio/assembly_covers.npz docs/media/reframe-detail.png \
-  --angles 27 --aim 0.50 --height 0.289 --size 1520 1100 --samples 576
+  --angles 27 --aim 0.50 --height 0.289 --size 1520 1100 --samples 448
 python tools/render_studio.py outputs/studio/assembly_covers.npz docs/media/reframe-hips.png \
   --angles -24 --aim 0.312 --height 0.244 --size 1620 1010 --samples 384
 ```
@@ -258,6 +308,8 @@ With local motion clips, the walking export and the optional FEA dependencies, e
 ```sh
 python -m cad.check_thigh_clearance --installed --min-gap-mm 2 "$CLIPS"/*_retargeted.npz
 python sim/mujoco/check_policy.py "$WALK" --all-directions --covers --voltage 10.5 --delay-ms 20 --fast 0.3
+python -m cad.fea --link left_jaw_link --size 1.5 --where --check
+python -m cad.fea --link left_jaw_link --size 1.25 --where --check
 python -m cad.fea --link pelvis --size 2 --where --check
 python -m cad.fea --link left_foot_link --size 1.5 --where --check
 ```
@@ -286,6 +338,10 @@ using `10de28f` in place of `f6feb47`, then run
 `python tools/compare_frames.py --style "$base/description"`. Open
 `outputs/reframe/style.html`. Choose **Pelvis**, **Wrist**, **Head** or **Torso** for
 synchronized close-ups.
+
+For the bare frame comparison, build the baseline using `1b20cb7` instead. Run
+`python tools/compare_frames.py --frame "$base/description"` and open
+`outputs/reframe/frame.html`. Both models use the same two-colour covers.
 
 ## What to prototype first
 

@@ -7,9 +7,9 @@ on the follower horn (a bearing: the horn turns on the case's boss). A
 part is held where it is driven (its parent joint's patches) and loaded where the next link
 hangs on it, with the load cases: a landing (3 x body weight up at the ankle, 0.5 x fore-aft,
 0.3 x sideways), a sideways fall onto the knee (1 x body weight), a hand catch (0.5 x body weight
-up at the hand, 0.25 x fore-aft, 0.15 x sideways), the head dropping (10 g) and each joint's
-stall torque (or its torque limit, robot.yaml), as a force and moment on the loaded patches, tied
-together as one rigid body (the next link); a bearing takes no torque about its own axis. The
+up at the hand, 0.25 x fore-aft, 0.15 x sideways), the head dropping (10 g), a blocked grip at the
+pad centres and each joint's stall torque (or its torque limit, robot.yaml). Loads act on patches
+tied rigidly or spread across the pad or sole. A bearing transmits no shaft torque. The
 body weight is the robot's with its shells. Linear elastic, quadratic tetrahedra (fTetWild
 meshes, scikit-fem assembles, PARDISO or SciPy solves).
 
@@ -432,6 +432,14 @@ def cases(link: str, group: list, mass: float, peak: dict, joints: dict, origin:
         path = "left_shoulder_pitch" if link == "torso_link" else child.get(link)
         if path in have:
             out.append(("hand", held, [path], np.array([0.25, 0.15, 0.5]) * w, np.zeros(3), hand))
+    if link in ("left_palm_link", "left_jaw_link"):
+        # The fixed finger reacts through the servo case, the moving one
+        # through its horn. Use the moment arm of the closed pads in mm.
+        patch = next(i for p in group for i in p.extra["ifaces"] if i["joint"] == "pad")
+        centre = np.asarray(patch["centre"])
+        lever = abs((centre + o - origin["left_jaw_link"])[2])
+        force = -np.asarray(patch["axis"]) * peak["left_gripper"] * 1000 / lever
+        out.append(("blocked grip", ["left_gripper"], ["pad"], force, np.zeros(3), centre))
     for j in children:
         if j in peak and j in have and j not in held:
             axis = np.array(joints[j]["axis"], float)

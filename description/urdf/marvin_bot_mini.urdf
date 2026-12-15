@@ -4,7 +4,7 @@
   <link name="pelvis">
     <inertial><origin xyz="-0.0300963 -9.66756e-06 0.0191329"/><mass value="0.35227"/><inertia ixx="0.000555286" ixy="3.54748e-07" ixz="-1.4261e-05" iyy="0.000185895" iyz="7.02022e-08" izz="0.000549026"/></inertial>
     <visual><origin xyz="-0.0529 0 0.0184"/><geometry><box size="0.0046 0.0256 0.0227"/></geometry><material name="body"><color rgba="0.19 0.20 0.23 1"/></material></visual>
-    <visual><geometry><mesh filename="../meshes/pelvis.stl"/></geometry><material name="pa_cf"><color rgba="0.30 0.31 0.33 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/pelvis.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
     <visual><origin xyz="-0.03497 0.045 0.0125"/><geometry><box size="0.03386 0.02472 0.04522"/></geometry><material name="STS3250"><color rgba="0.13 0.13 0.14 1"/></material></visual>
     <visual><origin xyz="-0.03497 -0.045 0.0125"/><geometry><box size="0.03386 0.02472 0.04522"/></geometry><material name="STS3250"><color rgba="0.13 0.13 0.14 1"/></material></visual>
     <visual><origin xyz="-0.0205 0 0.03813"/><geometry><box size="0.04522 0.02472 0.03386"/></geometry><material name="STS3215-C018"><color rgba="0.10 0.10 0.11 1"/></material></visual>
@@ -12,39 +12,39 @@
   </link>
   <link name="left_hip_roll_link">
     <inertial><origin xyz="0.00564382 0.00225002 -0.0015204"/><mass value="0.10733"/><inertia ixx="2.01427e-05" ixy="-1.63648e-06" ixz="-7.00067e-06" iyy="6.44113e-05" iyz="-4.0048e-07" izz="6.48023e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/left_hip_roll_bracket.stl"/></geometry><material name="pa_cf"><color rgba="0.30 0.31 0.33 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/left_hip_roll_bracket.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
     <visual><origin xyz="0.0125 0.00293 0"/><geometry><box size="0.04522 0.03386 0.02472"/></geometry><material name="STS3250"><color rgba="0.13 0.13 0.14 1"/></material></visual>
   </link>
   <link name="left_hip_pitch_link">
     <inertial><origin xyz="-8.64e-05 -0.0031776 -0.0258808"/><mass value="0.02838"/><inertia ixx="2.0803e-05" ixy="-5.14604e-08" ixz="1.3814e-08" iyy="1.09638e-05" iyz="1.32786e-06" izz="1.38413e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/left_hip_pitch_bracket.stl"/></geometry><material name="pa_cf"><color rgba="0.30 0.31 0.33 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/left_hip_pitch_bracket.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
   </link>
   <link name="left_thigh_link">
     <inertial><origin xyz="0.00421565 0.00106766 -0.0404047"/><mass value="0.22626"/><inertia ixx="0.000161767" ixy="9.89717e-07" ixz="-2.70913e-05" iyy="0.000184417" iyz="5.44383e-06" izz="6.38236e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/left_thigh.stl"/></geometry><material name="pa_cf"><color rgba="0.30 0.31 0.33 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/left_thigh.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
     <visual><origin xyz="0.0125 0 -0.01687"/><geometry><box size="0.04522 0.02472 0.03386"/></geometry><material name="STS3250"><color rgba="0.13 0.13 0.14 1"/></material></visual>
     <visual><origin xyz="0 0.00293 -0.0625"/><geometry><box size="0.02472 0.03386 0.04522"/></geometry><material name="STS3250"><color rgba="0.13 0.13 0.14 1"/></material></visual>
     <collision><origin xyz="0 0 -0.0465"/><geometry><box size="0.045 0.05 0.083"/></geometry></collision>
   </link>
   <link name="left_shin_link">
     <inertial><origin xyz="-0.000844501 0.0013245 -0.0867892"/><mass value="0.15469"/><inertia ixx="0.000206476" ixy="-1.60806e-07" ixz="2.16272e-06" iyy="0.000191005" iyz="6.94907e-06" izz="4.23871e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/left_shin.stl"/></geometry><material name="pa_cf"><color rgba="0.30 0.31 0.33 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/left_shin.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
     <visual><origin xyz="0 0.00293 -0.1075"/><geometry><box size="0.02472 0.03386 0.04522"/></geometry><material name="STS3250"><color rgba="0.13 0.13 0.14 1"/></material></visual>
     <collision><origin xyz="0 0 -0.0625"/><geometry><box size="0.045 0.05 0.115"/></geometry></collision>
   </link>
   <link name="left_ankle_link">
     <inertial><origin xyz="0.0350703 0.00883489 -0.0205008"/><mass value="0.11613"/><inertia ixx="4.64109e-05" ixy="-5.85154e-06" ixz="5.2696e-06" iyy="3.09753e-05" iyz="2.0922e-06" izz="5.68578e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/left_ankle_bracket.stl"/></geometry><material name="pa_cf"><color rgba="0.30 0.31 0.33 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/left_ankle_bracket.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
     <visual><origin xyz="0.03893 0.0125 -0.022"/><geometry><box size="0.03386 0.04522 0.02472"/></geometry><material name="STS3250"><color rgba="0.13 0.13 0.14 1"/></material></visual>
   </link>
   <link name="left_foot_link">
     <inertial><origin xyz="0.0124832 -0.000645973 -0.0199573"/><mass value="0.05571"/><inertia ixx="1.87386e-05" ixy="7.70864e-07" ixz="-2.4475e-06" iyy="5.53221e-05" iyz="-1.3373e-07" izz="6.69891e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/left_foot.stl"/></geometry><material name="pa_cf"><color rgba="0.30 0.31 0.33 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/left_foot.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
     <visual><geometry><mesh filename="../meshes/left_foot_sole.stl"/></geometry><material name="tpu"><color rgba="0.08 0.08 0.09 1"/></material></visual>
     <collision><origin xyz="0.012 0 -0.023"/><geometry><box size="0.1 0.06 0.01"/></geometry></collision>
   </link>
   <link name="torso_link">
-    <inertial><origin xyz="-0.00124743 0.000620339 0.101998"/><mass value="1.10172"/><inertia ixx="0.00380801" ixy="1.72776e-05" ixz="-0.000100682" iyy="0.00342107" iyz="3.09197e-05" izz="0.00183061"/></inertial>
+    <inertial><origin xyz="-0.00116169 0.00061723 0.102125"/><mass value="1.08935"/><inertia ixx="0.00374462" ixy="1.72319e-05" ixz="-0.000100896" iyy="0.00336587" iyz="3.03982e-05" izz="0.0018057"/></inertial>
     <visual><origin xyz="0.011 0 0.0545"/><geometry><box size="0.035 0.079 0.1"/></geometry><material name="body"><color rgba="0.19 0.20 0.23 1"/></material></visual>
     <visual><origin xyz="0.0289 0 0.1351"/><geometry><box size="0.019 0.07 0.055"/></geometry><material name="body"><color rgba="0.19 0.20 0.23 1"/></material></visual>
     <visual><origin xyz="-0.024 0 0.0455"/><geometry><box size="0.016 0.078 0.087"/></geometry><material name="body"><color rgba="0.19 0.20 0.23 1"/></material></visual>
@@ -52,7 +52,7 @@
     <visual><origin xyz="-0.031 0 0.109"/><geometry><box size="0.036 0.028 0.028"/></geometry><material name="body"><color rgba="0.19 0.20 0.23 1"/></material></visual>
     <visual><origin xyz="-0.058 0.044 0.151"/><geometry><box size="0.05 0.006 0.025"/></geometry><material name="body"><color rgba="0.19 0.20 0.23 1"/></material></visual>
     <visual><origin xyz="-0.058 -0.044 0.151"/><geometry><box size="0.05 0.006 0.025"/></geometry><material name="body"><color rgba="0.19 0.20 0.23 1"/></material></visual>
-    <visual><geometry><mesh filename="../meshes/torso.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/torso.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
     <visual><origin xyz="-0.0125 0 0.15593"/><geometry><box size="0.04522 0.02472 0.03386"/></geometry><material name="STS3215-C018"><color rgba="0.10 0.10 0.11 1"/></material></visual>
     <visual><origin xyz="0 0.04813 0.1325"/><geometry><box size="0.02472 0.03386 0.04522"/></geometry><material name="STS3250"><color rgba="0.13 0.13 0.14 1"/></material></visual>
     <visual><origin xyz="0 -0.04813 0.1325"/><geometry><box size="0.02472 0.03386 0.04522"/></geometry><material name="STS3250"><color rgba="0.13 0.13 0.14 1"/></material></visual>
@@ -64,110 +64,110 @@
   </link>
   <link name="neck_link">
     <inertial><origin xyz="-0.0006326 -3.62e-05 0.0103504"/><mass value="0.02167"/><inertia ixx="1.5487e-05" ixy="-2.19018e-07" ixz="-3.54623e-07" iyy="8.02985e-06" iyz="-5.09903e-07" izz="9.60218e-06"/></inertial>
-    <visual><geometry><mesh filename="../meshes/neck_yoke.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/neck_yoke.stl"/></geometry><material name="petg_black"><color rgba="0.13 0.14 0.15 1"/></material></visual>
   </link>
   <link name="head_link">
     <inertial><origin xyz="-0.0074554 -0.0019559 0.00468241"/><mass value="0.09379"/><inertia ixx="2.49711e-05" ixy="-9.99887e-07" ixz="-8.04078e-06" iyy="5.19693e-05" iyz="-8.64446e-07" izz="4.84803e-05"/></inertial>
     <visual><origin xyz="0.027 0 0.02"/><geometry><box size="0.006 0.025 0.025"/></geometry><material name="body"><color rgba="0.19 0.20 0.23 1"/></material></visual>
-    <visual><geometry><mesh filename="../meshes/head_frame.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/head_frame.stl"/></geometry><material name="petg_black"><color rgba="0.13 0.14 0.15 1"/></material></visual>
     <visual><origin xyz="-0.0125 -0.00293 0"/><geometry><box size="0.04522 0.03386 0.02472"/></geometry><material name="STS3215-C018"><color rgba="0.10 0.10 0.11 1"/></material></visual>
     <collision><origin xyz="-0.003 0 0.018"/><geometry><box size="0.088 0.092 0.068"/></geometry></collision>
   </link>
   <link name="left_shoulder_pitch_link">
     <inertial><origin xyz="0.00133285 0.0213958 0.0114407"/><mass value="0.08731"/><inertia ixx="2.9486e-05" ixy="-1.15548e-06" ixz="-4.30233e-07" iyy="2.6908e-05" iyz="-1.45252e-06" izz="1.95459e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/left_shoulder_bracket.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/left_shoulder_bracket.stl"/></geometry><material name="petg_black"><color rgba="0.13 0.14 0.15 1"/></material></visual>
     <visual><origin xyz="0.00293 0.025 0.0125"/><geometry><box size="0.03386 0.02472 0.04522"/></geometry><material name="STS3215-C018"><color rgba="0.10 0.10 0.11 1"/></material></visual>
   </link>
   <link name="left_shoulder_roll_link">
-    <inertial><origin xyz="-0.0027567 -1.65e-05 -0.0201072"/><mass value="0.01897"/><inertia ixx="4.4691e-06" ixy="-1.68901e-09" ixz="1.99556e-07" iyy="1.06484e-05" iyz="6.65006e-10" izz="8.07006e-06"/></inertial>
-    <visual><geometry><mesh filename="../meshes/left_shoulder_yoke.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>
+    <inertial><origin xyz="-0.0016507 -9.08e-05 -0.0195479"/><mass value="0.01722"/><inertia ixx="4.08667e-06" ixy="-3.95864e-08" ixz="4.02141e-07" iyy="9.31039e-06" iyz="2.03027e-09" izz="7.00585e-06"/></inertial>
+    <visual><geometry><mesh filename="../meshes/left_shoulder_yoke.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
   </link>
   <link name="left_upper_arm_link">
     <inertial><origin xyz="-0.0118243 0.00109089 -0.0305341"/><mass value="0.16737"/><inertia ixx="0.000114123" ixy="9.99513e-08" ixz="-3.70069e-07" iyy="0.000135811" iyz="4.52644e-06" izz="4.84114e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/left_upper_arm.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/left_upper_arm.stl"/></geometry><material name="petg_black"><color rgba="0.13 0.14 0.15 1"/></material></visual>
     <visual><origin xyz="-0.0125 0 -0.00687"/><geometry><box size="0.04522 0.02472 0.03386"/></geometry><material name="STS3215-C018"><color rgba="0.10 0.10 0.11 1"/></material></visual>
     <visual><origin xyz="-0.0125 0.00293 -0.055"/><geometry><box size="0.04522 0.03386 0.02472"/></geometry><material name="STS3215-C018"><color rgba="0.10 0.10 0.11 1"/></material></visual>
     <collision><origin xyz="-0.01 0 -0.025"/><geometry><box size="0.05 0.045 0.07"/></geometry></collision>
   </link>
   <link name="left_forearm_link">
-    <inertial><origin xyz="-0.00996169 -0.000208763 -0.0547001"/><mass value="0.09339"/><inertia ixx="4.68473e-05" ixy="1.56542e-07" ixz="-6.06135e-06" iyy="5.20287e-05" iyz="1.50811e-06" izz="3.27838e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/left_forearm.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>
+    <inertial><origin xyz="-0.00996864 -0.000208763 -0.0547089"/><mass value="0.09331"/><inertia ixx="4.68143e-05" ixy="1.56484e-07" ixz="-6.05454e-06" iyy="5.20051e-05" iyz="1.50813e-06" izz="3.27476e-05"/></inertial>
+    <visual><geometry><mesh filename="../meshes/left_forearm.stl"/></geometry><material name="petg_black"><color rgba="0.13 0.14 0.15 1"/></material></visual>
     <visual><origin xyz="-0.0125 0 -0.06213"/><geometry><box size="0.04522 0.02472 0.03386"/></geometry><material name="STS3215-C018"><color rgba="0.10 0.10 0.11 1"/></material></visual>
     <collision><origin xyz="-0.01 0 -0.045"/><geometry><box size="0.05 0.04 0.07"/></geometry></collision>
   </link>
   <link name="left_palm_link">
-    <inertial><origin xyz="-0.000371895 0.00215012 -0.0286149"/><mass value="0.08196"/><inertia ixx="3.20557e-05" ixy="-8.49402e-08" ixz="-7.77536e-07" iyy="2.89117e-05" iyz="-8.61372e-08" izz="1.37453e-05"/></inertial>
+    <inertial><origin xyz="-0.000376544 0.00214745 -0.0286857"/><mass value="0.08209"/><inertia ixx="3.23261e-05" ixy="-8.53321e-08" ixz="-7.96299e-07" iyy="2.91791e-05" iyz="-9.70999e-08" izz="1.37491e-05"/></inertial>
     <visual><geometry><mesh filename="../meshes/left_palm.stl"/></geometry><material name="petg_black"><color rgba="0.13 0.14 0.15 1"/></material></visual>
     <visual><origin xyz="0 0.00293 -0.0275"/><geometry><box size="0.02472 0.03386 0.04522"/></geometry><material name="STS3215-C018"><color rgba="0.10 0.10 0.11 1"/></material></visual>
     <collision><origin xyz="0 0 -0.04"/><geometry><box size="0.035 0.045 0.08"/></geometry></collision>
   </link>
   <link name="left_jaw_link">
-    <inertial><origin xyz="0.0046077 0.0116024 -0.0192516"/><mass value="0.00703"/><inertia ixx="1.90044e-06" ixy="8.85403e-08" ixz="1.71469e-07" iyy="1.24442e-06" iyz="-6.49248e-07" izz="1.00138e-06"/></inertial>
+    <inertial><origin xyz="0.0049835 0.017444 -0.0191739"/><mass value="0.01723"/><inertia ixx="4.39212e-06" ixy="3.9087e-07" ixz="4.63439e-07" iyy="2.97748e-06" iyz="-1.08407e-06" izz="2.97705e-06"/></inertial>
     <visual><geometry><mesh filename="../meshes/left_jaw.stl"/></geometry><material name="petg_black"><color rgba="0.13 0.14 0.15 1"/></material></visual>
   </link>
   <link name="right_hip_roll_link">
     <inertial><origin xyz="0.00564382 -0.00225002 -0.0015204"/><mass value="0.10733"/><inertia ixx="2.01427e-05" ixy="1.63648e-06" ixz="-7.00067e-06" iyy="6.44113e-05" iyz="4.0048e-07" izz="6.48023e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/right_hip_roll_bracket.stl"/></geometry><material name="pa_cf"><color rgba="0.30 0.31 0.33 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/right_hip_roll_bracket.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
     <visual><origin xyz="0.0125 -0.00293 0"/><geometry><box size="0.04522 0.03386 0.02472"/></geometry><material name="STS3250"><color rgba="0.13 0.13 0.14 1"/></material></visual>
   </link>
   <link name="right_hip_pitch_link">
     <inertial><origin xyz="-8.64e-05 0.0031776 -0.0258808"/><mass value="0.02838"/><inertia ixx="2.0803e-05" ixy="5.14604e-08" ixz="1.3814e-08" iyy="1.09638e-05" iyz="-1.32786e-06" izz="1.38413e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/right_hip_pitch_bracket.stl"/></geometry><material name="pa_cf"><color rgba="0.30 0.31 0.33 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/right_hip_pitch_bracket.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
   </link>
   <link name="right_thigh_link">
     <inertial><origin xyz="0.00421565 -0.00106766 -0.0404047"/><mass value="0.22626"/><inertia ixx="0.000161767" ixy="-9.89717e-07" ixz="-2.70913e-05" iyy="0.000184417" iyz="-5.44383e-06" izz="6.38236e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/right_thigh.stl"/></geometry><material name="pa_cf"><color rgba="0.30 0.31 0.33 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/right_thigh.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
     <visual><origin xyz="0.0125 0 -0.01687"/><geometry><box size="0.04522 0.02472 0.03386"/></geometry><material name="STS3250"><color rgba="0.13 0.13 0.14 1"/></material></visual>
     <visual><origin xyz="0 -0.00293 -0.0625"/><geometry><box size="0.02472 0.03386 0.04522"/></geometry><material name="STS3250"><color rgba="0.13 0.13 0.14 1"/></material></visual>
     <collision><origin xyz="0 0 -0.0465"/><geometry><box size="0.045 0.05 0.083"/></geometry></collision>
   </link>
   <link name="right_shin_link">
     <inertial><origin xyz="-0.000844501 -0.0013245 -0.0867892"/><mass value="0.15469"/><inertia ixx="0.000206476" ixy="1.60806e-07" ixz="2.16272e-06" iyy="0.000191005" iyz="-6.94907e-06" izz="4.23871e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/right_shin.stl"/></geometry><material name="pa_cf"><color rgba="0.30 0.31 0.33 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/right_shin.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
     <visual><origin xyz="0 -0.00293 -0.1075"/><geometry><box size="0.02472 0.03386 0.04522"/></geometry><material name="STS3250"><color rgba="0.13 0.13 0.14 1"/></material></visual>
     <collision><origin xyz="0 0 -0.0625"/><geometry><box size="0.045 0.05 0.115"/></geometry></collision>
   </link>
   <link name="right_ankle_link">
     <inertial><origin xyz="0.0350703 -0.00883489 -0.0205008"/><mass value="0.11613"/><inertia ixx="4.64109e-05" ixy="5.85154e-06" ixz="5.2696e-06" iyy="3.09753e-05" iyz="-2.0922e-06" izz="5.68578e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/right_ankle_bracket.stl"/></geometry><material name="pa_cf"><color rgba="0.30 0.31 0.33 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/right_ankle_bracket.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
     <visual><origin xyz="0.03893 -0.0125 -0.022"/><geometry><box size="0.03386 0.04522 0.02472"/></geometry><material name="STS3250"><color rgba="0.13 0.13 0.14 1"/></material></visual>
   </link>
   <link name="right_foot_link">
     <inertial><origin xyz="0.0124832 0.000645973 -0.0199573"/><mass value="0.05571"/><inertia ixx="1.87386e-05" ixy="-7.70864e-07" ixz="-2.4475e-06" iyy="5.53221e-05" iyz="1.3373e-07" izz="6.69891e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/right_foot.stl"/></geometry><material name="pa_cf"><color rgba="0.30 0.31 0.33 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/right_foot.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
     <visual><geometry><mesh filename="../meshes/right_foot_sole.stl"/></geometry><material name="tpu"><color rgba="0.08 0.08 0.09 1"/></material></visual>
     <collision><origin xyz="0.012 0 -0.023"/><geometry><box size="0.1 0.06 0.01"/></geometry></collision>
   </link>
   <link name="right_shoulder_pitch_link">
     <inertial><origin xyz="0.00133285 -0.0213958 0.0114407"/><mass value="0.08731"/><inertia ixx="2.9486e-05" ixy="1.15548e-06" ixz="-4.30233e-07" iyy="2.6908e-05" iyz="1.45252e-06" izz="1.95459e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/right_shoulder_bracket.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/right_shoulder_bracket.stl"/></geometry><material name="petg_black"><color rgba="0.13 0.14 0.15 1"/></material></visual>
     <visual><origin xyz="0.00293 -0.025 0.0125"/><geometry><box size="0.03386 0.02472 0.04522"/></geometry><material name="STS3215-C018"><color rgba="0.10 0.10 0.11 1"/></material></visual>
   </link>
   <link name="right_shoulder_roll_link">
-    <inertial><origin xyz="-0.0027567 1.65e-05 -0.0201072"/><mass value="0.01897"/><inertia ixx="4.4691e-06" ixy="1.68901e-09" ixz="1.99556e-07" iyy="1.06484e-05" iyz="-6.65006e-10" izz="8.07006e-06"/></inertial>
-    <visual><geometry><mesh filename="../meshes/right_shoulder_yoke.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>
+    <inertial><origin xyz="-0.0016507 9.08e-05 -0.0195479"/><mass value="0.01722"/><inertia ixx="4.08667e-06" ixy="3.95864e-08" ixz="4.02141e-07" iyy="9.31039e-06" iyz="-2.03027e-09" izz="7.00585e-06"/></inertial>
+    <visual><geometry><mesh filename="../meshes/right_shoulder_yoke.stl"/></geometry><material name="pa_cf"><color rgba="0.16 0.17 0.19 1"/></material></visual>
   </link>
   <link name="right_upper_arm_link">
     <inertial><origin xyz="-0.0118243 -0.00109089 -0.0305341"/><mass value="0.16737"/><inertia ixx="0.000114123" ixy="-9.99513e-08" ixz="-3.70069e-07" iyy="0.000135811" iyz="-4.52644e-06" izz="4.84114e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/right_upper_arm.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>
+    <visual><geometry><mesh filename="../meshes/right_upper_arm.stl"/></geometry><material name="petg_black"><color rgba="0.13 0.14 0.15 1"/></material></visual>
     <visual><origin xyz="-0.0125 0 -0.00687"/><geometry><box size="0.04522 0.02472 0.03386"/></geometry><material name="STS3215-C018"><color rgba="0.10 0.10 0.11 1"/></material></visual>
     <visual><origin xyz="-0.0125 -0.00293 -0.055"/><geometry><box size="0.04522 0.03386 0.02472"/></geometry><material name="STS3215-C018"><color rgba="0.10 0.10 0.11 1"/></material></visual>
     <collision><origin xyz="-0.01 0 -0.025"/><geometry><box size="0.05 0.045 0.07"/></geometry></collision>
   </link>
   <link name="right_forearm_link">
-    <inertial><origin xyz="-0.00996169 0.000208763 -0.0547001"/><mass value="0.09339"/><inertia ixx="4.68473e-05" ixy="-1.56542e-07" ixz="-6.06135e-06" iyy="5.20287e-05" iyz="-1.50811e-06" izz="3.27838e-05"/></inertial>
-    <visual><geometry><mesh filename="../meshes/right_forearm.stl"/></geometry><material name="petg"><color rgba="0.90 0.91 0.92 1"/></material></visual>
+    <inertial><origin xyz="-0.00996864 0.000208763 -0.0547089"/><mass value="0.09331"/><inertia ixx="4.68143e-05" ixy="-1.56484e-07" ixz="-6.05454e-06" iyy="5.20051e-05" iyz="-1.50813e-06" izz="3.27476e-05"/></inertial>
+    <visual><geometry><mesh filename="../meshes/right_forearm.stl"/></geometry><material name="petg_black"><color rgba="0.13 0.14 0.15 1"/></material></visual>
     <visual><origin xyz="-0.0125 0 -0.06213"/><geometry><box size="0.04522 0.02472 0.03386"/></geometry><material name="STS3215-C018"><color rgba="0.10 0.10 0.11 1"/></material></visual>
     <collision><origin xyz="-0.01 0 -0.045"/><geometry><box size="0.05 0.04 0.07"/></geometry></collision>
   </link>
   <link name="right_palm_link">
-    <inertial><origin xyz="-0.000371895 -0.00215012 -0.0286149"/><mass value="0.08196"/><inertia ixx="3.20557e-05" ixy="8.49402e-08" ixz="-7.77536e-07" iyy="2.89117e-05" iyz="8.61372e-08" izz="1.37453e-05"/></inertial>
+    <inertial><origin xyz="-0.000376544 -0.00214745 -0.0286857"/><mass value="0.08209"/><inertia ixx="3.23261e-05" ixy="8.53321e-08" ixz="-7.96299e-07" iyy="2.91791e-05" iyz="9.70999e-08" izz="1.37491e-05"/></inertial>
     <visual><geometry><mesh filename="../meshes/right_palm.stl"/></geometry><material name="petg_black"><color rgba="0.13 0.14 0.15 1"/></material></visual>
     <visual><origin xyz="0 -0.00293 -0.0275"/><geometry><box size="0.02472 0.03386 0.04522"/></geometry><material name="STS3215-C018"><color rgba="0.10 0.10 0.11 1"/></material></visual>
     <collision><origin xyz="0 0 -0.04"/><geometry><box size="0.035 0.045 0.08"/></geometry></collision>
   </link>
   <link name="right_jaw_link">
-    <inertial><origin xyz="0.0046077 -0.0116024 -0.0192516"/><mass value="0.00703"/><inertia ixx="1.90044e-06" ixy="-8.85403e-08" ixz="1.71469e-07" iyy="1.24442e-06" iyz="6.49248e-07" izz="1.00138e-06"/></inertial>
+    <inertial><origin xyz="0.0049835 -0.017444 -0.0191739"/><mass value="0.01723"/><inertia ixx="4.39212e-06" ixy="-3.9087e-07" ixz="4.63439e-07" iyy="2.97748e-06" iyz="1.08407e-06" izz="2.97705e-06"/></inertial>
     <visual><geometry><mesh filename="../meshes/right_jaw.stl"/></geometry><material name="petg_black"><color rgba="0.13 0.14 0.15 1"/></material></visual>
   </link>
   <joint name="left_hip_roll" type="revolute">
@@ -243,7 +243,7 @@
   <joint name="left_gripper" type="revolute">
     <parent link="left_palm_link"/><child link="left_jaw_link"/>
     <origin xyz="0 0 -0.04"/><axis xyz="0 -1 0"/>
-    <limit lower="0" upper="1.0472" effort="2.94" velocity="4.71239"/>
+    <limit lower="0" upper="1.0472" effort="1.764" velocity="2.82743"/>
   </joint>
   <joint name="right_hip_roll" type="revolute">
     <parent link="pelvis"/><child link="right_hip_roll_link"/>
@@ -303,6 +303,6 @@
   <joint name="right_gripper" type="revolute">
     <parent link="right_palm_link"/><child link="right_jaw_link"/>
     <origin xyz="0 0 -0.04"/><axis xyz="0 -1 0"/>
-    <limit lower="0" upper="1.0472" effort="2.94" velocity="4.71239"/>
+    <limit lower="0" upper="1.0472" effort="1.764" velocity="2.82743"/>
   </joint>
 </robot>

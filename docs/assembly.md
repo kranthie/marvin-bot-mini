@@ -69,11 +69,10 @@ and chest bar remain. The separate TPU finger pad still takes four copies.
 
 | Material | Parts | Notes |
 |---|---|---|
-| Nylon-carbon (PA6-CF or PAHT-CF), printed dry | pelvis, hip roll and pitch brackets, thighs, shins, ankle brackets, feet | the leg's loads; dry the filament first and print with a hardened steel nozzle (0.6 mm recommended) |
-| PETG, white | torso frame, shoulder brackets and yokes, upper arms, forearms, neck yoke, head frame | screwed to the servos or beside the computer: not PLA, which softens from 55-60 °C, below the case temperature of a hard-working servo (its overheat cutoff is about 70 °C), and cracks in a fall; nylon-carbon does instead |
-| PETG, black | palms and jaws | as the white PETG parts |
-| PETG or PLA, white | the shells but those in black | they carry no load; PLA's snap hooks are brittle and may crack after many fittings, so keep a spare or two |
-| PETG or PLA, black | the hip girdle, the ventilated abdomen, the head's face panel and side pods | as the white shells |
+| PAHT-CF, black | pelvis, hip brackets, thighs, shins, ankle brackets, feet, torso, both shoulder yokes | Use the nylon-carbon spool in the kit. Dry per the filament instructions and use a hardened nozzle. |
+| PETG, black | shoulder brackets, upper arms, forearms, palms, moving jaws, neck yoke and head frame | Keep the neck and gripper limits below. Check for flex and creep under sustained loads and near hot servos. |
+| PETG, black | hip girdle, both abdomen panels, face panel and head side pods | Shares the frame's black PETG spool. |
+| PETG, white | remaining covers | Use black PETG as well for the optional two-colour prints. |
 | TPU 95A | foot soles, the four finger pads (`finger_pad.stl`) | glued on |
 
 Generate the meshes and mass properties with `python -m cad.build`, then run
@@ -81,6 +80,9 @@ Generate the meshes and mass properties with `python -m cad.build`, then run
 Print the finger pad four times. Use the **Made parts (CAD)** sheet in the generated
 `outputs/reframe/reframe.xlsx` for this revision. The original workbook stays intact.
 Regenerating the output replaces that copy. Keep personal progress in the local checklist.
+Check earlier Reframe prints against the current part list, especially the yokes, torso,
+forearms and grippers. Check marks survive updates. Budget for supports and purging
+separately using your slicer’s estimates for the [available stock](reframe.md#same-purchase-list).
 
 Print plates flat and sleeves standing on a side wall; the torso shells and the head's back piece upright.
 `python -m cad.export` writes each STL already turned that way: standing on the face that puts
@@ -88,8 +90,9 @@ the most of it on the bed. Every part fits a 220 mm bed (`python -m cad.build` c
 the parts are drawn at wall thickness: print the frame solid (100% infill, or enough perimeters to
 fill the walls), as the stress check assumes.
 
-The stress check (`python -m cad.fea`, below) takes the material's strength between layers
-(25 MPa), the weak direction, everywhere, so the print orientation does not change its result.
+The stress model assumes 25 MPa yield in all directions for both rigid materials.
+Actual layer adhesion, heat, print orientation and moisture can change the strength.
+Verify them with test prints from the intended spool and printer.
 
 ## Preparation
 
@@ -97,9 +100,11 @@ The stress check (`python -m cad.fea`, below) takes the material's strength betw
 2. On the bench, one servo at a time on a bus adapter and the 12 V supply, give each servo its ID
    (robot.yaml `servo_ids`: the left leg 11-16, the right 21-26, waist and neck 31-33, the left arm
    41-46, the right 51-56, in chain order; [the buses](../electrical/README.md#the-buses-and-their-servos)),
-   write it on the case, set its limits and centre it. Set the two neck servos' torque limit to
-   30% (robot.yaml `torque_limit`): the neck yoke is sized for that, not for their full stall
-   torque.
+   write it on the case, set its limits and centre it. The model assumes torque limits
+   of 30% for both neck servos and 60% for both grippers (IDs 46 and 56). Editing
+   `robot.yaml` does not program the servos. Start at reduced power and verify actual
+   torque and speed on a bench before loading the joints. The moving jaw falls below
+   the [design target at full stall](reframe.md#structural-screening).
 3. Fit both horns to each servo that has a follower plate, the drive horn square to the case at
    its centre position, and check the follower horn turns freely under its screw.
 4. Cut and label the bus leads (below).
@@ -134,7 +139,7 @@ in blue (tools/render_assembly.py)](media/assembly_steps.png)
 | 10 | shoulder yokes | 8 x M3 x 6, 16 x M3 x 8 |
 | 11 | upper arms, with the shoulder yaw and elbow servos | 32 x M2 x 5 |
 | 12 | forearms, with the wrist servos | 16 x M2 x 5; 8 x M3 x 6, 8 x M3 x 8 |
-| 13 | palms and jaws, with the gripper servos | 16 x M2 x 5; 16 x M3 x 6; the 4 printed finger pads glued to the jaws' faces, near the tips |
+| 13 | palms and jaws, with the gripper servos | 16 x M2 x 5; 16 x M3 x 6; the 4 printed finger pads centred across the faces with their ends 1 mm back from the tips |
 | 14 | neck yoke | 12 x M3 x 6 |
 | 15 | head frame, with the neck pitch servo and the camera | 8 x M2 x 5, 2 x M2 x 6 (camera) |
 | — | calibrate: hung from a stand by a rope through the eye bolts, every joint zeroed and run through its range at low torque | |
@@ -172,7 +177,9 @@ straps (the BOM's hardware line), and 2 M6 eye bolts with their nuts.
   forward, and back in through its front corner to the computer's 40-pin header on its bottom
   edge (pin 1 end: read it off the board). Last, the pack on the chest plate's ledge, between its lips, its BMS on
   its front, its leads out of its right end and back through the plate's hole; the two straps
-  round the lips' front edges; the XT60 plugged in only for power-up.
+  through the slots around the front posts. Allow for the actual strap thickness.
+  The slots provide 0.3 mm clearance per side for a 12.7 × 1.5 mm strap. Leave the
+  XT60 disconnected until power-up.
 - Step 15: the camera's ribbon down through the neck yoke into the torso, to the computer's
   CAM1 connector on its top edge (the one nearer the ports).
 
@@ -213,9 +220,9 @@ leads at the lengths below: the servos come with 215 mm leads, which cover the 1
 the 300 and 400 mm ones are bought (the BOM's servo-cables line).
 
 Use the fitted `description/harness_routes.yaml` with this frame. The lead exits at the knee
-straddle the catch, the shoulder loop passes below the bracket and the boost lead reaches
-the board from the side. Leave the shoulder lead flat by the screw and check clearance through
-the full swing. The hip yaw run uses about 391 mm of the 400 mm lead with loops included.
+straddle the catch and the boost lead reaches the board from the side. Run each shoulder
+roll-to-yaw lead through the two aligned clips behind the yoke, clear of the screw head.
+The path uses about 314 mm of a 400 mm lead including slack and loops. Check the full swing. The hip yaw run uses about 391 mm of the 400 mm lead with loops included.
 Verify the actual plug positions and remaining slack before closing the panels.
 
 For a layout change, `python -m cad.wiring` proposes a new grid route and clip layout.
@@ -252,8 +259,9 @@ first power-up in [electrical/README.md](../electrical/README.md#bench-and-first
 
 `python -m cad.fea` loads each printed part where its servos and the next link meet it (a landing
 on one foot at three body weights, a sideways fall, a hand catching half the body weight, the head
-dropped, and each servo's stall torque) and reports its peak stress against the printed material's
-strength between layers, for a safety factor of at least 2.2. The [Reframe review](reframe.md) records the
+dropped, a blocked grip and servo torques at the modelled limits). The target factor of 2.2
+uses smoothed peak stress and the assumed interlayer strength.
+The [Reframe review](reframe.md) records the
 parts tested on this revision. Earlier results describe the original design. The thicker plates take longer
 screws: M3 x 8 through the legs' plates and the shoulder yokes, M3 x 12 through the torso's hub on
 the waist horn; the arms' thinner plates keep M3 x 6.

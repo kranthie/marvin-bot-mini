@@ -36,6 +36,23 @@ def test_computer_can_enter_from_front(printed):
     assert (span((x[0], 65.0), y, z) ^ printed).volume() < 0.05
 
 
+def test_battery_straps_fit_through_both_lips(printed):
+    # The 12.7 × 1.5 mm band must pass through each slot without thinning
+    # or stepping sideways. The printed post must also survive the slot cut.
+    straps = [it.solid for it in el.torso_items() if it.name.startswith("hook-and-loop strap")]
+    assert len(straps) == 2
+    x = el.PACK[0][1]
+    for strap, (z0, z1) in zip(straps, el.STRAPS_Z, strict=True):
+        assert z1 - z0 == pytest.approx(12.7)
+        for side in (-1, 1):
+            y = tuple(sorted(side * v for v in el.LIP_Y))
+            band = span((x, x + 1.5), y, (z0, z1))
+            post = span((el.LIP_FRONT - 2.0, el.LIP_FRONT), y, (z0, z1))
+            assert (band - strap).volume() < 0.001
+            assert band.min_gap(printed, 1.0) >= 0.3 - 1e-6
+            assert (post - printed).volume() < 0.001
+
+
 def test_back_bay_loading_order(printed):
     # First stage the contact block at the top. The two upper boards pass under
     # the pod and lift 11.5 mm, staying 2 mm clear of the standoffs until seated.

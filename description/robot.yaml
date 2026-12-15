@@ -78,6 +78,7 @@ motors:
   # shaft (the shaft is 12.5 mm off the case's centre, actuators.yaml shape); both in the mount link's frame, left side
   # torque_limit: the share of stall the servo's torque-limit register is set to at setup (the
   # neck holds a 0.2 kg head: it needs under 10%, and its yoke is sized for 30%, cad/fea.py).
+  # Both grippers are limited for the blocked-pad load case in cad/fea.py.
   # Modelled as a cap on the PWM duty, so the servo's speed is capped with its torque (to be
   # confirmed on the bench); the URDF's limits and every simulation's servo carry it.
   - {name: "{side}_hip_pitch",      model: STS3250,      bus: "{side}_leg", drives: ["{side}_hip_pitch"],      output: [0, 1, 0],  length: [1, 0, 0]}
@@ -94,7 +95,7 @@ motors:
   - {name: "{side}_shoulder_yaw",   model: STS3215-C018, bus: upper,        drives: ["{side}_shoulder_yaw"],   output: [0, 0, 1],  length: [-1, 0, 0]}  # in the upper arm, its horn up on the roll yoke
   - {name: "{side}_elbow",          model: STS3215-C018, bus: upper,        drives: ["{side}_elbow"],          output: [0, 1, 0],  length: [-1, 0, 0]}
   - {name: "{side}_wrist_yaw",      model: STS3215-C018, bus: upper,        drives: ["{side}_wrist_yaw"],      output: [0, 0, -1], length: [-1, 0, 0]}
-  - {name: "{side}_gripper",        model: STS3215-C018, bus: upper,        drives: ["{side}_gripper"],        output: [0, 1, 0],  length: [0, 0, 1]}
+  - {name: "{side}_gripper",        model: STS3215-C018, bus: upper,        drives: ["{side}_gripper"],        output: [0, 1, 0],  length: [0, 0, 1], torque_limit: 0.6}
 
 # Each servo's ID on its bus, set on the bench before it goes in (docs/assembly.md, Preparation).
 # Unique across the robot, so a servo plugged into the wrong chain still answers to its own name:

@@ -44,11 +44,11 @@ MOTOR_COLOURS = {
 BODY_COLOUR = "0.19 0.20 0.23 1"
 # budget items spread through their links (a box per link for the mass and inertia), not drawn
 NOT_DRAWN = {"harness", "hardware"}
-# printed parts by material: white PETG, grey nylon-carbon, black TPU
+# printed parts by material: white PETG, black nylon-carbon, black TPU
 CAD_COLOURS = {
     "petg": "0.90 0.91 0.92 1",
     "petg_black": "0.13 0.14 0.15 1",
-    "pa_cf": "0.30 0.31 0.33 1",
+    "pa_cf": "0.16 0.17 0.19 1",
     "tpu": "0.08 0.08 0.09 1",
 }
 
