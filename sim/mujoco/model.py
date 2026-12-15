@@ -51,6 +51,7 @@ class Robot:
         timestep: float = 0.001,
         visual: bool = False,
         covers: bool = False,
+        scene_setup=None,
     ):
         text = (COVERS_URDF if covers else URDF).read_text()
         if visual:  # keep the URDF's visual geoms (MuJoCo drops them by default), for renders
@@ -115,6 +116,8 @@ class Robot:
             act.forcelimited = mujoco.mjtLimited.mjLIMITED_FALSE
             # nor the URDF's effort, read as a limit on the joint's actuator force
             j.actfrclimited = mujoco.mjtLimited.mjLIMITED_FALSE
+        if scene_setup is not None:
+            scene_setup(spec)
         self.model = spec.compile()
         self.data = mujoco.MjData(self.model)
         self.v_supply = v_supply or ROBOT["power"]["pack"]["v_nominal"]
@@ -141,7 +144,7 @@ class Robot:
     def set_pose(self, pose_deg: dict, root_quat=(1, 0, 0, 0)) -> np.ndarray:
         q = self.pose_vector(pose_deg)
         d = self.data
-        d.qpos[:] = 0
+        d.qpos[:] = self.model.qpos0
         d.qpos[3:7] = root_quat
         d.qpos[self.qadr] = q
         d.qvel[:] = 0

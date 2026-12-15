@@ -36,6 +36,7 @@ class View:
     fov: float = 28.0  # vertical, degrees
     aim_z: float = 0.30  # m, the height it aims at
     wall: float = 1.2  # m from the aim point to where the backdrop starts curving up
+    aim_xy: tuple[float, float] = (0.0, 0.0)  # m offset from the pelvis for detail shots
 
 
 def _trim(name, vertices, faces):

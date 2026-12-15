@@ -335,7 +335,7 @@ def main() -> None:
                 break
         frames = [args.frame] if args.frame is not None else range(len(pos))
         dist, aim_z = float(z["view_distance"]), float(z["view_aim_z"])
-        center = np.array([0.0, 0.0, aim_z])
+        center = np.r_[z.get("view_aim_xy", (0.0, 0.0)), aim_z]
         if args.compare:
             across = np.r_[right, 0.0]
             height, center = comparison_view(
