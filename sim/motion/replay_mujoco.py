@@ -96,6 +96,7 @@ from sim.motion.replay_telemetry import (  # noqa: E402
     TorqueBursts,
     file_sha256,
     library_rng,
+    physics_substeps,
     skill_name,
 )
 from sim.mujoco.model import ROBOT  # noqa: E402
@@ -269,7 +270,7 @@ def main() -> None:
     if args.command_margin_deg is not None:
         guard = CommandLimits(names, bounds, args.command_margin_deg)
     data = mujoco.MjData(model)
-    substeps = round(control_dt / model.opt.timestep)
+    substeps = physics_substeps(control_dt, model.opt.timestep)
     specs = joint_specs()
     servos = joint_servos()
     params = [servos[n][1] for n in names]

@@ -16,6 +16,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from sim.motion.replay_telemetry import physics_substeps  # noqa: E402
+
 # Use the replay's 20 cm body-error scale for absolute travel as well.
 # A small pelvis-relative error alone can hide a missed sidestep.
 MAX_TRAVEL_ERROR_CM = 20.0
@@ -49,12 +51,7 @@ def check_pose_samples(clips, poses, control_dt, physics_dt):
     """Require the initial pose and every substep for each control interval."""
     import numpy as np
 
-    if not all(math.isfinite(t) and t > 0 for t in (control_dt, physics_dt)):
-        raise ValueError("invalid replay timing")
-    # Match replay_mujoco's rounding of the ONNX controller period.
-    substeps = round(control_dt / physics_dt)
-    if substeps < 1:
-        raise ValueError("no physics samples per control step")
+    substeps = physics_substeps(control_dt, physics_dt)
     for clip in clips:
         if clip["status"] in ("missing", "extra", "incomplete"):
             continue  # already rejected by check_frames

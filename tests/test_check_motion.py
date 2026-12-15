@@ -67,3 +67,9 @@ def test_physics_samples_include_each_substep_and_the_initial_pose(tmp_path):
         check(16, fps=500)
     with pytest.raises(ValueError, match="timing"):
         check_pose_samples(clips, tmp_path, control_dt=float("nan"), physics_dt=0.004)
+    # Matching the rounded frame count would hide drift between simulated
+    # time and policy timestamps. A float32 period at 50 Hz is still valid.
+    check(16)
+    check_pose_samples(clips, tmp_path, control_dt=float(np.float32(0.02)), physics_dt=0.004)
+    with pytest.raises(ValueError, match="whole number"):
+        check_pose_samples(clips, tmp_path, control_dt=1 / 60, physics_dt=0.002)

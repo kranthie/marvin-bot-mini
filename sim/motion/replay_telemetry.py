@@ -1,9 +1,20 @@
 """Per-joint drive measurements for the intervals leading up to each replay pose."""
 
 import hashlib
+import math
 from pathlib import Path
 
 import numpy as np
+
+
+def physics_substeps(control_dt, physics_dt):
+    """Keep simulated time aligned with the policy and recorded motion timestamps."""
+    if not all(math.isfinite(t) and t > 0 for t in (control_dt, physics_dt)):
+        raise ValueError("invalid replay timing")
+    steps = round(control_dt / physics_dt)
+    if steps < 1 or not math.isclose(steps * physics_dt, control_dt, rel_tol=1e-6):
+        raise ValueError("control period must span a whole number of physics steps")
+    return steps
 
 
 def skill_name(path):
