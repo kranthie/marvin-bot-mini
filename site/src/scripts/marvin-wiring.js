@@ -93,12 +93,13 @@ export function createWiring(routes = [], links) {
     }
     if (changed.size) for (const c of cables) c.update(changed);
   }
-  function show({visible = true, kind = 'all', highlight = false, opacity = 1, selected = null} = {}) {
+  function show({visible = true, kind = 'all', highlight = false, opacity = 1, selected = null, color = null} = {}) {
     for (const m of meshes) {
       const type = m.userData.route.kind;
       m.visible = visible && (kind === 'all' || kind === type);
       const mat = m.material;
-      mat.color.set(wireTypes[type].color).multiplyScalar(highlight ? 1 : 0.7);
+      if (color !== null) mat.color.set(color);
+      else mat.color.set(wireTypes[type].color).multiplyScalar(highlight ? 1 : 0.7);
       mat.emissive.copy(mat.color).multiplyScalar(m === selected ? 0.9 : highlight ? 0.26 : 0);
       setOpacity(mat, opacity);
     }

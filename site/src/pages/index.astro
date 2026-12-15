@@ -65,7 +65,8 @@ const phases = [
     </div>
     <div class="motion" hidden id="motion">
       <button id="playMotion" type="button">Pause</button>
-      <span>Scripted loop · <strong id="skillName">Wave</strong></span>
+      <label for="skillName">Scripted loop</label>
+      <select id="skillName" aria-label="Choose a scripted skill"></select>
     </div>
   </div>
   <div class="looks" id="looks" hidden role="group" aria-label="How to show the model">
@@ -102,13 +103,15 @@ const phases = [
 
 <script>
   import { mountMarvin } from '../scripts/marvin-viewer.js';
+  import { SKILL_NAMES } from '../scripts/marvin-showcase.js';
   const host = document.getElementById('viewer')!;
   const model = document.createElement('script');
   model.src = host.dataset.model!;
   model.onload = () => {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const play = document.getElementById('playMotion')!;
-    const skill = document.getElementById('skillName')!;
+    const skill = document.getElementById('skillName') as HTMLSelectElement;
+    for (const name of SKILL_NAMES) skill.add(new Option(name, name));
     let running = !reduced.matches;
     const updatePlay = (active: boolean) => {
       running = active;
@@ -117,16 +120,17 @@ const phases = [
     };
     const viewer = mountMarvin(host, {
       look: 'shells', animate: 'showcase', paused: reduced.matches, rotate: false, target: 0.31,
-      dist: 1.32, camera: 'iso', zoom: false, offsetX: 0.2,
-      onMotionChange: updatePlay, onSkill: (label: string) => { skill.textContent = label; },
+      dist: 1.32, camera: 'iso', zoom: false, offsetX: 0.225, wireColor: 0x101010,
+      onMotionChange: updatePlay, onSkill: (label: string) => { skill.value = label; },
     });
     if (!viewer) return;
     updatePlay(running);
     document.getElementById('motion')!.hidden = false;
     play.addEventListener('click', () => viewer.setMotion(!running));
+    skill.addEventListener('change', () => viewer.selectSkill(skill.value));
     reduced.addEventListener('change', () => { if (reduced.matches) viewer.setMotion(false); });
     host.querySelector('img')!.hidden = true;
-    host.setAttribute('aria-label', 'Interactive 3-D model of Marvin Bot Mini. Drag to turn and pause.');
+    host.setAttribute('aria-label', 'Interactive 3-D model of Marvin Bot Mini. Drag to rotate. Use the playback button to pause or resume.');
     const looks = document.getElementById('looks')!;
     looks.hidden = false;
     const inspect = document.getElementById('inspect') as HTMLAnchorElement;
@@ -139,6 +143,7 @@ const phases = [
         other.setAttribute('aria-pressed', String(other === button));
       });
       const look = button.dataset.l!;
+      host.dataset.look = look;
       viewer.setLook(look);
       inspect.href = modelPage + (presets[look] ? '#view=' + presets[look] : '');
       inspect.textContent = look === 'wiring' ? 'Filter the 36 cable routes →' : 'Inspect parts and pose the robot →';
@@ -155,16 +160,21 @@ const phases = [
   nav.top { position:fixed; top:0; left:0; right:0; z-index:5; display:flex; align-items:center; gap:22px; padding:14px 28px; font-size:14px; background:linear-gradient(#07090cdd,#07090c00); }
   nav.top .brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:16px; text-decoration:none; color:var(--text); }
   nav.top .sp { flex:1; } nav.top a { text-decoration:none; color:var(--muted); } nav.top a:hover { color:var(--text); }
-  .hero { position:relative; height:100vh; min-height:640px; }
-  .viewer { position:absolute; inset:32px 0 134px; background:radial-gradient(ellipse 42% 65% at 70% 48%, #273442 0%, #10171e 50%, transparent 100%); }
-  .poster { position:absolute; left:70%; top:50%; transform:translate(-50%, -50%); width:42%; height:84%; object-fit:contain; }
+  .hero { position:relative; height:min(100vh, max(72vw, 710px)); min-height:640px; }
+  .viewer { position:absolute; inset:32px 0 134px; background:radial-gradient(ellipse 42% 65% at 72.5% 48%, #273442 0%, #10171e 50%, transparent 100%);
+    mask-image:linear-gradient(transparent, black 7%, black 94%, transparent); }
+  @media (min-width:861px) {
+    .viewer canvas { mask-image:linear-gradient(to right, transparent 35%, black 49%); }
+  }
+  .viewer[data-look="wiring"] { background:radial-gradient(ellipse 30% 78% at 72.5% 48%, #81909c, #435160 49%, transparent 88%); }
+  .poster { position:absolute; left:72.5%; top:50%; transform:translate(-50%, -50%); width:42%; height:84%; object-fit:contain; }
   .looks[hidden], .poster[hidden] { display:none; }
   .vmsg { position:absolute; right:6vw; bottom:150px; color:var(--muted); background:var(--bg); padding:4px 12px; font-size:13px; }
   .copy { position:absolute; left:6vw; top:calc(50% - 65px); transform:translateY(-50%); width:min(40vw,510px); z-index:2; pointer-events:none; }
   .motion:not([hidden]) { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-top:22px; color:#b0becc; font-size:14px; }
-  .motion button { background:#18222e; color:var(--text); border:1px solid #394959; font:inherit; padding:8px 12px; border-radius:8px; min-width:84px; cursor:pointer; }
-  .motion strong { color:var(--text); font-weight:550; }
-  .motion button:hover, .looks button:hover { color:var(--accent); }
+  .motion button, .motion select { background:#18222e; color:var(--text); border:1px solid #394959; font:inherit; padding:8px 12px; border-radius:8px; min-width:84px; cursor:pointer; }
+  .motion select { color-scheme:dark; padding:7px 8px; }
+  .motion button:hover, .motion select:hover, .looks button:hover { color:var(--accent); }
   .copy * { pointer-events:auto; }
   .pill { display:inline-block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); border:1px solid #5a4220; border-radius:99px; padding:3px 12px; }
   h1 { font-size:clamp(40px,6vw,76px); line-height:1.02; margin:.25em 0 .2em; font-weight:800; letter-spacing:-.02em; }
@@ -208,6 +218,7 @@ const phases = [
     .copy p { font-size:16px; margin:12px 0; }
     .cta, .motion:not([hidden]) { margin-top:12px; }
     .viewer { position:relative; inset:auto; height:clamp(300px,43svh,500px); order:1; background:radial-gradient(ellipse at center, #273442, transparent 70%); }
+    .viewer[data-look="wiring"] { background:radial-gradient(ellipse 55% 76% at center, #81909c, #435160 49%, transparent 88%); }
     .poster { left:50%; width:100%; height:100%; }
     .vmsg { bottom:0; right:0; }
     .looks, .explore, .stats { position:static; transform:none; }
@@ -221,6 +232,8 @@ const phases = [
     nav.top .brand { flex-basis:100%; }
     nav.top .sp { display:none; }
     .hero { padding-top:14px; }
+    .motion:not([hidden]) { gap:8px; }
+    .motion select, .motion button { padding:7px; }
     .cta { gap:8px; }
     .cta a { padding:9px; font-size:14px; }
   }

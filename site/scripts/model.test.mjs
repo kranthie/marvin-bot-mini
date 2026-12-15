@@ -20,6 +20,10 @@ test('wiring filters share the fitted routes and stay attached through a pose ch
   const wires = createWiring(model.wiring, links);
   wires.update();
   assert.equal(wires.meshes.length, 36);
+  wires.show({color:0x101010});
+  assert.ok(wires.meshes.every(m => m.material.color.getHex() === 0x101010 && m.material.emissive.getHex() === 0));
+  wires.show({highlight:true});
+  assert.equal(new Set(wires.meshes.map(m => m.material.color.getHex())).size, 4);
   for (const [kind, count] of Object.entries({servo:27, power:3, signal:5, ribbon:1, all:36})) {
     wires.show({kind});
     assert.equal(wires.meshes.filter(m => m.visible).length, count);

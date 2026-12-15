@@ -33,9 +33,13 @@ run `npm test`, the build and the link check after updating the lockfile.
   no simulated mass. The Pages workflow regenerates the model on every deploy.
 - **Wiring links** open the model at `/marvin-bot-mini/model/#view=wiring`.
   Use `&wire=servo`, `&wire=power`, `&wire=signal` or `&wire=ribbon` to isolate a group.
-- **Home animation** uses a scripted 20-second sequence and starts paused when the
-  visitor prefers reduced motion. The simulation gallery contains the separate
-  reference comparisons. The site tests sample the scripted loop at 120 Hz.
+- **Home animation** loops seven scripted skills over 35 seconds. Select a skill to jump
+  to it. Dragging or clicking the robot keeps playback running. The loop starts paused
+  for reduced motion, and selecting a skill while paused shows its middle pose.
+  The walking camera tracks the pelvis, with the grid moving under the planted foot.
+  The home page uses black cable jackets. The model page keeps the four route colours.
+  The site tests sample the loop at 120 Hz. See the simulation gallery for reference
+  comparisons.
 - **The link-preview card:** `scripts/social-card.html` draws the finished robot with the site's
   viewer; its header comment gives the headless-browser commands that render
   `public/social-card.png` (GitHub's Social preview, 1280×640) and `public/og-image.png` (the

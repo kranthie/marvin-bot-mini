@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createWiring } from './marvin-wiring.js';
-import { showcase } from './marvin-showcase.js';
+import { showcase, SKILL_DURATION, SKILL_NAMES } from './marvin-showcase.js';
 import { codeColour, decodeBin, partGeometry, partMaterial, renderOnDemand, setOpacity, setupLighting, shadowFloor } from './marvin-render.js';
 
 export function mountMarvin(host, opts = {}) {
@@ -22,7 +22,8 @@ export function mountMarvin(host, opts = {}) {
   const controls = new OrbitControls(camera, renderer.domElement); controls.target.set(0, 0, o.target); controls.enableDamping = true;
   controls.autoRotate = o.rotate && !o.paused; controls.autoRotateSpeed = 0.8; controls.enableZoom = o.zoom !== false;
   setupLighting(renderer, scene); scene.add(shadowFloor());
-  if (o.grid !== false) { const g = new THREE.GridHelper(2.4, 24, 0x2a3340, 0x1b222b); g.rotation.x = Math.PI / 2; g.material.transparent = true; g.material.opacity = 0.6; scene.add(g); }
+  const grid = o.grid === false ? null : new THREE.GridHelper(3.2, 32, 0x1b222b, 0x1b222b);
+  if (grid) { grid.rotation.x = Math.PI / 2; grid.material.transparent = true; grid.material.opacity = 0.6; scene.add(grid); }
 
   const linkG = {}, J = {}, base = new THREE.Group(); scene.add(base);
   for (const n of new Set([M.root, ...M.joints.map(j => j.child)])) linkG[n] = new THREE.Group();
@@ -53,7 +54,8 @@ export function mountMarvin(host, opts = {}) {
   const XR = {motors:['actuator'], electronics:['electronics', 'sensors', 'compute', 'battery'], wiring:[]};
   function setLook(look) {
     o.look = look;
-    wiring.show({visible: look !== 'motors', highlight: look === 'wiring' || look === 'electronics'});
+    if (grid) grid.material.opacity = look === 'wiring' ? 0.15 : 0.6;
+    wiring.show({visible: look !== 'motors', color: o.wireColor});
     for (const m of meshes) {
       const p = m.userData.p, mat = m.material;
       m.visible = p.cat !== 'cover' || look === 'shells'; m.castShadow = !(XR[look] && !XR[look].includes(p.cat));
@@ -74,13 +76,21 @@ export function mountMarvin(host, opts = {}) {
   setCam(o.camera);
   const resize = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h;
-    if (o.offsetX && w > 860) camera.setViewOffset(w, h, -w * o.offsetX, 0, w, h); else camera.clearViewOffset(); camera.updateProjectionMatrix(); };
+    // Allow space for the full arm span, including when rotated to face front.
+    if (o.offsetX) camera.zoom = Math.min(1, (w > 860 ? 0.49 : 0.96) * w / h);
+    if (o.offsetX && w > 860) camera.setViewOffset(w, h, -w * o.offsetX, 0, w, h);
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+  };
   const groundedZ = base.position.z;
   let motion = !o.paused && (o.rotate || o.animate !== 'none'), time = 0, skill;
   function frame(now, dt) {
     if (motion) time += Math.min(0.2, dt);
     if (o.animate === 'showcase') {
-      const {q, offset, label} = showcase(time, M);
+      const {q, offset, label, travel = 0} = showcase(time, M);
+      // The camera tracks the walker. Move the ground by the same distance
+      // as the support foot, wrapping on the grid's 100 mm spacing.
+      if (grid) grid.position.x = -(travel % 0.1);
       pose(q);
       base.position.set(...offset);
       base.position.z += groundedZ;
@@ -102,8 +112,14 @@ export function mountMarvin(host, opts = {}) {
     o.onMotionChange?.(active);
     loop.request();
   }
-  renderer.domElement.addEventListener('pointerdown', () => setMotion(false));
+  function selectSkill(name) {
+    const index = SKILL_NAMES.indexOf(name);
+    if (index < 0 || o.animate !== 'showcase') return;
+    // Show a representative pose when paused, without enabling motion.
+    time = (index + (motion ? 0 : 0.5)) * SKILL_DURATION;
+    loop.request();
+  }
   const destroy = () => { loop.dispose(); controls.dispose(); renderer.dispose(); renderer.domElement.remove();
     scene.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); };
-  return {setLook:look => { setLook(look); loop.request(); }, setMotion, setAnim:a => { o.animate = a; loop.request(); }, setCam, destroy};
+  return {setLook:look => { setLook(look); loop.request(); }, setMotion, selectSkill, setAnim:a => { o.animate = a; loop.request(); }, setCam, destroy};
 }
