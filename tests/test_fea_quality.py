@@ -69,7 +69,7 @@ def _run_cases(monkeypatch, raw_peak, where=False):
             self.raw = np.array([2e5, 7.0, raw_peak if moment else 8.0])
             return np.array([99.0, 4.0 if moment else 5.0, 3.0]), np.array([True, False, False])
 
-    monkeypatch.setattr(fea, "Model", lambda group, size: Model())
+    monkeypatch.setattr(fea, "Model", lambda group, size, separate: Model())
     part = SimpleNamespace(extra={}, name="bracket", material="petg_black")
     cases = [("hand", [], [], 1, 0, None), ("torque", [], [], 0, 1, None)]
     return fea.check("link", [part], cases, SimpleNamespace(size=2, where=where, check=True))

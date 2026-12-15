@@ -130,30 +130,51 @@ def _oriented_tets(nodes: np.ndarray, tets: np.ndarray) -> np.ndarray:
     return np.where((vol < 0)[:, None], tets[:, [0, 2, 1, 3]], tets)
 
 
+def separate_meshes(parts, size):
+    """Mesh prints independently so coincident faces share no nodes or stiffness."""
+    points, cells, owners = [], [], []
+    offset = 0
+    for i, part in enumerate(parts):
+        nodes, tets = mesh_solid(part.solid, size)
+        points.append(nodes)
+        cells.append(tets + offset)
+        owners.append(np.full(len(tets), i, dtype=int))
+        offset += len(nodes)
+    return np.vstack(points), np.vstack(cells), np.concatenate(owners)
+
+
 class Model:
     """A meshed solid ready for load cases: P2 tetrahedra, linear elastic. `solid` is one
     manifold3d solid of one material, or a list of parts (cad.lib.Part, bonded, each with its own
-    material); `owner` then says which part each element lies in."""
+    material); `owner` then says which part each element lies in. With
+    `separate=True` only the interface constraints connect the prints."""
 
-    def __init__(self, solid, material: str | None = None, size: float = 3.0):
+    def __init__(self, solid, material: str | None = None, size: float = 3.0, *, separate=False):
         import skfem  # noqa: PLC0415
         from skfem.helpers import ddot, sym_grad, trace  # noqa: PLC0415
 
         parts = solid if isinstance(solid, list) else None
-        whole = solid
-        if parts:
+        self.separate = separate
+        if separate:
+            if not parts:
+                raise AnalysisError("separate meshing requires a list of prints")
+            nodes, tets, self.owner = separate_meshes(parts, size)
+        elif parts:
             # a part bolted on by its ends may carry a solid for this check that reaches into the
             # parts it bolts to (cad.mounts.cage): faces that only touch don't always mesh as one
             whole = parts[0].solid
             for q in parts[1:]:
                 whole = whole + q.solid
-        nodes, tets = mesh_solid(whole, size)
+            nodes, tets = mesh_solid(whole, size)
+        else:
+            nodes, tets = mesh_solid(solid, size)
         self.mesh = skfem.MeshTet(nodes.T, tets.T).with_boundaries({})
         self.element = skfem.ElementVector(skfem.ElementTetP2())
         self.basis = skfem.Basis(self.mesh, self.element, intorder=2)
         n = self.mesh.t.shape[1]
         if parts:
-            self.owner = owners(self, parts)
+            if not separate:
+                self.owner = owners(self, parts)
             mats = [q.material for q in parts]
             e = np.array([E_MPA[mats[k]] for k in self.owner])
             nu = np.array([NU[mats[k]] for k in self.owner])
@@ -189,6 +210,8 @@ class Model:
         g = coo_matrix((np.ones(len(rows)), (rows, cols)), shape=(self.mesh.p.shape[1],) * 2)
         _, self.node_piece = connected_components(g, directed=False)
         self.piece = self.node_piece[t[0]]
+        if separate and len(np.unique(self.piece)) != len(parts):
+            raise AnalysisError("expected one connected mesh per separate print")
 
     def _patch_dofs(self, patches: list[Patch]):
         mask = np.zeros(len(self.facets), bool)
@@ -203,7 +226,8 @@ class Model:
         """Displacement for a force (N) and moment (N·mm, about the point `about`) carried into
         the loaded patches and out through the held ones. The loaded patches are tied together
         as one rigid body (the next link, bolted to them), so the structure's stiffness decides
-        how the load shares between them; the held ones are fixed. Returns (von Mises per element
+        how the load shares between them. In separate-print models only, the
+        held follower is free to spin. Returns (von Mises per element
         MPa, mask of the elements touching a held or loaded patch)."""
         from scipy.sparse import coo_matrix, identity  # noqa: PLC0415
 
@@ -214,6 +238,12 @@ class Model:
         held_nodes = self.mesh.facets[:, self.facets[hmask]].ravel()
         held_pieces = np.unique(self.node_piece[held_nodes])
         self.floating = ~np.isin(self.piece, held_pieces)
+        if self.separate:
+            load_nodes = self.mesh.facets[:, self.facets[lmask]].ravel()
+            if self.floating.any() or len(np.unique(self.node_piece[load_nodes])) != len(
+                held_pieces
+            ):
+                raise AnalysisError("each separate print needs both support and load patches")
         fix = [np.unique(hd.ravel())]
         if self.floating.any():
             fix.append(self.basis.get_dofs(elements=np.nonzero(self.floating)[0]).flatten())
@@ -221,7 +251,10 @@ class Model:
         ld = ld[~np.isin(ld[:, 0], fixed)]
         if not len(ld):
             raise ValueError("the loaded patch is on a piece that isn't attached")
+        bearings = [p for p in held if p.role == "bearing"] if self.separate else []
         if not all(p.rigid for p in loaded):
+            if bearings:
+                raise AnalysisError("a free follower needs a rigid loaded interface")
             return self._solve_spread(fixed, ld, hmask | lmask, force, moment, about)
         n = self.K.shape[0]
         free = np.setdiff1d(np.arange(n), np.concatenate([fixed, ld.ravel()]))
@@ -245,14 +278,28 @@ class Model:
                 rows += [ld[:, k]]
                 cols += [np.full(len(r), m + 3 + j)]
                 vals += [lever[k][j]]
+        # Constrain the centre, translation and tilt of each bearing, but
+        # let it rotate about its shaft with no generalized external moment.
+        # The drive horn alone must react shaft torque through the assembly.
+        for j, patch in enumerate(bearings):
+            dofs, _ = self._patch_dofs([patch])
+            points = self.basis.doflocs[:, dofs[:, 0]].T
+            axis = np.asarray(patch.axis, dtype=float)
+            turn = np.cross(axis / np.linalg.norm(axis), points - patch.centre)
+            if not np.isfinite(turn).all() or not np.any(turn):
+                raise AnalysisError("missing follower bearing surface")
+            rows.append(dofs.ravel())
+            cols.append(np.full(dofs.size, m + 6 + j))
+            vals.append(turn.ravel())
+        ndof = m + 6 + len(bearings)
         P = coo_matrix(
-            (np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(n, m + 6)
+            (np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(n, ndof)
         ).tocsr()
-        a = (P.T @ self.K @ P).tocsr() + 1e-12 * identity(m + 6, format="csr")
+        a = (P.T @ self.K @ P).tocsr() + 1e-12 * identity(ndof, format="csr")
         m_c = np.asarray(moment, float) + np.cross(np.asarray(about, float) - c, force)
-        rhs = np.zeros(m + 6)
+        rhs = np.zeros(ndof)
         rhs[m : m + 3] = force
-        rhs[m + 3 :] = m_c
+        rhs[m + 3 : m + 6] = m_c
         u = P @ self._direct(a, rhs)
         return self._report(u, hmask | lmask)
 
@@ -312,7 +359,16 @@ class Model:
 
         c = self.centroids()
         if not hasattr(self, "_nbr"):
-            depth = cKDTree(self.fc).query(c)[0]
+            separate = getattr(self, "separate", False)
+            if separate:
+                # Keep both depth estimates and averaging on the same print.
+                facet_piece = self.node_piece[self.mesh.facets[0, self.facets]]
+                depth = np.empty(len(c))
+                for piece in np.unique(self.piece):
+                    idx = self.piece == piece
+                    depth[idx] = cKDTree(self.fc[facet_piece == piece]).query(c[idx])[0]
+            else:
+                depth = cKDTree(self.fc).query(c)[0]
             vol = self.volumes()
             tree = cKDTree(c)
             pairs = tree.count_neighbors(tree, radius)
@@ -325,6 +381,8 @@ class Model:
             self._nbr = [
                 (np.asarray(n)[np.abs(depth[n] - depth[i]) < depth_tol]) for i, n in enumerate(nbr)
             ]
+            if separate:
+                self._nbr = [n[self.piece[n] == self.piece[i]] for i, n in enumerate(self._nbr)]
             self._vol = vol
         self.raw = vm
         w = self._vol if skip is None else np.where(skip, 0.0, self._vol)
@@ -496,13 +554,13 @@ def cases(link: str, group: list, mass: float, peak: dict, joints: dict, origin:
     return [c for c in out if c[3] is not None]
 
 
-def check(name: str, group: list, todo: list, args) -> float:
+def check(name: str, group: list, todo: list, args, *, separate=False) -> float:
     """Solve a link's load cases; print each part's worst; return the lowest safety factor."""
     worst_sf = np.inf
     if not todo:
         print(f"{name:30} (no load cases)")
         return worst_sf
-    model = Model(group, size=args.size)
+    model = Model(group, size=args.size, separate=separate)
     own = model.owner
     centres = model.centroids()
     patches: dict = {}
@@ -531,7 +589,7 @@ def check(name: str, group: list, todo: list, args) -> float:
         try:
             vm, near = model.solve(hp, lp, force, moment, about)
         except ValueError as e:
-            if args.check:
+            if args.check or separate:
                 raise AnalysisError(f"{case} could not be solved ({e})") from e
             print(f"{name:30} {case}: skipped ({e})")
             continue
