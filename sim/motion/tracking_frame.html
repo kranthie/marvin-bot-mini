@@ -386,8 +386,10 @@
         }
 
         el("title").textContent = nice(summary.skill);
-        if (summary.controller === "deep_stance" || summary.controller === "guarded_policy") {
-          const label = summary.controller === "deep_stance" ? "Deep stance" : "Guarded policy";
+        const labels = {deep_stance: "Deep stance", guarded_policy: "Guarded policy",
+                        planted_gesture: "Planted gesture", assisted_arms: "Assisted arms"};
+        if (Object.hasOwn(labels,summary.controller)) {
+          const label = labels[summary.controller];
           for (const node of document.querySelectorAll(".replayLabel")) node.textContent = label;
         }
         document.title = nice(summary.skill) + " · Frame inspection";
@@ -434,7 +436,7 @@
               [low, high] = drive.limits[j];
             if (drive.policy) {
               values.push([
-                summary.controller === "deep_stance" ? "Policy output (unused)" : "Policy output",
+                ["deep_stance","planted_gesture"].includes(summary.controller) ? "Policy output (unused)" : "Policy output",
                 num(drive.policy[frameIndex][j], "°"),
               ]);
             }

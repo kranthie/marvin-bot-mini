@@ -6,6 +6,32 @@ from pathlib import Path
 import numpy as np
 
 
+def skill_name(path):
+    """Share labels between pose filenames and review rows, retaining the index separately."""
+    stem = Path(path).stem.split("__")[0]
+    return stem.removeprefix("soma_").removeprefix("proto_").split("_keypoints")[0]
+
+
+def library_rng(seed, reference, clip, control_dt, joints):
+    """Seek the full-library sensor stream to the start of one packaged motion.
+
+    MotionPlayer includes both endpoints and rounds each resampled clip length
+    separately. Every frame, including the terminal one, draws float64 uniforms
+    for position, velocity and three angular rates. Each consumes one PCG64 word.
+    The IMU uses its own per-clip generator.
+    """
+    counts, periods = reference["motion_num_frames"], reference["motion_dt"]
+    if not 0 <= clip < len(counts):
+        raise ValueError("clip index outside motion library")
+    frames = sum(
+        max(1, round((int(n) - 1) * float(dt) / control_dt) + 1)
+        for n, dt in zip(counts[:clip], periods[:clip], strict=True)
+    )
+    rng = np.random.default_rng(seed)
+    rng.bit_generator.advance(frames * (2 * joints + 3))
+    return rng
+
+
 def file_sha256(path):
     digest = hashlib.sha256()
     with Path(path).open("rb") as source:

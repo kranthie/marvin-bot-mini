@@ -50,6 +50,7 @@ class Forecast:
 def guard(gap_mm=30, delay_s=0.01):
     # Deliberately use a different command order from the kinematic model.
     names = ["right_hip_roll", "left_ankle_roll", "elbow", "left_hip_roll", "right_ankle_roll"]
+    names.extend(["left_hip_pitch", "right_hip_pitch"])
     bounds = np.deg2rad(np.tile([-15, 15], (len(names), 1)))
     return FootClearance(names, bounds, Forecast(gap_mm, delay_s))
 
@@ -103,3 +104,101 @@ def test_longer_delay_triggers_earlier_braking():
     vel = np.array([0, 0.4, 0, 0, 0])
     assert guard(delay_s=0)(goal, pos, vel)[1] == pytest.approx(goal[1])
     assert guard(delay_s=0.02)(goal, pos, vel)[1] < goal[1]
+
+
+class Sidestep:
+    """The pelvis faces world +y. World -x points to its left."""
+
+    total_frames = 3
+    bodies = ["right_foot_link", "pelvis", "left_foot_link"]
+
+    def __init__(self, travel=(-0.5, 0), width=0.04, turn=False):
+        self.travel = np.array(travel)
+        self.width = width
+        self.turn = turn
+
+    def get_state_at_frame(self, k):
+        pos = np.zeros((3, 3))
+        pos[:, :2] = self.travel * k / 2
+        width = self.width if k == 1 else 0.10
+        pos[[0, 2], 0] += [width / 2, -width / 2]
+        rot = np.zeros((3, 4))
+        rot[1, 2:] = [0, 1] if self.turn and k == 2 else np.sqrt(0.5)
+        return {"body_pos": pos, "body_rot": rot}
+
+
+@pytest.mark.parametrize("travel", [(-0.5, 0.1), (0.5, -0.1)])
+def test_close_sidestep_keeps_weight_shift_and_bounds_correction(travel):
+    avoid = guard(gap_mm=60)
+    q = np.deg2rad([3, 0, 0, -3, 0])
+    zero = np.zeros_like(q)
+    hips = [0, 3]
+    # The normal guard has no reason to act at this distance.
+    np.testing.assert_array_equal(avoid(q, q, zero)[hips], q[hips])
+    avoid.set_reference(Sidestep(travel), Sidestep.bodies)
+    corrected = avoid(q, q, zero)
+    np.testing.assert_allclose(np.rad2deg(corrected[hips]), [3.75, -2.25])
+    assert corrected[2] == 0.33
+    for angle, expected in [(-4, -1.5), (2, 2)]:
+        q[hips] = np.deg2rad(angle)
+        np.testing.assert_allclose(np.rad2deg(avoid(q, q, zero)[hips]), expected)
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        Sidestep((0, 0.5)),
+        Sidestep((-0.5, 0.35)),
+        Sidestep((-0.1, 0)),
+        Sidestep(width=0.09),
+        Sidestep(turn=True),
+    ],
+)
+def test_next_reference_resets_sidestep_control(other):
+    avoid = guard()
+    q = np.zeros(5)
+    avoid.set_reference(Sidestep(width=-0.01), Sidestep.bodies)
+    assert avoid.close_sidestep
+    avoid.set_reference(other, Sidestep.bodies)
+    assert not avoid.close_sidestep
+    assert not avoid(q, q, q)[[0, 3]].any()
+
+
+def test_sidestep_correction_does_not_stack_with_geometric_guard():
+    avoid = guard(gap_mm=3)
+    avoid.set_reference(Sidestep(), Sidestep.bodies)
+    q = np.zeros(5)
+    correction = np.rad2deg(avoid(q, q, q)[[0, 3]])
+    np.testing.assert_allclose(correction, 1.5)
+
+
+@pytest.mark.parametrize("sign, trailing", [(-1, 1), (1, 0)])
+def test_sidestep_recovery_pushes_the_trailing_leg_in_the_start_heading(sign, trailing):
+    # Here the initial forward direction is +Y, so leftward travel is -X.
+    avoid = guard()
+    avoid.set_reference(Sidestep((sign * 0.5, 0)), Sidestep.bodies)
+    q = np.deg2rad([6, 2, 3, 6, 1, 0, 0])
+    before = q.copy()
+    result = avoid.recover_travel(q, np.array([sign * 0.4, 0.0]))
+    change = np.rad2deg(result - q)
+    expected = np.zeros(7)
+    expected[[3, 0][trailing]] = 4.0
+    expected[[5, 6]] = [1.5 * sign, -1.5 * sign]
+    np.testing.assert_allclose(change, expected)
+    np.testing.assert_array_equal(q, before)
+    # Half the lag ramp and half the hip opening produce one quarter of the push.
+    half = q / 2
+    result = avoid.recover_travel(half, np.array([sign * 0.12, 0.0]))
+    np.testing.assert_allclose(np.rad2deg(result - half), expected / 4)
+
+
+def test_sidestep_recovery_ignores_cross_track_error_overshoot_and_closed_legs():
+    avoid = guard()
+    q = np.deg2rad([6, 0, 0, 6, 0, 0, 0])
+    avoid.set_reference(Sidestep(), Sidestep.bodies)
+    for error in ([0, 1], [0.25, 0], [-0.09, 1]):
+        np.testing.assert_array_equal(avoid.recover_travel(q, np.array(error)), q)
+    lag = np.array([-0.2, 0])
+    np.testing.assert_array_equal(avoid.recover_travel(-q, lag), -q)
+    avoid.set_reference(Sidestep(width=0.10), Sidestep.bodies)
+    np.testing.assert_array_equal(avoid.recover_travel(q, lag), q)

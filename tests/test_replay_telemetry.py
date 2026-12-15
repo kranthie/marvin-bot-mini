@@ -6,8 +6,30 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sim.motion.replay_telemetry import DriveTrace, TorqueBursts  # noqa: E402
+from sim.motion.replay_telemetry import DriveTrace, TorqueBursts, library_rng, skill_name  # noqa: E402
 from sim.servo_model import ServoParams  # noqa: E402
+
+
+def test_replay_and_inspection_labels_for_custom_motion_files():
+    assert skill_name("custom/sidestep.pt") == "sidestep"
+    assert skill_name("proto_side_left__take2.pt") == "side_left"
+    assert skill_name("folder/soma_wave_keypoints__5") == "wave"
+
+
+def test_subset_noise_reproduces_full_stream_even_with_reversed_clip_order():
+    # Resampled frame counts differ from source counts. Include a single pose
+    # and both round-to-even cases to check the endpoint convention.
+    source = {"motion_num_frames": [1, 6, 8, 285], "motion_dt": [0.02, 0.01, 0.01, 1 / 30]}
+    seed, joints = 14, 27
+
+    def frame(rng):
+        return np.r_[rng.uniform(-1, 1, joints), rng.uniform(-1, 1, joints), rng.uniform(-1, 1, 3)]
+
+    full = np.random.default_rng(seed)
+    expected = [[frame(full) for _ in range(n)] for n in (1, 3, 5, 474)]
+    for i in (3, 2, 0, 1, 3):
+        rng = library_rng(seed, source, i, 0.02, joints)
+        np.testing.assert_array_equal([frame(rng) for _ in expected[i]], expected[i])
 
 
 def test_peak_limit_counts_both_directions_and_separate_bursts():

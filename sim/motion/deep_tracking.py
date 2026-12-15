@@ -165,8 +165,42 @@ def servo_plan(model, poses, feet, control_dt, voltage, delay_s, names):
     return goals, velocity[:, 3:6]
 
 
-def stance_trajectory(model, names, bodies, player, control_dt):
-    """Return the fitted reference poses and support IDs for eligible clips."""
+def planted_gesture(pos, feet):
+    """Reject travel, stepping, a raised foot or a large change of stance.
+
+    Some fitted gestures have up to 4 cm of common foot drift. Check height
+    on each foot separately so small differences between sole heights are OK.
+    """
+    stance = feet[:, 0, :2] - feet[:, 1, :2]
+    return bool(
+        len(pos) >= 3
+        and feet[:, :, 2].min() > 0.02
+        and feet[:, :, 2].max() < 0.044
+        and np.ptp(feet[:, :, 2], axis=0).max() < 0.008
+        and np.linalg.norm(feet[:, :, :2] - feet[:1, :, :2], axis=2).max() < 0.05
+        and np.linalg.norm(stance - stance[:1], axis=1).max() < 0.08
+        and np.linalg.norm(pos[:, :2] - pos[:1, :2], axis=1).max() < 0.09
+    )
+
+
+def rate_envelope(angles, step):
+    """Center a prerecorded path between its upper and lower rate envelopes.
+
+    A forward sweep propagates past limits and a backward sweep anticipates
+    reversals. The midpoint bounds speed without changing a feasible path.
+    """
+    if not np.isfinite(step) or step <= 0:
+        raise ValueError("expected a positive finite step")
+    upper = np.asarray(angles, dtype=float).copy()
+    lower = upper.copy()
+    for seq in (range(1, len(upper)), range(len(upper) - 2, -1, -1)):
+        for i in seq:
+            upper[i] = min(upper[i], upper[i - seq.step] + step)
+            lower[i] = max(lower[i], lower[i - seq.step] - step)
+    return (upper + lower) / 2
+
+
+def _reference(names, bodies, player):
     frames = [player.get_state_at_frame(k) for k in range(player.total_frames)]
     pos = np.stack([frame["body_pos"] for frame in frames]).astype(float)
     angles = np.stack([frame["dof_pos"] for frame in frames]).astype(float)
@@ -174,41 +208,119 @@ def stance_trajectory(model, names, bodies, player, control_dt):
     pelvis = bodies.index("pelvis")
     foot_names = [f"{side}_foot_link" for side in _SIDES]
     indices = [bodies.index(name) for name in foot_names]
-    if not deep_stance(pos[:, pelvis, 2], pos[:, indices], angles[:, knees]):
-        return None
+    feet = pos[:, indices]
+    deep = deep_stance(pos[:, pelvis, 2], feet, angles[:, knees])
+    return frames, pos[:, pelvis], feet, angles, deep
 
+
+def _fit(model, names, bodies, control_dt, reference):
+    frames, root, foot_pos, angles, _ = reference
+    pelvis = bodies.index("pelvis")
+    foot_names = [f"{side}_foot_link" for side in _SIDES]
+    indices = [bodies.index(name) for name in foot_names]
     hinges = [model.joint(n) for n in names]
     qadr = [joint.qposadr[0] for joint in hinges]
     xyzw = np.stack([frame["body_rot"][pelvis] for frame in frames]).astype(float)
     poses = np.zeros((len(frames), model.nq))
-    poses[:, :3] = pos[:, pelvis]
+    poses[:, :3] = root
     poses[:, 3:7] = xyzw[:, [3, 0, 1, 2]]
     poses[:, qadr] = angles
     feet = [model.body(name).id for name in foot_names]
-    _fit_stance(model, poses, feet, pos[:, indices], frames[0]["body_rot"][indices])
+    _fit_stance(model, poses, feet, foot_pos, frames[0]["body_rot"][indices])
     poses[:, qadr] = gaussian_filter1d(poses[:, qadr], 0.045 / control_dt, axis=0)
     return poses, feet
+
+
+def stance_trajectory(model, names, bodies, player, control_dt):
+    """Return only the deep-bend references used by the experimental trainer."""
+    reference = _reference(names, bodies, player)
+    return _fit(model, names, bodies, control_dt, reference) if reference[-1] else None
+
+
+class MovingArms:
+    """Assist arm tracking during travel without overwriting the balance policy."""
+
+    def __init__(self, names, angles, feet, control_dt, delay_s):
+        # Retain the policy through in-place turns and when carrying both
+        # arms forward. Pulling these arms in can unbalance the next step.
+        pitch = [names.index(f"{side}_shoulder_pitch") for side in _SIDES]
+        self.active = bool(
+            np.ptp(feet[:, :, 2], axis=0).max() >= 0.008
+            and not np.all(angles[:, pitch].mean(axis=0) > np.deg2rad(28))
+        )
+        if not self.active:
+            return
+        weights = dict(
+            shoulder_pitch=0.35,
+            shoulder_roll=0.24,
+            shoulder_yaw=0.35,
+            elbow=0.35,
+            wrist_yaw=0.7,
+            gripper=0.9,
+            neck_yaw=0.65,
+            neck_pitch=0.65,
+        )
+        self.weights = np.array(
+            [weights.get(n.removeprefix("left_").removeprefix("right_"), 0.0) for n in names]
+        )
+        self.arm = gaussian_filter1d(angles, 0.04 / control_dt, axis=0)
+        self.lead = round((delay_s + 0.020) / control_dt)
+        self.level = 1.0
+
+    def command(self, k, target, path_error_m=0.0):
+        if not self.active:
+            return target
+        result = target.copy()
+        ref = self.arm[min(len(self.arm) - 1, k + self.lead)]
+        result += self.weights * (ref - target)
+        # Favor the policy's balance strategy if the torso leaves the
+        # intended horizontal path. Smooth the transition over several ticks.
+        fraction = np.clip((0.065 - path_error_m) / 0.040, 0.33, 1.0)
+        self.level += 0.25 * (fraction - self.level)
+        return target + np.float32(self.level) * (result - target)
 
 
 class DeepTracking:
     """Prepare a reference once, then issue a servo command per control frame."""
 
     def __init__(
-        self, model, names, player, control_dt, voltage, delay_s, *, bodies, planner=servo_plan
+        self,
+        model,
+        names,
+        player,
+        control_dt,
+        voltage,
+        delay_s,
+        *,
+        bodies,
+        planner=servo_plan,
+        precision=False,
     ):
-        fitted = stance_trajectory(model, names, bodies, player, control_dt)
-        self.active = fitted is not None
+        reference = _reference(names, bodies, player)
+        _, root, foot_pos, angles, self.deep = reference
+        self.arms = None
+        self.active = self.deep or (precision and planted_gesture(root, foot_pos))
         if not self.active:
+            if precision:
+                self.arms = MovingArms(names, angles, foot_pos, control_dt, delay_s)
             return
-        poses, feet = fitted
+        poses, feet = _fit(model, names, bodies, control_dt, reference)
+        if not self.deep:
+            # Neck PWM is limited. Respect the available speed instead of
+            # requesting an unreachable instantaneous head turn.
+            j = model.joint("neck_yaw").qposadr[0]
+            motor = joint_servos()["neck_yaw"][1]
+            step = 0.88 * motor.max_pwm * voltage / motor.kt * control_dt
+            poses[:, j] = rate_envelope(poses[:, j], step)
+            planner = servo_plan
         self.ankles = [names.index(f"{side}_ankle_pitch") for side in _SIDES]
         self.lo, self.hi = np.array([model.joint(n).range for n in names]).T
         self.rotation = Rotation.from_quat(poses[:, [4, 5, 6, 3]])
         self.goals, self.omega = planner(model, poses, feet, control_dt, voltage, delay_s, names)
 
-    def command(self, k, target, root_wxyz, ang):
+    def command(self, k, target, root_wxyz, ang, *, path_error_m=0.0):
         if not self.active:
-            return target
+            return self.arms.command(k, target, path_error_m) if self.arms else target
         measured = Rotation.from_quat(root_wxyz[[1, 2, 3, 0]])
         tilt = (measured.inv() * self.rotation[k]).as_rotvec()
         goal = self.goals[k].copy()

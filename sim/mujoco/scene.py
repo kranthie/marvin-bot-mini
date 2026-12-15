@@ -132,7 +132,12 @@ class Recorder:
         if self.captions:
             extra["captions"] = np.array(self.captions)
         if controller is not None:
-            assisted = controller in {"deep_stance", "guarded_policy"}
+            assisted = controller in {
+                "deep_stance",
+                "guarded_policy",
+                "planted_gesture",
+                "assisted_arms",
+            }
             extra["controller"] = np.array(controller)
             extra["replay_label"] = np.array("Assisted replay" if assisted else "Policy replay")
         np.savez_compressed(

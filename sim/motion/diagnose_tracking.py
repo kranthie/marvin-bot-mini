@@ -17,11 +17,11 @@ import numpy as np
 if __package__:
     from .frame_diagnostics import Limits, analyze_clip
     from .inspection_model import inspection_model
-    from .replay_telemetry import file_sha256
+    from .replay_telemetry import file_sha256, skill_name
 else:
     from frame_diagnostics import Limits, analyze_clip
     from inspection_model import inspection_model
-    from replay_telemetry import file_sha256
+    from replay_telemetry import file_sha256, skill_name
 
 
 CHANNELS = ("height", "path", "heading", "tilt", "body", "joint")
@@ -41,10 +41,6 @@ def skeleton(path):
     parents = {child: i for i, b in enumerate(bodies) for child in b.findall("body")}
     joints = [j.attrib["name"] for j in world.iter("joint") if j.get("type") != "free"]
     return names, [parents.get(b, -1) for b in bodies], joints
-
-
-def skill_name(path):
-    return Path(path).stem.removeprefix("soma_").removeprefix("proto_").split("_keypoints")[0]
 
 
 def match_clips(reference_names, rollout_names):
@@ -183,6 +179,10 @@ def write_index(out, result):
             anchor = f'<a href="{s["page"]}">{anchor}</a>'
         if s.get("controller") == "deep_stance":
             anchor += "<small>Deep stance</small>"
+        elif s.get("controller") == "planted_gesture":
+            anchor += "<small>Planted gesture</small>"
+        elif s.get("controller") == "assisted_arms":
+            anchor += "<small>Assisted arms</small>"
         elif s.get("controller") == "guarded_policy":
             anchor += "<small>Guarded policy</small>"
         joint_event = max(

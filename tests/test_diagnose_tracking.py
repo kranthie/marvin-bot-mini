@@ -306,3 +306,32 @@ def test_guarded_trace_separates_requested_and_issued_angles(run_report):
         "mean_abs_requested_minus_issued_deg"
     ] == pytest.approx(21)
     assert "2° margin above the coupled" in (folder / "index.html").read_text()
+
+
+def test_controller_labels_follow_clip_identifiers_in_report_and_pages(run_report):
+    ref = library(["wave.motion", "walk.motion"], [5, 5])
+    rollout = library(["walk.motion", "wave.motion"], [5, 5])
+    rollout["reference_sampling"] = "motion_player"
+    rollout["clip_controllers"] = ["assisted_arms", "planted_gesture"]
+    folder = run_report(rollout, ref)
+    report = json.loads((folder / "summary.json").read_text())
+    assert [(s["skill"], s["controller"]) for s in report["clips"]] == [
+        ("wave", "planted_gesture"),
+        ("walk", "assisted_arms"),
+    ]
+    index = (folder / "index.html").read_text()
+    for title in ("Planted gesture", "Assisted arms"):
+        assert f"<small>{title}</small>" in index
+    assert clip_payload(folder)["summary"]["controller"] == "planted_gesture"
+    selected = run_report(rollout, ref, "--clip", "walk")
+    assert "Assisted arms" in (selected / "index.html").read_text()
+    assert "Planted gesture" not in (selected / "index.html").read_text()
+
+
+def test_legacy_labels_default_to_policy_but_missing_controllers_are_rejected(run_report, capsys):
+    ref = library(["wave.motion"], [5])
+    rollout = dict(ref, reference_sampling="motion_player")
+    assert clip_payload(run_report(rollout, ref))["summary"]["controller"] == "policy"
+    rollout["clip_controllers"] = []
+    run_report(rollout, ref, exit_code=2)
+    assert "one controller per clip" in capsys.readouterr().err

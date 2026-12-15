@@ -11,7 +11,10 @@ class FootOdometry:
     plane. Sliding feet, flight and non-level terrain violate the support assumption.
     """
 
-    def __init__(self, model, joint_addresses, torso):
+    def __init__(self, model, joint_addresses, torso, *, blend_m=0.003):
+        if not np.isfinite(blend_m) or blend_m <= 0:
+            raise ValueError("expected positive finite corner blending height")
+        self.blend_m = blend_m
         self.model = model
         self.kin = mujoco.MjData(model)
         self.kin.qpos[:3] = 0  # all FK positions are relative to the pelvis
@@ -48,7 +51,7 @@ class FootOdometry:
             z = corners[:, 2]
             last_z = self.previous[:, 2]
             clearance = np.maximum(z - z.min(), last_z - last_z.min())
-            weights = np.exp(-(clearance - clearance.min()) / 0.003)
+            weights = np.exp(-(clearance - clearance.min()) / self.blend_m)
             self.xy += np.average(self.previous[:, :2] - corners[:, :2], weights=weights, axis=0)
         self.previous = corners
         translation = np.r_[self.xy, -corners[:, 2].min()]

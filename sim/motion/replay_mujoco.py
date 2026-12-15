@@ -35,6 +35,10 @@ for comparison. Also check the entire pelvis trajectory, depth and hold for thos
 crouches. Send --physics-poses output to cad.check_rollout_clearance for an
 independent check of the printed parts through the actual delayed motion.
 
+Add --precision to try planted gesture fitting, rate-limited neck yaw,
+path-dependent arm assistance, wider hip roll on crossing sidesteps and
+sharper stance odometry. See docs/precision.md for measured tradeoffs.
+
 Each clip starts on its reference's first frame and plays to its end. The rollout is written in
 ProtoMotions' motion-library format, so sim/motion/check_tracking.py scores it as it scores a
 Newton rollout, and sim/motion/render_tracking.py draws it. Per clip this prints whether the
@@ -87,7 +91,13 @@ from sim.motion.foot_odometry import FootOdometry  # noqa: E402
 from sim.motion.frame_diagnostics import follows_depth, pelvis_depth  # noqa: E402
 from sim.motion.hand_clearance import HandClearance  # noqa: E402
 from sim.motion.inertial import Inertial, add_imu  # noqa: E402
-from sim.motion.replay_telemetry import DriveTrace, TorqueBursts, file_sha256  # noqa: E402
+from sim.motion.replay_telemetry import (  # noqa: E402
+    DriveTrace,
+    TorqueBursts,
+    file_sha256,
+    library_rng,
+    skill_name,
+)
 from sim.mujoco.model import ROBOT  # noqa: E402
 from sim.servo_model import joint_servos, servo_torque  # noqa: E402
 
@@ -149,6 +159,11 @@ def main() -> None:
     )
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--clips", nargs="*", help="clip indices (default: all)")
+    ap.add_argument(
+        "--library-noise",
+        action="store_true",
+        help="use each clip's full-library sensor noise even when replaying a subset",
+    )
     ap.add_argument("--voltage", type=float, default=V_NOMINAL, help="pack voltage, V")
     ap.add_argument("--delay-ms", type=float, default=10.0, help="servo command delay")
     ap.add_argument(
@@ -186,7 +201,14 @@ def main() -> None:
         type=Path,
         help="experimental CPU deep stance planner from train_assist.py, requires --assist",
     )
+    ap.add_argument(
+        "--precision",
+        action="store_true",
+        help="also fit planted gestures and assist travel, requires --assist",
+    )
     args = ap.parse_args()
+    if args.precision and not args.assist:
+        ap.error("--precision requires --assist")
     if args.learned_plan and not args.assist:
         ap.error("--learned-plan requires --assist")
     if args.assist:
@@ -306,7 +328,11 @@ def main() -> None:
         return np.stack([c * d[:, 0] + s_ * d[:, 1], -s_ * d[:, 0] + c * d[:, 1], d[:, 2]], 1)
 
     for ci in clips:
+        if args.library_noise:
+            rng = library_rng(args.seed, ref, ci, control_dt, len(names))
         player = MotionPlayer(args.motions, motion_index=ci, control_dt=control_dt)
+        if args.precision:
+            avoid.set_reference(player, bodies)
         deep = None
         if args.assist:
             deep = DeepTracking(
@@ -318,9 +344,15 @@ def main() -> None:
                 lag * model.opt.timestep,
                 bodies=bodies,
                 planner=planner,
+                precision=args.precision and not avoid.close_sidestep,
             )
         controlled = deep is not None and deep.active
-        controllers.append("deep_stance" if controlled else "guarded_policy" if avoid else "policy")
+        controller = "guarded_policy" if avoid else "policy"
+        if controlled:
+            controller = "deep_stance" if deep.deep else "planted_gesture"
+        elif deep is not None and deep.arms and deep.arms.active:
+            controller = "assisted_arms"
+        controllers.append(controller)
         trace = DriveTrace(player.total_frames, params, substeps) if args.record_drives else None
         bursts = TorqueBursts(threshold, model.opt.timestep) if args.assist else None
         if trace is not None and guard is not None:
@@ -337,7 +369,11 @@ def main() -> None:
         if args.odometry == "imu":
             imu = Inertial(data.qpos[3:7], model.opt.timestep, args.noise, [args.seed, ci])
             max_angle_error = 0.0
-        odom = FootOdometry(model, qadr, torso) if args.odometry != "truth" else None
+        odom = (
+            FootOdometry(model, qadr, torso, blend_m=0.001 if args.precision else 0.003)
+            if args.odometry != "truth"
+            else None
+        )
         if odom:
             anchor_pos, anchor_quat = odom.update(data.qpos[3:7], data.qpos[qadr])
             origin_delta = anchor_pos - data.xpos[torso]
@@ -422,8 +458,16 @@ def main() -> None:
                 target = joint_map(target)
             if args.assist and trace is not None:
                 trace.fields["policy_rad"][k + 1] = target
-            if controlled:
-                target = deep.command(k, target, root, ang)
+            if deep is not None:
+                target = deep.command(
+                    k,
+                    target,
+                    root,
+                    ang,
+                    path_error_m=np.linalg.norm(anchor_pos[:2] - ref_anchor[:2]),
+                )
+            if args.precision and avoid.close_sidestep:
+                target = avoid.recover_travel(target, ref_anchor[:2] - anchor_pos[:2])
             if grippers:
                 target[grippers] = now["dof_pos"][grippers]
             if guard is not None:
@@ -457,8 +501,7 @@ def main() -> None:
                     imu.after_step(model, data)
         heat = np.sqrt(heat / max(player.total_frames - 1, 1))
         hot, top = int(np.argmax(heat)), int(np.argmax(peak))
-        label = Path(ref["motion_files"][ci]).name.split("__")[0]
-        label = label.removeprefix("soma_").removeprefix("proto_").split("_keypoints")[0]
+        label = skill_name(ref["motion_files"][ci])
         if args.physics_poses:
             poses = np.asarray(poses)
             np.savez(
@@ -482,7 +525,7 @@ def main() -> None:
         if imu:
             print(f"  IMU orientation error: max {max_angle_error:.2f} deg")
         depth = None
-        if controlled:
+        if controlled and deep.deep:
             depth = pelvis_depth(
                 np.asarray(pos)[:, 0, 2] * 100, np.asarray(heights) * 100, control_dt
             )
@@ -548,8 +591,10 @@ def main() -> None:
                     odometry=args.odometry,
                     noise=args.noise,
                     seed=args.seed,
+                    library_noise=args.library_noise,
                     voltage=args.voltage,
                     learned_plan_sha256=learned_hash,
+                    precision=args.precision,
                     delay_ms=args.delay_ms,
                     effective_delay_ms=1000 * lag * model.opt.timestep,
                     physics_dt=model.opt.timestep,
@@ -575,6 +620,8 @@ def main() -> None:
         "hand_clearance_mm": args.hand_clearance_mm,
         "clip_controllers": controllers,
         "learned_plan_sha256": learned_hash,
+        "precision": args.precision,
+        "library_noise": args.library_noise,
         "rms_over_rated": torch.tensor(np.asarray(rms_loads), dtype=torch.float32),
     }
     if burst_stats:
@@ -597,11 +644,13 @@ def main() -> None:
             voltage=args.voltage,
             noise=args.noise,
             seed=args.seed,
+            library_noise=args.library_noise,
             odometry=args.odometry,
             covers=args.covers,
             mirror_policy=args.mirror_policy,
             reference_grip=args.reference_grip,
             assist=args.assist,
+            precision=args.precision,
             hand_clearance_mm=args.hand_clearance_mm,
         )
     torch.save(rollout, args.out)

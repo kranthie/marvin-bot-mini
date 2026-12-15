@@ -205,11 +205,21 @@ python tools/check_motion.py "$W/onnx/unified_pipeline.onnx" "$W/mini_motions.pt
 
 Read `result.json` first, then open `review/index.html` and inspect
 `poses/quality.json`. A failure in replay, missing or incomplete scoring, a
-gap under 2 mm, or sustained frame findings in **any automatically selected
-deep stance** fails the command. Other frame findings are listed for review.
+gap under 2 mm, a peak horizontal travel error over 20 cm, or sustained frame
+findings in **any automatically selected deep stance** fails the command.
+The travel check compares pelvis displacement in each initial heading. The
+replay's body error is relative to the pelvis and can miss a lost step.
+The JSON report lists each clip's travel peak, minimum gaps and counts
+below threshold. A lower-bound flag means no pair came inside the CAD
+search radius. Other frame findings are listed for review.
 Use `--strict` to require all six channels to clear in every motion. The
 published library currently fails that stricter test in 27 clips. Add
 `--odometry imu --voltage 10.5 --delay-ms 20 --seed 1` for the low-supply case.
+
+Try [`--precision`](../../docs/precision.md) in a separate run to fit planted
+gestures, assist arm motion while travelling and protect close sidesteps.
+The nominal strict test then flags 13 clips. Inspect horizontal path error
+alongside the frame count. This option leaves the trained weights unchanged.
 
 - **Arm clearance.** A second MuJoCo model carries the covered print meshes. At each
   control step it projects the measured joint positions through the bus delay and

@@ -48,7 +48,7 @@ def examples(trace_path, motions):
     trace = run.get("drive_trace", {})
     if not {"reference_sha256", "policy_rad", "requested_rad"}.issubset(trace):
         raise ValueError("missing teacher commands, record with --assist --record-drives")
-    if run.get("learned_plan_sha256") or trace.get("learned_plan_sha256"):
+    if run.get("precision") or run.get("learned_plan_sha256") or trace.get("learned_plan_sha256"):
         raise ValueError("use a trace from the default analytical planner")
     if trace["reference_sha256"] != file_sha256(motions):
         raise ValueError("motion library does not match recorded reference")
