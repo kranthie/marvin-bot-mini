@@ -27,10 +27,10 @@ wrist and gripper hang off the servo's own bearings. The clip-on shells hook int
 frame and take one or two M2 screws into heat-set inserts on bosses that reach out from the
 frame to them.
 
-Every screw and insert is drawn where it goes (`cad/hardware.py`), and `python -m cad.check`
-checks them with the parts: each screw clears its part's hole and reaches only into what it
-screws into, no head touches a part that turns past it, and each screw head has a clear way out
-for a driver. The parts list counts are the drawn ones.
+The screw and insert counts come from the hardware drawn in `cad/hardware.py`.
+`python -m cad.check` checks installed hardware against the surrounding parts in
+sampled poses. Check [driver access and assembly order](build-readiness.md#straight-driver-access)
+separately before printing a full set.
 
 ## Before printing
 
@@ -114,8 +114,10 @@ Verify them with test prints from the intended spool and printer.
 Each step's parts and the hardware it takes (both sides where there are two). The servos go into
 their sleeves before the next part's plates are screwed on. Where a drive plate lies under
 another servo's sleeve (the hip roll bracket's, the torso's floor), screw it to its horn before
-that servo goes in: the driver reaches its screws through holes cut for it. A 2 mm hex key
-reaches every M3 button head; a #0 cross-head driver every M2 pan head.
+that servo goes in. Trial the 2 mm hex key for the M3 button heads and the #0 cross-head
+driver for the M2 pan heads. The [straight driver audit](build-readiness.md#straight-driver-access)
+flags 24 positions where the modeled shaft meets the host print and another 72 where
+nearby parts may block access. Verify that the tool can engage, turn and withdraw.
 
 Every M3 button head into a servo horn (the M3 x 6, x 8 and x 12) takes a drop of medium-strength
 (blue, removable) threadlocker: the metal horns shake screws loose. Snug them to about 0.5-0.6
