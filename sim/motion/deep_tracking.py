@@ -40,6 +40,25 @@ def deep_stance(height, feet, knee_angles):
     )
 
 
+def _bounded_leg_fit(reference, fitted, limits):
+    """Limit each leg's total IK correction while preserving the coupled bend.
+
+    Flat soles with fixed headings can demand large roll and yaw changes at
+    flexed hips. Restrict the largest correction to 22 degrees per leg, a
+    compromise between reproducing the bend and allowing some sole rotation.
+    The simulator still resolves actual motion against ground friction.
+    """
+    anchor = np.clip(reference, limits[:, :, 0], limits[:, :, 1])
+    change = fitted - anchor
+    largest = np.max(np.abs(change), axis=1)
+    budget = np.deg2rad(22.0)
+    # Scale all six angles together. Clipping just one breaks the foot fit.
+    outside = largest > budget
+    result = fitted.copy()
+    result[outside] = anchor[outside] + change[outside] * (budget / largest[outside, None])
+    return result
+
+
 def _fit_stance(model, poses, feet, positions, rotations):
     """Fit two flat soles at their starting XY and heading using damped leg IK."""
     data = mujoco.MjData(model)
@@ -82,7 +101,7 @@ def _fit_stance(model, poses, feet, positions, rotations):
             data.qpos[qadr] = np.clip(
                 data.qpos[qadr] + np.clip(delta, -0.3, 0.3), limits[:, :, 0], limits[:, :, 1]
             )
-        pose[qadr] = data.qpos[qadr]
+        pose[qadr] = _bounded_leg_fit(pose[qadr], data.qpos[qadr], limits)
 
 
 def _inverse_dynamics(model, poses, feet, dt):
@@ -118,47 +137,74 @@ def _inverse_dynamics(model, poses, feet, dt):
     return velocity, torque + model.dof_armature * acceleration
 
 
+def servo_gains(names, voltage):
+    """Linear servo stiffness and rate damping in the requested joint order."""
+    servos = joint_servos()
+    motors = [servos[name][1] for name in names]
+    stiffness = np.array([p.stiffness_per_volt * voltage for p in motors])
+    damping = np.array([p.kt**2 / p.R + p.friction_viscous for p in motors])
+    return stiffness, damping
+
+
+def servo_plan(model, poses, feet, control_dt, voltage, delay_s, names):
+    """Return joint goals in names order and pelvis angular rates in body axes.
+
+    Poses are the planned floating-base trajectory in MuJoCo qpos order.
+    The feet are the two supporting body IDs. No servo or contact state is changed.
+    """
+    hinges = [model.joint(n) for n in names]
+    qadr = [joint.qposadr[0] for joint in hinges]
+    dofs = [joint.dofadr[0] for joint in hinges]
+    velocity, torque = _inverse_dynamics(model, poses, feet, control_dt)
+    stiffness, damping = servo_gains(names, voltage)
+    # Aim for the center of the interval after the bus delay, adding the
+    # angle error needed for the servo to supply the estimated torque.
+    speed = velocity[:, dofs]
+    goals = poses[:, qadr] + speed * (delay_s + control_dt / 2)
+    goals += (torque[:, dofs] + damping * speed) / stiffness
+    return goals, velocity[:, 3:6]
+
+
+def stance_trajectory(model, names, bodies, player, control_dt):
+    """Return the fitted reference poses and support IDs for eligible clips."""
+    frames = [player.get_state_at_frame(k) for k in range(player.total_frames)]
+    pos = np.stack([frame["body_pos"] for frame in frames]).astype(float)
+    angles = np.stack([frame["dof_pos"] for frame in frames]).astype(float)
+    knees = [names.index(f"{side}_knee") for side in _SIDES]
+    pelvis = bodies.index("pelvis")
+    foot_names = [f"{side}_foot_link" for side in _SIDES]
+    indices = [bodies.index(name) for name in foot_names]
+    if not deep_stance(pos[:, pelvis, 2], pos[:, indices], angles[:, knees]):
+        return None
+
+    hinges = [model.joint(n) for n in names]
+    qadr = [joint.qposadr[0] for joint in hinges]
+    xyzw = np.stack([frame["body_rot"][pelvis] for frame in frames]).astype(float)
+    poses = np.zeros((len(frames), model.nq))
+    poses[:, :3] = pos[:, pelvis]
+    poses[:, 3:7] = xyzw[:, [3, 0, 1, 2]]
+    poses[:, qadr] = angles
+    feet = [model.body(name).id for name in foot_names]
+    _fit_stance(model, poses, feet, pos[:, indices], frames[0]["body_rot"][indices])
+    poses[:, qadr] = gaussian_filter1d(poses[:, qadr], 0.045 / control_dt, axis=0)
+    return poses, feet
+
+
 class DeepTracking:
     """Prepare a reference once, then issue a servo command per control frame."""
 
-    def __init__(self, model, names, player, control_dt, voltage, delay_s, *, bodies):
-        frames = [player.get_state_at_frame(k) for k in range(player.total_frames)]
-        pos = np.stack([frame["body_pos"] for frame in frames]).astype(float)
-        angles = np.stack([frame["dof_pos"] for frame in frames]).astype(float)
-        knees = [names.index(f"{side}_knee") for side in _SIDES]
-        pelvis = bodies.index("pelvis")
-        foot_names = [f"{side}_foot_link" for side in _SIDES]
-        indices = [bodies.index(name) for name in foot_names]
-        self.active = deep_stance(pos[:, pelvis, 2], pos[:, indices], angles[:, knees])
+    def __init__(
+        self, model, names, player, control_dt, voltage, delay_s, *, bodies, planner=servo_plan
+    ):
+        fitted = stance_trajectory(model, names, bodies, player, control_dt)
+        self.active = fitted is not None
         if not self.active:
             return
-
+        poses, feet = fitted
         self.ankles = [names.index(f"{side}_ankle_pitch") for side in _SIDES]
-        hinges = [model.joint(n) for n in names]
-        qadr = [joint.qposadr[0] for joint in hinges]
-        dofs = [joint.dofadr[0] for joint in hinges]
-        self.lo, self.hi = np.array([joint.range for joint in hinges]).T
-        xyzw = np.stack([frame["body_rot"][pelvis] for frame in frames]).astype(float)
-        self.rotation = Rotation.from_quat(xyzw)
-        poses = np.zeros((len(frames), model.nq))
-        poses[:, :3] = pos[:, pelvis]
-        poses[:, 3:7] = xyzw[:, [3, 0, 1, 2]]
-        poses[:, qadr] = angles
-        feet = [model.body(name).id for name in foot_names]
-        _fit_stance(model, poses, feet, pos[:, indices], frames[0]["body_rot"][indices])
-        poses[:, qadr] = gaussian_filter1d(poses[:, qadr], 0.045 / control_dt, axis=0)
-
-        velocity, torque = _inverse_dynamics(model, poses, feet, control_dt)
-        self.omega = velocity[:, 3:6]
-        servos = joint_servos()
-        motors = [servos[name][1] for name in names]
-        stiffness = np.array([p.stiffness_per_volt * voltage for p in motors])
-        damping = np.array([p.kt**2 / p.R + p.friction_viscous for p in motors])
-        # Aim for the center of the interval after the bus delay, adding the
-        # angle error needed for the servo to supply the estimated torque.
-        speed = velocity[:, dofs]
-        self.goals = poses[:, qadr] + speed * (delay_s + control_dt / 2)
-        self.goals += (torque[:, dofs] + damping * speed) / stiffness
+        self.lo, self.hi = np.array([model.joint(n).range for n in names]).T
+        self.rotation = Rotation.from_quat(poses[:, [4, 5, 6, 3]])
+        self.goals, self.omega = planner(model, poses, feet, control_dt, voltage, delay_s, names)
 
     def command(self, k, target, root_wxyz, ang):
         if not self.active:

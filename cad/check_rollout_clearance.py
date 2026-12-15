@@ -1,13 +1,15 @@
-"""Check the hands against the hips and the installed thighs against the torso.
+"""Check hands against hips, installed thighs against the torso and optionally both feet.
 
-    python -m cad.check_rollout_clearance --min-gap-mm 2 poses/*.npz
+    python -m cad.check_rollout_clearance --min-gap-mm 2 --feet poses/*.npz
 
 Use the cad and sim extras. Each NPZ contains joint_angles in radians in training MJCF
 order, one row for each recorded physics step. Frame indices start at zero. Every row
 is checked, without making assumptions about velocity or poses between samples.
 
 Uses the same selected printed hand pairs as check_hand_clearance and the installed
-thigh pairs of check_thigh_clearance. The positive gap requirement includes contacts.
+thigh pairs of check_thigh_clearance. With --feet also check the 16 pairs between
+the left and right printed foot frames, soles, toe and heel covers. The positive
+gap requirement includes contacts.
 The search radius is 10 mm or the required gap if larger. For overlap volumes,
 use the individual checks.
 """
@@ -24,6 +26,7 @@ import numpy as np
 from cad.build import all_parts
 from cad.check_hand_clearance import PAIRS
 from cad.check_thigh_clearance import THIGHS, TORSO, ThighClearance
+from sim.motion.foot_clearance import PAIRS as FOOT_PAIRS
 
 
 @dataclass
@@ -107,8 +110,8 @@ class RolloutClearance:
         self.torso = self.thigh.solids[TORSO]
         self.floor = min(s.bounding_box()[2] for _, s in self.torso)
 
-    def scan(self, path, min_gap_mm=2.0):
-        """Return hand and thigh results with a failure mask for each recorded pose."""
+    def scan(self, path, min_gap_mm=2.0, *, feet=False):
+        """Return hand, thigh and optionally foot results with per-pose failure masks."""
         if not np.isfinite(min_gap_mm) or min_gap_mm <= 0:
             raise ValueError("the required gap must be positive and finite")
         q = self.thigh.angles(path)
@@ -126,14 +129,17 @@ class RolloutClearance:
             inv = rot[:, k].transpose(0, 2, 1)
             return inv @ rot[:, j], np.einsum("ijk,ik->ij", inv, pos[:, j] - pos[:, k]) * 1000
 
-        hands = Clearance(min_gap_mm, max(10, min_gap_mm), np.zeros(len(q), bool))
-        for pair in PAIRS:
-            moving, fixed = (self.parts[name] for name in pair)
-            if moving.solid.num_tri() > fixed.solid.num_tri():
-                moving, fixed = fixed, moving
-            r, t = relative(moving.link, fixed.link)
-            _scan(hands, pair, moving.solid, fixed.solid, r, t)
+        def printed(pairs):
+            result = Clearance(min_gap_mm, max(10, min_gap_mm), np.zeros(len(q), bool))
+            for pair in pairs:
+                moving, fixed = (self.parts[name] for name in pair)
+                if moving.solid.num_tri() > fixed.solid.num_tri():
+                    moving, fixed = fixed, moving
+                r, t = relative(moving.link, fixed.link)
+                _scan(result, pair, moving.solid, fixed.solid, r, t)
+            return result
 
+        hands = printed(PAIRS)
         thighs = Clearance(min_gap_mm, max(10, min_gap_mm), np.zeros(len(q), bool))
         for link in THIGHS:
             r, t = relative(link, TORSO)
@@ -151,6 +157,8 @@ class RolloutClearance:
                     a, b = np.array(body.bounding_box()).reshape(2, 3)
                     if np.maximum(a - upper, lower - b).max() <= limit:
                         _scan(thighs, (name, other), solid, body, r, t)
+        if feet:
+            return hands, thighs, printed(FOOT_PAIRS)
         return hands, thighs
 
 
@@ -160,23 +168,25 @@ def main():
     )
     parser.add_argument("clips", type=Path, nargs="+")
     parser.add_argument("--min-gap-mm", type=float, default=2.0)
+    parser.add_argument("--feet", action="store_true", help="include opposing printed foot parts")
     args = parser.parse_args()
     if not np.isfinite(args.min_gap_mm) or args.min_gap_mm <= 0:
         parser.error("--min-gap-mm must be finite and positive")
     clearance = RolloutClearance()
+    labels = ["hands", "installed thighs"]
+    if args.feet:
+        labels.append("printed feet")
     failed = False
     for path in args.clips:
         try:
-            hands, thighs = clearance.scan(path, args.min_gap_mm)
+            results = clearance.scan(path, args.min_gap_mm, feet=args.feet)
         except (OSError, EOFError, KeyError, ValueError, TypeError, zipfile.BadZipFile) as exc:
             print(f"{path}: invalid motion NPZ ({exc})", file=sys.stderr)
             failed = True
             continue
-        print(
-            f"{path.name}: hands {hands.summary()}\n  installed thighs {thighs.summary()}",
-            flush=True,
-        )
-        failed |= bool(hands.failed.any() or thighs.failed.any())
+        lines = [f"{label} {r.summary()}" for label, r in zip(labels, results, strict=True)]
+        print(f"{path.name}: " + "\n  ".join(lines), flush=True)
+        failed |= any(r.failed.any() for r in results)
     return int(failed)
 
 

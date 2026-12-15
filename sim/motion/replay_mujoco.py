@@ -10,7 +10,10 @@ observations are built as ProtoMotions' deployment/test_tracker_mujoco.py builds
 deployment helpers are imported from the checkout), plus the torso's position in the world,
 which this tracker reads (EXPERIMENT_ALL in setup_protomotions.py). The default uses ground
 truth. With --odometry feet the policy gets a flat-ground estimate from the simulated pelvis
-orientation and joint encoders. Ground-truth translation scores the estimate. Sensor noise
+orientation and joint encoders. With --odometry imu it also estimates the orientation
+from gyro and accelerometer readings after initial alignment. Ground truth scores the
+estimate. --physics-poses also saves quality.json with contacts, loaded sole travel,
+joint range excursions and tracking errors. Sensor noise
 (--noise, a fraction of the walking check's level) goes on the joint angles and speeds and
 the pelvis rate.
 
@@ -26,8 +29,8 @@ enforces the shoulder-roll floor plus the selected margin through the pitch swee
 Drive traces retain requested_rad before limiting and issued_rad after limiting.
 The previous action and delayed bus both use the issued command.
 
-With --covers --assist, protect hand clearance on all clips and switch to a planned
-stance controller for deep two-footed crouches. The learned policy is still logged
+With --covers --assist, protect hand and foot clearance, brake ankle roll near
+its limits and use stance control for deep crouches. The learned policy is still logged
 for comparison. Also check the entire pelvis trajectory, depth and hold for those
 crouches. Send --physics-poses output to cad.check_rollout_clearance for an
 independent check of the printed parts through the actual delayed motion.
@@ -51,6 +54,7 @@ Usage (in the ProtoMotions environment, from its checkout, with onnx and onnxrun
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -78,9 +82,11 @@ from mirror_skills import JointMirror, SagittalPlane, mirror_policy_inputs  # no
 from setup_protomotions import NAME, URDF, V_NOMINAL, joint_specs, mjcf  # noqa: E402
 
 from sim.motion.command_limits import CommandLimits  # noqa: E402
+from sim.motion.contact_log import ContactLog  # noqa: E402
 from sim.motion.foot_odometry import FootOdometry  # noqa: E402
 from sim.motion.frame_diagnostics import follows_depth, pelvis_depth  # noqa: E402
 from sim.motion.hand_clearance import HandClearance  # noqa: E402
+from sim.motion.inertial import Inertial, add_imu  # noqa: E402
 from sim.motion.replay_telemetry import DriveTrace, TorqueBursts, file_sha256  # noqa: E402
 from sim.mujoco.model import ROBOT  # noqa: E402
 from sim.servo_model import joint_servos, servo_torque  # noqa: E402
@@ -89,7 +95,7 @@ FELL = 0.10  # m below the reference's pelvis height: fallen (ProtoMotions' 0.25
 OFF = 0.20  # m, a body from its reference relative to the pelvis: not tracked (as in training)
 
 
-def build(covers: bool = False) -> mujoco.MjModel:
+def build(covers: bool = False, imu: bool = False) -> mujoco.MjModel:
     """The training MJCF with a floor, at the walking check's physics step."""
     xml, _ = mjcf(joint_specs(), URDF.with_name(f"{NAME}_covers.urdf") if covers else URDF)
     spec = mujoco.MjSpec.from_string(xml)
@@ -105,6 +111,8 @@ def build(covers: bool = False) -> mujoco.MjModel:
         size=[50, 50, 0.05],
         friction=[1, 0.005, 1e-4],
     )
+    if imu:
+        add_imu(spec)
     return spec.compile()
 
 
@@ -118,7 +126,12 @@ def main() -> None:
     ap.add_argument("motions")
     ap.add_argument("out")
     ap.add_argument("--noise", type=float, default=0.5, help="fraction of the walking check's")
-    ap.add_argument("--odometry", choices=("truth", "feet"), default="truth")
+    ap.add_argument(
+        "--odometry",
+        choices=("truth", "feet", "imu"),
+        default="truth",
+        help="imu estimates orientation and translation from board sensors and encoders",
+    )
     ap.add_argument(
         "--record-drives",
         action="store_true",
@@ -166,22 +179,39 @@ def main() -> None:
     ap.add_argument(
         "--assist",
         action="store_true",
-        help="follow deep planted motions with stance control and protect hand clearance",
+        help="use deep stance control, hand and foot clearance and ankle-roll braking",
+    )
+    ap.add_argument(
+        "--learned-plan",
+        type=Path,
+        help="experimental CPU deep stance planner from train_assist.py, requires --assist",
     )
     args = ap.parse_args()
+    if args.learned_plan and not args.assist:
+        ap.error("--learned-plan requires --assist")
     if args.assist:
         if args.hand_clearance_mm is None:
             args.hand_clearance_mm = 12.0
         if args.max_rms_rated is None:
             args.max_rms_rated = 1.0
-        from sim.motion.deep_tracking import DeepTracking
+        from sim.motion.deep_tracking import DeepTracking, servo_plan
+        from sim.motion.foot_clearance import FootClearance
+
+        planner = servo_plan
+        if args.learned_plan:
+            from sim.motion.train_assist import LearnedPlanner
+
+            planner = LearnedPlanner(args.learned_plan)
+    learned_hash = file_sha256(args.learned_plan) if args.learned_plan else None
     if (
-        args.delay_ms < 0
+        not np.isfinite(args.noise)
+        or args.noise < 0
+        or args.delay_ms < 0
         or not np.isfinite(args.delay_ms)
         or not np.isfinite(args.voltage)
         or args.voltage <= 0
     ):
-        ap.error("expected a finite nonnegative delay and positive voltage")
+        ap.error("expected finite nonnegative noise and delay and positive voltage")
     if args.hand_clearance_mm is not None:
         if not args.covers:
             ap.error("--hand-clearance-mm requires --covers and the CAD meshes")
@@ -196,6 +226,8 @@ def main() -> None:
     names, bodies = meta["robot"]["joint_names"], meta["robot"]["body_names"]
     anchor = meta["robot"]["anchor_body_index"]
     control_dt = meta["timing"]["control_dt"]
+    if args.learned_plan:
+        planner.validate(names, control_dt)
     future = meta["motion"]["future_step_indices"]
     to_key = meta["_runtime"]["onnx_name_to_in_key"]
     needs = get_tracker_input_requirements(to_key)
@@ -209,7 +241,7 @@ def main() -> None:
     in_names = [i.name for i in session.get_inputs()]
     out_names = [o.name for o in session.get_outputs()]
 
-    model = build(args.covers)
+    model = build(args.covers, imu=args.odometry == "imu")
     bounds = np.array([model.jnt_range[model.joint(n).id] for n in names])
     guard = None
     if args.command_margin_deg is not None:
@@ -230,6 +262,8 @@ def main() -> None:
     avoid = None
     if args.hand_clearance_mm is not None:
         avoid = HandClearance(names, args.hand_clearance_mm, lag * model.opt.timestep)
+        if args.assist:
+            avoid = FootClearance(names, bounds, avoid)
     if args.physics_poses:
         args.physics_poses.mkdir(parents=True, exist_ok=False)
         _, order = mjcf(specs, URDF)
@@ -256,6 +290,7 @@ def main() -> None:
     gts, grs, dps, starts, lengths, files, falls, strays = [], [], [], [], [], [], [], []
     traces, overloads, rms_loads, controllers = [], [], [], []
     depth_failures = []
+    reports = {}
     burst_stats, burst_failures = [], []
     print(
         f"{'clip':16} {'fell':>5} {'furthest body':>24} {'peak torque':>22} "
@@ -282,6 +317,7 @@ def main() -> None:
                 args.voltage,
                 lag * model.opt.timestep,
                 bodies=bodies,
+                planner=planner,
             )
         controlled = deep is not None and deep.active
         controllers.append("deep_stance" if controlled else "guarded_policy" if avoid else "policy")
@@ -297,7 +333,11 @@ def main() -> None:
         data.qpos[3:7] = f0["body_rot"][0][[3, 0, 1, 2]]
         data.qpos[qadr] = f0["dof_pos"]
         mujoco.mj_forward(model, data)
-        odom = FootOdometry(model, qadr, torso) if args.odometry == "feet" else None
+        imu = None
+        if args.odometry == "imu":
+            imu = Inertial(data.qpos[3:7], model.opt.timestep, args.noise, [args.seed, ci])
+            max_angle_error = 0.0
+        odom = FootOdometry(model, qadr, torso) if args.odometry != "truth" else None
         if odom:
             anchor_pos, anchor_quat = odom.update(data.qpos[3:7], data.qpos[qadr])
             origin_delta = anchor_pos - data.xpos[torso]
@@ -319,6 +359,7 @@ def main() -> None:
         pos, rot, q, heights = [], [], [], []
         if args.physics_poses:
             poses = [data.qpos.copy()]
+            contacts = ContactLog(model)
         for k in range(player.total_frames):
             # mj_step integrates qpos after updating xpos. Refresh both at time k * control_dt.
             mujoco.mj_kinematics(model, data)
@@ -339,9 +380,16 @@ def main() -> None:
             nj = len(names)
             dof_pos = data.qpos[qadr] + noise * SENSOR_NOISE["joint_pos"] * rng.uniform(-1, 1, nj)
             dof_vel = data.qvel[vadr] + noise * SENSOR_NOISE["joint_vel"] * rng.uniform(-1, 1, nj)
-            ang = data.qvel[3:6] + noise * SENSOR_NOISE["base_ang_vel"] * rng.uniform(-1, 1, 3)
+            root = imu.q if imu else data.qpos[3:7]
+            # Preserve the same encoder noise stream across all three modes.
+            rate_error = noise * SENSOR_NOISE["base_ang_vel"] * rng.uniform(-1, 1, 3)
+            ang = imu.rate if imu else data.qvel[3:6] + rate_error
+            if imu:
+                dot = abs(root @ data.qpos[3:7])
+                angle = np.rad2deg(2 * np.arccos(min(1.0, dot)))
+                max_angle_error = max(max_angle_error, angle)
             if odom:
-                anchor_pos, anchor_quat = odom.update(data.qpos[3:7], dof_pos)
+                anchor_pos, anchor_quat = odom.update(root, dof_pos)
                 xy_error = np.linalg.norm((anchor_pos - data.xpos[torso] - origin_delta)[:2])
                 max_xy_error = max(max_xy_error, xy_error)
             else:
@@ -375,13 +423,13 @@ def main() -> None:
             if args.assist and trace is not None:
                 trace.fields["policy_rad"][k + 1] = target
             if controlled:
-                target = deep.command(k, target, data.qpos[3:7], ang)
+                target = deep.command(k, target, root, ang)
             if grippers:
                 target[grippers] = now["dof_pos"][grippers]
             if guard is not None:
                 if trace is not None:
                     trace.fields["requested_rad"][k + 1] = target
-                target = guard(target, dof_pos if args.assist else data.qpos[qadr])
+                target = guard(target, dof_pos if args.assist or imu else data.qpos[qadr])
                 if avoid is not None:
                     target = guard(avoid(target, dof_pos, dof_vel), dof_pos)
             prev = target.copy()
@@ -403,7 +451,10 @@ def main() -> None:
                     trace.step(k + 1, goal, qq, data.ctrl[aid])
                 mujoco.mj_step(model, data)
                 if args.physics_poses:
+                    contacts.step(data)
                     poses.append(data.qpos.copy())
+                if imu:
+                    imu.after_step(model, data)
         heat = np.sqrt(heat / max(player.total_frames - 1, 1))
         hot, top = int(np.argmax(heat)), int(np.argmax(peak))
         label = Path(ref["motion_files"][ci]).name.split("__")[0]
@@ -428,6 +479,9 @@ def main() -> None:
             print(
                 f"  odometry XY error: max {100 * max_xy_error:.1f} cm, end {100 * xy_error:.1f} cm"
             )
+        if imu:
+            print(f"  IMU orientation error: max {max_angle_error:.2f} deg")
+        depth = None
         if controlled:
             depth = pelvis_depth(
                 np.asarray(pos)[:, 0, 2] * 100, np.asarray(heights) * 100, control_dt
@@ -453,6 +507,25 @@ def main() -> None:
                     f"({names[duration.argmax()]}), largest share {fraction.max():.2%} "
                     f"({names[fraction.argmax()]})"
                 )
+        if args.physics_poses:
+            over = np.maximum(poses[:, qadr] - bounds[:, 1], bounds[:, 0] - poses[:, qadr])
+            over[over < 1e-10] = 0.0  # ignore roundoff at a joint stop
+            frame, idx = np.unravel_index(np.argmax(over), over.shape)
+            reports[f"{ci:03d}-{label}"] = dict(
+                **contacts.summary(),
+                controller=controllers[-1],
+                fall_s=fell,
+                max_body_error_mm=float(off[far] * 1000),
+                depth=depth,
+                max_rms_rated=float(heat[hot]),
+                max_burst_s=float(duration.max()) if bursts is not None else None,
+                max_burst_share=float(fraction.max()) if bursts is not None else None,
+                max_xy_error_mm=float(max_xy_error * 1000) if odom else None,
+                max_orientation_error_deg=float(max_angle_error) if imu else None,
+                max_over_deg=max(0.0, float(np.rad2deg(over[frame, idx]))),
+                over_joint=names[idx] if over[frame, idx] > 0 else None,
+                over_step=int(frame) if over[frame, idx] > 0 else None,
+            )
         rms_loads.append(heat)
         if args.max_rms_rated is not None and heat[hot] > args.max_rms_rated:
             overloads.append(f"{label} {names[hot]} {heat[hot]:.0%}")
@@ -468,6 +541,25 @@ def main() -> None:
         dps.append(np.array(q))
         if trace is not None:
             traces.append(trace.fields)
+    if args.physics_poses:
+        (args.physics_poses / "quality.json").write_text(
+            json.dumps(
+                dict(
+                    odometry=args.odometry,
+                    noise=args.noise,
+                    seed=args.seed,
+                    voltage=args.voltage,
+                    learned_plan_sha256=learned_hash,
+                    delay_ms=args.delay_ms,
+                    effective_delay_ms=1000 * lag * model.opt.timestep,
+                    physics_dt=model.opt.timestep,
+                    clips=reports,
+                ),
+                indent=2,
+                allow_nan=False,
+            )
+            + "\n"
+        )
     rollout = {
         "gts": torch.tensor(np.concatenate(gts), dtype=torch.float32),
         "grs": torch.tensor(np.concatenate(grs), dtype=torch.float32),
@@ -482,6 +574,7 @@ def main() -> None:
         "command_margin_deg": args.command_margin_deg,
         "hand_clearance_mm": args.hand_clearance_mm,
         "clip_controllers": controllers,
+        "learned_plan_sha256": learned_hash,
         "rms_over_rated": torch.tensor(np.asarray(rms_loads), dtype=torch.float32),
     }
     if burst_stats:

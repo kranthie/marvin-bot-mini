@@ -13,7 +13,12 @@ pytest.importorskip("scipy")
 from scipy.interpolate import PchipInterpolator  # noqa: E402
 from scipy.spatial.transform import Rotation  # noqa: E402
 
-from sim.motion.deep_tracking import DeepTracking, deep_stance  # noqa: E402
+from sim.motion.deep_tracking import (  # noqa: E402
+    DeepTracking,
+    _fit_stance,
+    deep_stance,
+    servo_plan,
+)
 from sim.mujoco.check_torques import Robot, balanced_squat, foot_flat_quat  # noqa: E402
 
 
@@ -113,3 +118,47 @@ def test_global_heading_and_offset_are_irrelevant_and_a_lift_keeps_the_policy():
     assert not inactive.active
     policy = np.ones(len(r.names))
     assert inactive.command(0, policy, None, None) is policy
+
+
+def test_deep_foot_turn_relaxes_heading_without_unwinding_the_hip():
+    r = Robot(covers=True)
+    m, d = r.model, r.data
+    feet = [m.body(side + "_foot_link").id for side in ("left", "right")]
+    r.set_pose(balanced_squat(r, 130))
+    d.qpos[3:7] = foot_flat_quat(r)
+    mujoco.mj_forward(m, d)
+    r.place_on_floor()
+    reference = d.qpos[None].copy()
+    positions = d.xpos[feet][None].copy()
+
+    # At full flexion a twist of the left sole couples hip roll and yaw.
+    # Keep the right solution exactly as if both headings had stayed put.
+    straight, turned = reference.copy(), reference.copy()
+    _fit_stance(m, straight, feet, positions, Rotation.identity(2).as_quat())
+    heading = Rotation.from_euler("z", [[18.0], [0.0]], degrees=True)
+    _fit_stance(m, turned, feet, positions, heading.as_quat())
+    right = [m.joint(n).qposadr[0] for n in r.names if n.startswith("right_")]
+    np.testing.assert_array_equal(turned[:, right], straight[:, right])
+    assert np.max(np.abs(np.rad2deg(turned - reference))) <= 22.0 + 1e-8
+    d.qpos[:] = turned[0]
+    mujoco.mj_kinematics(m, d)
+    angles = Rotation.from_quat(d.xquat[feet[0]][[1, 2, 3, 0]]).as_euler("xyz", degrees=True)
+    assert np.max(np.abs(angles[:2])) < 1
+    assert 0 < angles[2] < 18
+    assert np.linalg.norm(d.xpos[feet[0]] - positions[0, 0]) < 0.002
+
+
+def test_servo_plan_returns_commands_in_requested_order_and_body_rates():
+    r = Robot(covers=True)
+    feet = [r.model.body(side + "_foot_link").id for side in ("left", "right")]
+    r.set_pose(balanced_squat(r, 70))
+    poses = np.tile(r.data.qpos, (5, 1))
+    poses[:, 3:7] = Rotation.from_euler("z", np.arange(5)[:, None] * 0.02).as_quat()[
+        :, [3, 0, 1, 2]
+    ]
+    initial = poses.copy()
+    goals, rates = servo_plan(r.model, poses, feet, 0.02, 11.1, 0.01, r.names)
+    reverse, _ = servo_plan(r.model, poses, feet, 0.02, 11.1, 0.01, r.names[::-1])
+    np.testing.assert_array_equal(poses, initial)
+    np.testing.assert_allclose(reverse, goals[:, ::-1])
+    np.testing.assert_allclose(rates, np.tile([0.0, 0.0, 1.0], (5, 1)), atol=1e-9)

@@ -61,6 +61,14 @@ def installed(monkeypatch):
             link, center = "left_thigh_link", [0, 0, -70]
         parts.append(Part(name, link, "petg", box([4, 4, 4], center), "test"))
     parts.append(Part("torso", scan.TORSO, "petg", box([4, 4, 4], [0, 0, 500]), "test"))
+    for i, name in enumerate(sorted({n for pair in scan.FOOT_PAIRS for n in pair})):
+        link = name.split("_")[0] + "_foot_link"
+        center = [1000 + 100 * i, 0, 0]
+        if name == "left_heel_cover":
+            center = [-30, 0, 0]
+        if name == "right_foot_sole":
+            center = offset("left_foot_link", link) + [-30, 5.5, 0]
+        parts.append(Part(name, link, "petg", box([4, 4, 4], center), "test"))
     monkeypatch.setattr(scan, "all_parts", lambda: parts)
 
     def install(self, parts):
@@ -108,6 +116,33 @@ def test_command_fails_on_incomplete_rollout(installed, tmp_path, monkeypatch, c
     assert "invalid motion NPZ" in capsys.readouterr().err
     with pytest.raises(ValueError, match="positive and finite"):
         installed.scan(path, min_gap_mm=0)
+
+
+def test_foot_clearance_includes_cross_pairs_and_can_fail_alone(
+    installed, tmp_path, monkeypatch, capsys
+):
+    path = tmp_path / "sidestep.npz"
+    order = installed.thigh.order
+    angles = np.zeros((23, len(order)))
+    angles[:, order.index("right_elbow")] = np.pi / 2
+    angles[:, order.index("left_hip_pitch")] = np.pi / 2
+    angles[12, order.index("right_hip_pitch")] = np.pi / 2
+    np.savez(path, joint_angles=angles, fps=500)
+    hands, thighs, feet = installed.scan(path, feet=True)
+    assert not hands.failed.any()
+    assert not thighs.failed.any()
+    assert feet.pair == ("left_heel_cover", "right_foot_sole")
+    assert feet.closest == pytest.approx(1.5)
+    assert np.flatnonzero(feet.failed).tolist() == [12]
+
+    monkeypatch.setattr(scan, "RolloutClearance", lambda: installed)
+    monkeypatch.setattr(sys, "argv", ["check_rollout_clearance", str(path)])
+    assert scan.main() == 0
+    sys.argv.append("--feet")
+    assert scan.main() == 1
+    out = capsys.readouterr().out
+    assert "printed feet 1/23 below 2 mm" in out
+    assert "minimum 1.500 mm at frame 12" in out
 
 
 def test_earlier_contact_wins_even_when_another_pair_already_has_zero_gap():
