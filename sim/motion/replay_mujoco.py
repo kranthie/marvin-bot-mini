@@ -14,6 +14,13 @@ orientation and joint encoders. Ground-truth translation scores the estimate. Se
 (--noise, a fraction of the walking check's level) goes on the joint angles and speeds and
 the pelvis rate.
 
+With --record-drives, the rollout includes a drive_trace in joint order. Each row describes
+the command and physics interval that led to that recorded pose. It includes the issued joint
+goal (after optional mirroring and reference grip), the mean and final goal after bus delay,
+the maximum absolute torque and the fraction of physics steps at the PWM limit. These
+interval fields are NaN at the starting pose. reference_rad is the player's joint reference
+at the pose timestamp. dps is the measured joint angle at the same timestamp.
+
 Each clip starts on its reference's first frame and plays to its end. The rollout is written in
 ProtoMotions' motion-library format, so sim/motion/check_tracking.py scores it as it scores a
 Newton rollout, and sim/motion/render_tracking.py draws it. Per clip this prints whether the
@@ -60,6 +67,7 @@ from mirror_skills import JointMirror, SagittalPlane, mirror_policy_inputs  # no
 from setup_protomotions import NAME, URDF, V_NOMINAL, joint_specs, mjcf  # noqa: E402
 
 from sim.motion.foot_odometry import FootOdometry  # noqa: E402
+from sim.motion.replay_telemetry import DriveTrace, file_sha256  # noqa: E402
 from sim.servo_model import joint_servos, servo_torque  # noqa: E402
 
 FELL = 0.10  # m below the reference's pelvis height: fallen (ProtoMotions' 0.25 m, scaled)
@@ -96,6 +104,11 @@ def main() -> None:
     ap.add_argument("out")
     ap.add_argument("--noise", type=float, default=0.5, help="fraction of the walking check's")
     ap.add_argument("--odometry", choices=("truth", "feet"), default="truth")
+    ap.add_argument(
+        "--record-drives",
+        action="store_true",
+        help="include per-frame servo measurements in the rollout",
+    )
     ap.add_argument(
         "--mirror-policy",
         action="store_true",
@@ -157,6 +170,7 @@ def main() -> None:
     ref = torch.load(args.motions, weights_only=False, map_location="cpu")
     clips = [int(c) for c in args.clips] if args.clips else range(len(ref["motion_files"]))
     gts, grs, dps, starts, lengths, files, falls, strays = [], [], [], [], [], [], [], []
+    traces = []
     print(
         f"{'clip':16} {'fell':>5} {'furthest body':>24} {'peak torque':>22} "
         f"{'hottest (RMS / rated)':>28}"
@@ -172,6 +186,7 @@ def main() -> None:
 
     for ci in clips:
         player = MotionPlayer(args.motions, motion_index=ci, control_dt=control_dt)
+        trace = DriveTrace(player.total_frames, params, substeps) if args.record_drives else None
         f0 = player.get_state_at_frame(0)
         mujoco.mj_resetData(model, data)
         data.qpos[:3] = f0["body_pos"][0]
@@ -202,6 +217,8 @@ def main() -> None:
             # mj_step integrates qpos after updating xpos. Refresh both at time k * control_dt.
             mujoco.mj_kinematics(model, data)
             now = player.get_state_at_frame(k)
+            if trace is not None:
+                trace.fields["reference_rad"][k] = now["dof_pos"]
             pos.append(data.xpos[bid].copy())
             rot.append(xyzw(data.xquat[bid]))
             q.append(data.qpos[qadr].copy())
@@ -251,6 +268,8 @@ def main() -> None:
             if grippers:
                 target[grippers] = now["dof_pos"][grippers]
             prev = target.copy()
+            if trace is not None:
+                trace.fields["issued_rad"][k + 1] = target
             for _ in range(substeps):
                 pending.append(target)
                 goal = pending.pop(0)
@@ -261,6 +280,8 @@ def main() -> None:
                 ]
                 peak = np.maximum(peak, np.abs(data.ctrl[aid]) / effort)
                 heat += np.square(data.ctrl[aid] / rated) / substeps
+                if trace is not None:
+                    trace.step(k + 1, goal, qq, data.ctrl[aid])
                 mujoco.mj_step(model, data)
         heat = np.sqrt(heat / max(player.total_frames - 1, 1))
         hot, top = int(np.argmax(heat)), int(np.argmax(peak))
@@ -287,18 +308,43 @@ def main() -> None:
         gts.append(np.array(pos))
         grs.append(np.array(rot))
         dps.append(np.array(q))
-    torch.save(
-        {
-            "gts": torch.tensor(np.concatenate(gts), dtype=torch.float32),
-            "grs": torch.tensor(np.concatenate(grs), dtype=torch.float32),
-            "dps": torch.tensor(np.concatenate(dps), dtype=torch.float32),
-            "length_starts": torch.tensor(starts),
-            "motion_num_frames": torch.tensor(lengths),
-            "motion_dt": torch.full((len(lengths),), control_dt),
-            "motion_files": files,
-        },
-        args.out,
-    )
+        if trace is not None:
+            traces.append(trace.fields)
+    rollout = {
+        "gts": torch.tensor(np.concatenate(gts), dtype=torch.float32),
+        "grs": torch.tensor(np.concatenate(grs), dtype=torch.float32),
+        "dps": torch.tensor(np.concatenate(dps), dtype=torch.float32),
+        "length_starts": torch.tensor(starts),
+        "motion_num_frames": torch.tensor(lengths),
+        "motion_dt": torch.full((len(lengths),), control_dt),
+        "motion_files": files,
+        "reference_sampling": "motion_player",
+        # Keep the player's original precision when rounding half-step clip lengths.
+        "control_dt": control_dt,
+    }
+    if traces:
+        rollout["drive_trace"] = {
+            key: torch.from_numpy(np.concatenate([t[key] for t in traces]).astype(np.float32))
+            for key in traces[0]
+        }
+        rollout["drive_trace"].update(
+            joint_names=names,
+            body_names=bodies,
+            reference_sha256=file_sha256(args.motions),
+            joint_limits_rad=torch.tensor(
+                [model.jnt_range[model.joint(n).id].tolist() for n in names], dtype=torch.float32
+            ),
+            physics_dt=model.opt.timestep,
+            delay_s=lag * model.opt.timestep,
+            voltage=args.voltage,
+            noise=args.noise,
+            seed=args.seed,
+            odometry=args.odometry,
+            covers=args.covers,
+            mirror_policy=args.mirror_policy,
+            reference_grip=args.reference_grip,
+        )
+    torch.save(rollout, args.out)
     print(f"wrote {args.out}")
     if falls or strays:
         sys.exit(

@@ -28,6 +28,10 @@ exports. The human panel uses the original 77 joint positions and rotations from
 `sim/motion/render_showcase.py` renders that figure in MuJoCo and combines the three panels. The [motion pipeline](../sim/motion/README.md) describes generation, training,
 scoring and rendering. All results are from simulation.
 
+To inspect a mismatch, the frame review shows the robot target and replay as two 3-D models.
+Rotate them together, step through the motion and inspect the commands sent to each servo.
+[Frame review and checks for new skills](../sim/motion/README.md#inspecting-tracking-frame-by-frame)
+
 What works and what does not yet:
 
 - **Upright in all 30 clips** in MuJoCo and in Newton. The two-hand wave, which fell before the

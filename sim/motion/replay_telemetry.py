@@ -1,0 +1,48 @@
+"""Per-joint drive measurements for the intervals leading up to each replay pose."""
+
+import hashlib
+from pathlib import Path
+
+import numpy as np
+
+
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+class DriveTrace:
+    """Store one clip in replay joint order. Frame zero has no incoming command interval."""
+
+    def __init__(self, frames, params, substeps):
+        self.substeps = substeps
+        self.duty_gain = np.array([p.firmware_kp * p.error_gain for p in params])
+        self.max_pwm = np.array([p.max_pwm for p in params])
+        shape = (frames, len(params))
+        self.fields = {
+            key: np.zeros(shape, dtype=np.float64)
+            for key in (
+                "reference_rad",
+                "issued_rad",
+                "applied_mean_rad",
+                "applied_last_rad",
+                "peak_abs_torque_nm",
+                "pwm_saturated_fraction",
+            )
+        }
+        for key, values in self.fields.items():
+            if key != "reference_rad":
+                values[0] = np.nan
+
+    def step(self, arrival_frame, applied, position, torque):
+        """Observe one physics step before integration. Bus delay is already included in applied."""
+        i = arrival_frame
+        self.fields["applied_mean_rad"][i] += applied / self.substeps
+        self.fields["applied_last_rad"][i] = applied
+        peak = self.fields["peak_abs_torque_nm"][i]
+        np.maximum(peak, np.abs(torque), out=peak)
+        at_pwm_cap = np.abs(self.duty_gain * (applied - position)) >= self.max_pwm
+        self.fields["pwm_saturated_fraction"][i] += at_pwm_cap / self.substeps

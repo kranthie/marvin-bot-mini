@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Frame inspection</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #152e3b;
+        --muted: #455f6a;
+        --line: #ccdadd;
+        --ref: #007968;
+        --actual: #a44511;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 78rem;
+        padding: 1.3rem clamp(0.75rem, 3vw, 3rem) 3rem;
+        color: var(--ink);
+        background: #f7f9f8;
+        font:
+          16px/1.45 "Source Sans 3",
+          "Segoe UI",
+          sans-serif;
+      }
+      h1 {
+        font-size: clamp(1.7rem, 4vw, 2.6rem);
+        margin: 0.4em 0 0.1em;
+      }
+      h2 {
+        font-size: 1.14rem;
+        margin: 0.4rem 0;
+      }
+      a {
+        color: #006574;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+      }
+      select,
+      button {
+        border: 1px solid #9badb2;
+        border-radius: 0.3rem;
+        padding: 0.3rem 0.55rem;
+        background: white;
+        color: var(--ink);
+      }
+      button {
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 3px solid #0865ae;
+        outline-offset: 2px;
+      }
+      tr[aria-current="true"] {
+        background: #e7f2ef;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--ref);
+      }
+      section {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 0.5rem;
+        padding: 1rem;
+        margin: 0.9rem 0;
+      }
+      p {
+        margin: 0.45rem 0;
+      }
+      .sub {
+        color: var(--muted);
+      }
+      .ref {
+        color: var(--ref);
+      }
+      .actual {
+        color: var(--actual);
+      }
+      .controls,
+      .legend {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        flex-wrap: wrap;
+      }
+      .legend {
+        justify-content: space-between;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .motion {
+        background: #f6f9f8;
+        margin: 0.5rem 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .model-pair {
+        margin: 0.6rem 0 0.85rem;
+        background: linear-gradient(#e5edf1, #f6f9fa 80%, #ecf1f3);
+        border: 1px solid #dce5e8;
+        border-radius: 0.45rem;
+        position: relative;
+      }
+      .model-pair::after {
+        content: "";
+        position: absolute;
+        inset: 0 50% 0 auto;
+        border-left: 1px solid #c8d6db;
+        pointer-events: none;
+      }
+      .model-labels {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        text-align: center;
+        font-size: 0.95rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .model-labels span {
+        display: inline-block;
+        margin: 0 0.35rem;
+        color: #415769;
+      }
+      #models {
+        height: clamp(210px, 31vw, 368px);
+        touch-action: pan-y;
+        cursor: grab;
+      }
+      #models:active {
+        cursor: grabbing;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+        gap: 1rem;
+      }
+      .grid section {
+        margin: 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.95rem;
+      }
+      th,
+      td {
+        padding: 0.32rem 0.25rem;
+        text-align: left;
+        border-bottom: 1px solid #e0e8e8;
+      }
+      td:last-child,
+      th:last-child {
+        text-align: right;
+      }
+      .results {
+        max-height: 22rem;
+        overflow: auto;
+      }
+      .results thead {
+        position: sticky;
+        top: 0;
+        background: white;
+      }
+      caption {
+        text-align: left;
+      }
+      .metric {
+        font-variant-numeric: tabular-nums;
+      }
+      .bad {
+        font-weight: 700;
+        color: #9e360f;
+      }
+      #frameLabel {
+        font-weight: 600;
+      }
+      @media (max-width: 48rem) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .results {
+          max-height: 16rem;
+        }
+        section {
+          padding: 0.7rem;
+        }
+        .controls {
+          gap: 0.3rem;
+        }
+        table {
+          font-size: 0.86rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <noscript
+      >Open this report in a browser with JavaScript enabled to see the robot models and inspect
+      frames.</noscript
+    >
+    <a href="index.html">All skills</a>
+    <h1 id="title"></h1>
+    <p class="sub" id="status"></p>
+    <section>
+      <div class="legend">
+        <h2>Pose comparison</h2>
+        <label id="viewLabel"
+          >View
+          <select id="view">
+            <option value="-55">Three-quarter</option>
+            <option value="0">Front</option>
+            <option value="-90">Right side</option>
+            <option value="90">Left side</option>
+            <option value="180">Back</option>
+            <option value="custom" disabled hidden>Custom angle</option>
+            <option value="overlay">Joint overlay</option>
+          </select>
+        </label>
+      </div>
+      <div id="modelPair" class="model-pair" hidden>
+        <div class="model-labels">
+          <p><strong class="ref">Robot target</strong> <span id="refHeight"></span></p>
+          <p><strong class="actual">Policy replay</strong> <span id="actualHeight"></span></p>
+        </div>
+        <canvas
+          id="models"
+          role="img"
+          title="Drag to rotate both robots"
+          aria-label="Target and replay robot models at the selected frame"
+        ></canvas>
+      </div>
+      <p id="modelNote" class="sub" hidden></p>
+      <p id="overlayKey">
+        <strong class="ref">● Robot target</strong>
+        &nbsp;
+        <strong class="actual">○ Policy replay</strong>
+      </p>
+      <canvas
+        role="img"
+        id="pose"
+        class="motion"
+        width="1000"
+        height="280"
+        aria-label="Side and front views of target and observed body positions"
+      ></canvas>
+      <div class="controls">
+        <button id="prev" type="button" aria-label="Previous frame">←</button>
+        <button id="next" type="button" aria-label="Next frame">→</button>
+        <button id="play" type="button" aria-pressed="false">Play</button>
+        <output id="frameLabel" for="frame" aria-live="off"></output>
+      </div>
+      <input id="frame" type="range" min="0" value="0" step="1" aria-label="Replay frame" />
+      <label>
+        Timeline
+        <select id="series">
+          <option value="height">Pelvis height (cm)</option>
+          <option value="joint">Selected joint (°)</option>
+          <option value="body">Selected body error (cm)</option>
+          <option value="path">Travel error (cm)</option>
+          <option value="tilt">Pelvis tilt error (°)</option>
+          <option value="heading">Heading error (°)</option>
+        </select>
+      </label>
+      <p id="chartSummary" class="sub"></p>
+      <canvas
+        role="img"
+        aria-describedby="chartSummary"
+        id="chart"
+        width="1000"
+        height="94"
+        aria-label="Selected measurement throughout the skill"
+      ></canvas>
+    </section>
+    <div class="grid">
+      <section>
+        <h2>Joint angles and drive</h2>
+        <label>
+          Joint
+          <select id="joint"></select>
+        </label>
+        <table class="metric">
+          <tbody id="jointNumbers"></tbody>
+        </table>
+        <p class="sub" id="driveNote"></p>
+      </section>
+      <section>
+        <h2>Body position</h2>
+        <label>
+          Body
+          <select id="body"></select>
+        </label>
+        <table class="metric">
+          <tbody id="bodyNumbers"></tbody>
+        </table>
+        <p class="sub">
+          Body offsets use each pelvis’s heading. Height is measured from the ground. Travel starts
+          at the first measured position.
+        </p>
+      </section>
+    </div>
+    <section>
+      <h2>Sustained errors</h2>
+      <p class="sub">
+        Select a frame to inspect an interval. Joint and body intervals are measured separately and
+        can overlap.
+      </p>
+      <div class="controls">
+        <label for="eventFilter">Measurement</label>
+        <select id="eventFilter">
+          <option value="all">All intervals</option>
+        </select>
+        <span id="eventCount" class="sub" role="status"></span>
+      </div>
+      <p id="eventDetail" class="metric" aria-live="polite" aria-atomic="true"></p>
+      <div class="results" tabindex="0" role="region" aria-label="Sustained error intervals">
+        <table>
+          <thead>
+            <tr>
+              <th>Measurement</th>
+              <th>Start</th>
+              <th>End</th>
+              <th>Peak error</th>
+              <th>Peak frame</th>
+            </tr>
+          </thead>
+          <tbody id="events"></tbody>
+        </table>
+      </div>
+      <p id="empty"></p>
+    </section>
+    <script id="data" type="application/json">
+      <!--CLIP_DATA-->
+    </script>
+    <script>
+      "use strict";
+      const raw = document.getElementById("data").textContent.trim();
+      if (raw.startsWith("<!--")) {
+        document.body.textContent =
+          "This is the frame inspection template. Open the generated review’s index.html and choose a skill to see the robot models.";
+      } else {
+        const data = JSON.parse(raw);
+        const { frames, summary, drive, joints, bodies, parents } = data;
+        const el = (id) => document.getElementById(id);
+        const ref = "#007968",
+          actual = "#ad4b17";
+        const channelLabels = {
+          height: "Pelvis height",
+          joint: "Joint",
+          body: "Body",
+          path: "Travel",
+          heading: "Heading",
+          tilt: "Pelvis tilt",
+        };
+        const nice = (value) => value.replace(/_link$/, "").replaceAll("_", " ");
+        const norm = (v) => Math.hypot(...v);
+        const num = (v, unit = "", digits = 1) => (v == null ? "—" : v.toFixed(digits) + unit);
+        const frameCount = summary.frame_count;
+        let frameIndex = 0,
+          animationId = null;
+        let selectedRow;
+        const chart = el("chart");
+        const chartBackground = document.createElement("canvas");
+        chartBackground.width = chart.width;
+        chartBackground.height = chart.height;
+        const chartLeft = 52,
+          chartRight = 10;
+        function chartX(i) {
+          return (
+            chartLeft + (i * (chart.width - chartLeft - chartRight)) / Math.max(1, frameCount - 1)
+          );
+        }
+
+        el("title").textContent = nice(summary.skill);
+        document.title = nice(summary.skill) + " · Frame inspection";
+        const extra = summary.unscored_tail_frames;
+        el("status").textContent =
+          `${frameCount} of ${summary.expected_frame_count} expected frames scored` +
+          (extra ? ` · ${extra} extra ${extra === 1 ? "frame" : "frames"} excluded` : "") +
+          ` · ${summary.events.length} sustained intervals`;
+        el("frame").max = frameCount - 1;
+        for (const [id, options] of [
+          ["joint", joints],
+          ["body", bodies],
+        ])
+          for (const [i, name] of options.entries()) el(id).add(new Option(nice(name), String(i)));
+        el("driveNote").textContent = drive
+          ? "Drive values cover the interval ending at this pose. Applied is the mean target after the bus delay. PWM is the fraction of physics steps at the duty cap. A servo target can lead the desired pose during movement."
+          : "This rollout contains poses only. Replay with --record-drives to inspect commands, bus delay and servo response.";
+        function updateMeasurementTable(node, values) {
+          node.replaceChildren();
+          for (const [label, value, bad] of values) {
+            const row = node.insertRow();
+            const heading = document.createElement("th");
+            heading.scope = "row";
+            heading.textContent = label;
+            row.append(heading);
+            const cell = row.insertCell();
+            cell.textContent = value;
+            if (bad) cell.className = "bad";
+          }
+        }
+        function displayFrameMeasurements() {
+          const j = Number(el("joint").value),
+            b = Number(el("body").value);
+          const target = frames.reference_joint_deg[frameIndex][j],
+            measured = frames.actual_joint_deg[frameIndex][j];
+          const values = [
+            ["Target", num(target, "°")],
+            ["Measured", num(measured, "°")],
+            ["Measured − target", num(measured - target, "°")],
+          ];
+          if (drive) {
+            const issued = drive.issued[frameIndex][j],
+              applied = drive.applied[frameIndex][j],
+              [low, high] = drive.limits[j];
+            values.push(
+              [
+                "Issued at start of interval",
+                num(issued, "°"),
+                issued != null && (issued < low || issued > high),
+              ],
+              ["Applied during interval", num(applied, "°")],
+              ["Joint range", num(low, "°") + " to " + num(high, "°")],
+              ["Peak absolute torque", num(drive.torque[frameIndex][j], " N·m", 2)],
+              [
+                "PWM at cap",
+                num(
+                  drive.pwm[frameIndex][j] == null ? null : 100 * drive.pwm[frameIndex][j],
+                  "%",
+                  0,
+                ),
+              ],
+            );
+          }
+          updateMeasurementTable(el("jointNumbers"), values);
+          const local = frames.body_local_error_cm[frameIndex][b];
+          updateMeasurementTable(el("bodyNumbers"), [
+            ["Body error in pelvis frame", num(norm(local), " cm")],
+            ["Forward / left / up", local.map((v) => num(v)).join(" / ") + " cm"],
+            ["Target pelvis height", num(frames.reference_body_cm[frameIndex][0][2], " cm")],
+            ["Measured pelvis height", num(frames.actual_body_cm[frameIndex][0][2], " cm")],
+            ["Pelvis travel error", num(norm(frames.root_path_error_cm[frameIndex]), " cm")],
+            [
+              "Heading / tilt error",
+              num(frames.heading_error_deg[frameIndex], "°") +
+                " / " +
+                num(frames.tilt_error_deg[frameIndex], "°"),
+            ],
+          ]);
+        }
+        /* MODEL_RENDERER */
+        const view = el("view");
+        const renderer = data.model
+          ? createPoseRenderer(el("models"), data.model, frames, view)
+          : null;
+        el("viewLabel").hidden = !renderer;
+        if (data.model?.approximate) {
+          el("modelNote").hidden = false;
+          el("modelNote").textContent =
+            "Simplified part envelopes. Build the CAD meshes and regenerate the report for the detailed model.";
+        }
+        function drawPoses() {
+          const showModel = renderer && view.value !== "overlay";
+          el("modelPair").hidden = !showModel;
+          el("pose").hidden = Boolean(showModel);
+          el("overlayKey").hidden = Boolean(showModel);
+          if (!showModel) {
+            drawOverlay();
+            return;
+          }
+          el("refHeight").textContent =
+            "Pelvis " + num(frames.reference_body_cm[frameIndex][0][2], " cm");
+          el("actualHeight").textContent =
+            "Pelvis " + num(frames.actual_body_cm[frameIndex][0][2], " cm");
+          renderer.draw(frameIndex);
+        }
+        view.onchange = () => {
+          if (view.value !== "overlay") renderer.setAngle(Number(view.value));
+          drawPoses();
+        };
+        function drawOverlay() {
+          const canvas = el("pose"),
+            c = canvas.getContext("2d"),
+            w = canvas.width / 2,
+            h = canvas.height;
+          c.clearRect(0, 0, w * 2, h);
+          const pair = [frames.reference_body_cm[frameIndex], frames.actual_body_cm[frameIndex]];
+          // The two projections share a scale and floor, with horizontal centering following the robots.
+          const xs = pair.flat(),
+            horizontal = [0, 1].map((a) => xs.map((p) => p[a]));
+          const bounds = horizontal.map((v) => [Math.min(...v), Math.max(...v)]);
+          const bottom = Math.min(0, ...xs.map((p) => p[2]));
+          const scale = Math.min(
+            (h - 40) / (Math.max(66, ...xs.map((p) => p[2])) - bottom),
+            ...bounds.map(([a, b]) => (w - 40) / Math.max(1, b - a)),
+          );
+          const y = (z) => h - 14 - (z - bottom) * scale;
+          for (let a = 0; a < 2; a++) {
+            const center = (bounds[a][0] + bounds[a][1]) / 2;
+            const x = (p) => (a + 0.5) * w + (p[a] - center) * scale * (a === 0 ? 1 : -1);
+            c.strokeStyle = "#b4c6c6";
+            c.lineWidth = 1;
+            c.beginPath();
+            c.moveTo(a * w + 8, y(0));
+            c.lineTo((a + 1) * w - 8, y(0));
+            c.stroke();
+            c.fillStyle = "#455f6a";
+            c.font = "16px sans-serif";
+            c.fillText(a ? "Front · world Y/Z" : "Side · world X/Z", a * w + 12, 21);
+            for (const [m, pose] of pair.entries()) {
+              c.strokeStyle = m ? actual : ref;
+              c.fillStyle = m ? actual : ref;
+              c.lineWidth = m ? 2 : 4;
+              c.setLineDash(m ? [5, 3] : []);
+              c.beginPath();
+              for (const [i, p] of pose.entries())
+                if (parents[i] >= 0) {
+                  const q = pose[parents[i]];
+                  c.moveTo(x(q), y(q[2]));
+                  c.lineTo(x(p), y(p[2]));
+                }
+              c.stroke();
+              c.setLineDash([]);
+              const selected = pose[Number(el("body").value)];
+              c.beginPath();
+              c.arc(x(selected), y(selected[2]), m ? 6 : 3, 0, 2 * Math.PI);
+              m ? c.stroke() : c.fill();
+            }
+          }
+        }
+        // Redraw the series only when its selection changes. Playback copies the cached graph
+        // and moves a single marker, regardless of the length of the recording.
+        function rebuildChart() {
+          const c = chartBackground.getContext("2d"),
+            W = chart.width,
+            H = chart.height,
+            top = 10,
+            bottom = 14;
+          const series = el("series").value,
+            j = Number(el("joint").value),
+            b = Number(el("body").value);
+          let lines;
+          if (series === "height")
+            lines = [
+              frames.reference_body_cm.map((p) => p[0][2]),
+              frames.actual_body_cm.map((p) => p[0][2]),
+            ];
+          else if (series === "joint")
+            lines = [
+              frames.reference_joint_deg.map((p) => p[j]),
+              frames.actual_joint_deg.map((p) => p[j]),
+            ];
+          else if (series === "body") lines = [frames.body_local_error_cm.map((p) => norm(p[b]))];
+          else if (series === "path") lines = [frames.root_path_error_cm.map(norm)];
+          else lines = [series === "tilt" ? frames.tilt_error_deg : frames.heading_error_deg];
+          let low = Infinity,
+            high = -Infinity;
+          for (const line of lines)
+            for (const sample of line) {
+              low = Math.min(low, sample);
+              high = Math.max(high, sample);
+            }
+          const y = (value) =>
+            H - bottom - ((value - low) * (H - bottom - top)) / Math.max(0.1, high - low);
+          c.clearRect(0, 0, W, H);
+          c.font = "14px sans-serif";
+          c.fillStyle = "#455f6a";
+          c.fillText(num(high), 2, 16);
+          c.fillText(num(low), 2, H - bottom);
+          lines.forEach((v, l) => {
+            c.strokeStyle = lines.length === 1 ? "#315b70" : l ? actual : ref;
+            c.lineWidth = 2;
+            c.setLineDash(l ? [5, 3] : []);
+            c.beginPath();
+            v.forEach((p, i) => {
+              if (i) c.lineTo(chartX(i), y(p));
+              else c.moveTo(chartX(i), y(p));
+            });
+            c.stroke();
+          });
+          c.setLineDash([]);
+          const unit = ["joint", "heading", "tilt"].includes(series) ? "°" : " cm";
+          el("chartSummary").textContent = "Range " + num(low, unit) + " to " + num(high, unit);
+          drawChartMarker();
+        }
+        function drawChartMarker() {
+          const c = chart.getContext("2d");
+          c.clearRect(0, 0, chart.width, chart.height);
+          c.drawImage(chartBackground, 0, 0);
+          c.strokeStyle = "#172e3a";
+          c.lineWidth = 1;
+          c.beginPath();
+          c.moveTo(chartX(frameIndex), 3);
+          c.lineTo(chartX(frameIndex), chart.height - 4);
+          c.stroke();
+        }
+        function draw(i) {
+          frameIndex = Math.min(frameCount - 1, Math.max(0, i));
+          el("frame").value = frameIndex;
+          el("prev").disabled = frameIndex === 0;
+          el("next").disabled = frameIndex === frameCount - 1;
+          el("frameLabel").textContent =
+            "Frame " +
+            frameIndex +
+            " / " +
+            (frameCount - 1) +
+            " · " +
+            num(frames.time_s[frameIndex], " s", 2) +
+            " · target frame " +
+            num(frames.reference_frame[frameIndex]);
+          el("frame").setAttribute("aria-valuetext", el("frameLabel").textContent);
+          displayFrameMeasurements();
+          drawPoses();
+          drawChartMarker();
+        }
+        function stop() {
+          if (animationId !== null) cancelAnimationFrame(animationId);
+          animationId = null;
+          el("play").textContent = "Play";
+          el("play").setAttribute("aria-pressed", "false");
+        }
+        function jump(i) {
+          stop();
+          draw(i);
+        }
+        el("prev").onclick = () => jump(frameIndex - 1);
+        el("next").onclick = () => jump(frameIndex + 1);
+        el("frame").oninput = (e) => jump(Number(e.target.value));
+        el("series").onchange = rebuildChart;
+        el("joint").onchange = () => {
+          el("series").value = "joint";
+          rebuildChart();
+          draw(frameIndex);
+        };
+        el("body").onchange = () => {
+          el("series").value = "body";
+          rebuildChart();
+          draw(frameIndex);
+        };
+        el("chart").onclick = (e) => {
+          const box = el("chart").getBoundingClientRect();
+          jump(
+            Math.round(
+              ((((e.clientX - box.left) * chart.width) / box.width - chartLeft) /
+                (chart.width - chartLeft - chartRight)) *
+                (frameCount - 1),
+            ),
+          );
+        };
+        el("play").onclick = () => {
+          if (animationId !== null) {
+            stop();
+            return;
+          }
+          if (frameIndex === frameCount - 1) draw(0);
+          const origin = performance.now() - frames.time_s[frameIndex] * 1000;
+          el("play").textContent = "Pause";
+          el("play").setAttribute("aria-pressed", "true");
+          function tick(now) {
+            const t = (now - origin) / 1000;
+            let low = frameIndex,
+              high = frameCount;
+            while (low + 1 < high) {
+              const mid = Math.floor((low + high) / 2);
+              if (frames.time_s[mid] <= t) low = mid;
+              else high = mid;
+            }
+            if (low !== frameIndex) draw(low);
+            if (frameIndex === frameCount - 1) stop();
+            else animationId = requestAnimationFrame(tick);
+          }
+          animationId = requestAnimationFrame(tick);
+        };
+        function selectEvent(e, i, row) {
+          if (selectedRow) selectedRow.removeAttribute("aria-current");
+          selectedRow = row;
+          row.setAttribute("aria-current", "true");
+          const title = ["joint", "body"].includes(e.channel)
+            ? nice(e.name)
+            : channelLabels[e.channel];
+          let detail =
+            title +
+            " · frames " +
+            e.start_frame +
+            "–" +
+            e.end_frame +
+            " · peak " +
+            num(e.peak_error, e.unit === "deg" ? "°" : " cm");
+          if (e.drive) {
+            const v = e.drive;
+            detail +=
+              ". Mean absolute gap between issued and target " +
+              num(v.mean_abs_issued_minus_reference_deg, "°") +
+              ", applied vs issued " +
+              num(v.mean_abs_applied_minus_issued_deg, "°") +
+              ", measured vs applied " +
+              num(v.mean_abs_actual_minus_applied_deg, "°") +
+              ". Issued beyond joint range " +
+              num(100 * v.issued_outside_range_fraction, "%", 1) +
+              ". PWM at cap " +
+              num(100 * v.pwm_saturated_fraction, "%", 1) +
+              ". Peak torque " +
+              num(v.peak_abs_torque_nm, " N·m", 2) +
+              ".";
+          }
+          el("eventDetail").textContent = detail;
+          if (e.channel === "joint") el("joint").value = joints.indexOf(e.name);
+          if (e.channel === "body") el("body").value = bodies.indexOf(e.name);
+          el("series").value = e.channel;
+          rebuildChart();
+          jump(i);
+        }
+        for (const e of summary.events) {
+          const row = el("events").insertRow();
+          row.dataset.channel = e.channel;
+          row.insertCell().textContent =
+            channelLabels[e.channel] +
+            (["joint", "body"].includes(e.channel) ? " · " + nice(e.name) : "");
+          function frameButton(i, which) {
+            const cell = row.insertCell(),
+              button = document.createElement("button");
+            button.textContent = i;
+            button.type = "button";
+            button.setAttribute(
+              "aria-label",
+              (channelLabels[e.channel] + " " + nice(e.name) + " " + which + " frame " + i).trim(),
+            );
+            button.onclick = () => selectEvent(e, i, row);
+            cell.append(button);
+          }
+          frameButton(e.start_frame, "start");
+          frameButton(e.end_frame, "end");
+          row.insertCell().textContent = num(e.peak_error, e.unit === "deg" ? "°" : " cm");
+          frameButton(e.peak_frame, "peak");
+        }
+        const eventFilter = el("eventFilter");
+        const channels = new Set(summary.events.map((event) => event.channel));
+        for (const [id, label] of Object.entries(channelLabels)) {
+          if (channels.has(id)) eventFilter.add(new Option(label, id));
+        }
+        function filterEvents() {
+          let visible = 0;
+          for (const row of el("events").rows) {
+            row.hidden = eventFilter.value !== "all" && row.dataset.channel !== eventFilter.value;
+            if (!row.hidden) visible++;
+          }
+          if (selectedRow?.hidden) {
+            selectedRow.removeAttribute("aria-current");
+            selectedRow = null;
+            el("eventDetail").textContent = "";
+          }
+          el("eventCount").textContent = visible + (visible === 1 ? " interval" : " intervals");
+        }
+        eventFilter.disabled = channels.size === 0;
+        eventFilter.onchange = filterEvents;
+        filterEvents();
+        if (!summary.events.length)
+          el("empty").textContent = "No sustained error exceeded these settings.";
+        const jPeak = summary.metrics.joint,
+          bPeak = summary.metrics.body;
+        el("joint").value = joints.indexOf(jPeak.name);
+        el("body").value = bodies.indexOf(bPeak.name);
+        const params = new URLSearchParams(location.hash.slice(1));
+        const frame = Number(params.get("frame") || 0);
+        if (joints.includes(params.get("joint")))
+          el("joint").value = joints.indexOf(params.get("joint"));
+        rebuildChart();
+        draw(Number.isInteger(frame) ? frame : 0);
+      }
+    </script>
+  </body>
+</html>

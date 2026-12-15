@@ -163,6 +163,75 @@ MUJOCO_GL=egl python sim/motion/render_tracking.py render $W/v.npz <dir>   # or 
 The human clips were checked before Marvin Bot was trained on them (`check_clips.py human`; all 25
 pass); `check_clips.py robot` reruns the skill checks on the mini's references.
 
+### Inspecting tracking frame by frame
+
+Run the frame review on a saved training evaluation and again on the exported policy before
+publishing a skill. Use the exact packaged robot reference used for each run. From the
+ProtoMotions checkout, with the matching Mini MJCF installed:
+
+```bash
+$P "$M/sim/motion/diagnose_tracking.py" "$NEWTON_ROLLOUT" "$REFERENCE" "$W/review-training" \
+    --alignment newton
+$P "$M/sim/motion/replay_mujoco.py" "$ONNX" "$REFERENCE" "$W/drive-replay.pt" \
+    --covers --odometry feet --record-drives
+$P "$M/sim/motion/diagnose_tracking.py" "$W/drive-replay.pt" "$REFERENCE" "$W/review-export"
+```
+
+Open the output directory's `index.html` in a browser. Each skill shows the fitted robot
+target beside the policy replay at the same scale and floor height. Drag either robot to
+rotate both, or use **View** for a preset angle or the front and side joint overlays. Each
+model follows its own pelvis horizontally so long walks stay in view. Use the travel error
+timeline to check drift.
+
+The HTML embeds the link poses and simplified visual meshes from the covered Mini URDF.
+The viewer works offline with JavaScript enabled and requires no GPU. If a checkout lacks
+the STL files, the viewer labels and draws approximate part envelopes. To include the
+detailed model, run `python -m cad.build` from the repository root with the CAD extra,
+then regenerate the report. Mesh simplification affects only the display.
+
+A sustained error names the joint or body and links to the first, worst and last frame.
+`summary.json` includes the corresponding
+times and fractional source frames for locating the same phase in training data. Pelvis height
+is measured from the ground, horizontal travel from each trajectory's starting point, and limb
+placement relative to each pelvis and heading. This distinguishes a shallow squat from a hand
+that misses despite the pelvis following the target.
+
+The default review flags errors lasting at least 0.12 s at more than 4 cm in pelvis height,
+8 cm in horizontal travel, 20° in heading, 15° in pelvis tilt, 6 cm in any body position or
+25° in any hinge angle. These are adjustable review thresholds. Choose the acceptance limits
+for a new skill based on its task. For example, to require squat height to stay within 4 cm
+except for transients shorter than 0.12 s:
+
+```bash
+$P "$M/sim/motion/diagnose_tracking.py" "$W/drive-replay.pt" "$REFERENCE" "$W/review-squat" \
+    --clip squat --height-cm 4 --min-duration-s 0.12 --gate-channel height --fail-on-findings
+```
+
+The command writes the full report and returns status 1 when a selected measurement fails or
+the selected clip has missing, extra or incomplete coverage. Omit `--clip` and
+`--gate-channel` to check every reference clip and measurement, including newly added skills.
+Recheck the whole library after changing a checkpoint or controller. Keep the reference
+feasibility, CAD clearance and torque checks alongside the tracking review.
+
+**Reading a discrepancy.** In the gallery squat at 7.76 s the reference right knee bends to
+135°. The v8b export issues 70.1°, the delayed target averages 70.0°, and the simulated joint
+reaches 72.3°. Its PWM stays below the cap throughout that control interval. At the same time
+the reference pelvis is 13.3 cm high and both the epoch-1200 training snapshot and exported
+policy are about 24.0 cm high. This localizes most of the depth error to the learned
+command. A particular reward term, action scale or training distribution needs its own
+controlled experiment. When the issued command follows the target but the joint misses,
+inspect the applied command after delay, the joint range, torque and PWM at that interval.
+Servo position commands can lead the reference to produce force. Compare consecutive frames
+and test an intervention before assigning a cause.
+
+New replay files label their timing convention. Older MuJoCo replays take `--alignment player`
+(the player's endpoint-inclusive sampling). Newton evaluation files take `--alignment newton`
+(first pose after one control step). Use `--alignment time` for uniformly sampled captures
+beginning at time zero. Drive telemetry describes the interval **ending** at each pose. The
+reset frame has no incoming command. Pose-only captures still support all six tracking checks.
+For a model stored elsewhere, pass `--mjcf PATH`; the body and joint order must match the
+recording. New drive recordings also verify the reference file's SHA-256.
+
 ### Fitting deep poses around the belly cover
 
 Start with copies of the fitted, balanced squat and pick-up NPZs in a separate directory. From
