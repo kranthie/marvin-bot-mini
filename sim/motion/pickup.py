@@ -4,12 +4,18 @@ Run with the sim and cad extras. The object is placed before the first step. Onl
 servo commands can move the robot, and only contacts and gravity move the block.
 
     python -m sim.motion.pickup --suite --out outputs/pickup --scene
+
+Use --holdout to combine perturbations, --holdout 1 for a fresh batch or
+--stress for harder placements and negative controls. Misses return a
+nonzero exit status. Check hard prints
+separately with python -m cad.check_pickup outputs/pickup/*/poses.npz.
 """
 
 import argparse
 import json
 from collections import deque
 from dataclasses import asdict, dataclass
+from itertools import product
 from pathlib import Path
 
 import mujoco as mj
@@ -19,6 +25,7 @@ from scipy.spatial.transform import Rotation
 from cad.frame import finger_pad, to_link
 from sim.motion.command_limits import CommandLimits
 from sim.motion.deep_tracking import servo_plan
+from sim.motion.inertial import Inertial, add_imu
 from sim.motion.replay_telemetry import TorqueBursts
 from sim.motion.setup_protomotions import URDF, joint_specs, mjcf
 from sim.mujoco.model import ROBOT, Robot
@@ -27,7 +34,7 @@ from sim.servo_model import joint_servos
 
 DT = 0.001
 CONTROL = 0.02
-DURATION = 6.6
+DURATION = 7.1
 TOP = 0.364
 CENTER = (0.178, -0.087)
 SIZE = (0.016, 0.010, 0.044)
@@ -42,11 +49,19 @@ class Trial:
     friction: float = 0.85
     dx_mm: float = 0
     dy_mm: float = 0
+    yaw_deg: float = 0
+    imu_noise: float = 0.5
+    seed: int = 1
 
     def __post_init__(self):
+        if not isinstance(self.seed, int) or self.seed < 0:
+            raise ValueError("expected a nonnegative integer IMU seed")
         if not all(np.isfinite(list(asdict(self).values()))):
             raise ValueError("expected finite trial parameters")
-        if min(self.voltage, self.mass_g) <= 0 or min(self.friction, self.delay_ms) < 0:
+        if (
+            min(self.voltage, self.mass_g) <= 0
+            or min(self.friction, self.delay_ms, self.imu_noise) < 0
+        ):
             raise ValueError("invalid trial parameters")
         if not isinstance(self.delay_ms, int):
             raise ValueError("expected a whole number of milliseconds")
@@ -54,6 +69,7 @@ class Trial:
 
 def configure(spec, trial):
     """Split the hand's solid collision box so a prop fits between the actual pads."""
+    add_imu(spec)
     spec.compiler.fusestatic = False  # keep the fixed stand in the recorded scene
     spec.option.cone = mj.mjtCone.mjCONE_ELLIPTIC
     spec.option.impratio = 10
@@ -98,7 +114,9 @@ def configure(spec, trial):
         color=[0.20, 0.22, 0.25, 1],
     )
     block = spec.worldbody.add_body(
-        name="block", pos=[x + trial.dx_mm / 1000, y + trial.dy_mm / 1000, TOP + SIZE[2] / 2]
+        name="block",
+        pos=[x + trial.dx_mm / 1000, y + trial.dy_mm / 1000, TOP + SIZE[2] / 2],
+        quat=Rotation.from_euler("z", trial.yaw_deg, degrees=True).as_quat()[[3, 0, 1, 2]],
     )
     block.add_freejoint(name="free_block")
     # MuJoCo takes the larger sliding coefficient in each pair. Let the
@@ -127,12 +145,17 @@ def plan(trial):
         ready = _ramp(t, 0.4, 1.7)
         extend = _ramp(t, 1.7, 2.6)
         close = _ramp(t, 2.65, 3.25)
-        lift = _ramp(t, 4.4, 5.5)
+        # The encoder cap slows closure. Give the delayed servo time to
+        # seat both pads at the far placements before the lift accelerates.
+        lift = _ramp(t, 4.9, 6.0)
+        # Shorten the reach without changing the horizontal forearm angle.
+        # Keep the fixed pad clear on approach and bring it in as the moving
+        # pad closes. Early contact can pivot a block corner past the pad.
         pose = dict(
             ROBOT["stance"],
-            right_shoulder_pitch=(-12 + 32 * extend + 18 * lift) * ready,
-            right_shoulder_roll=8 - 6.5 * extend - 2.6 * close,
-            right_elbow=20 + (95 - 45 * extend) * ready,
+            right_shoulder_pitch=(-12 + 31 * extend + 18 * lift) * ready,
+            right_shoulder_roll=8 - 6.5 * extend - 1.5 * close,
+            right_elbow=20 + (95 - 44 * extend) * ready,
             right_wrist_yaw=90 * ready,
             right_gripper=42 * ready - 24 * close,
             neck_pitch=10 * ready,
@@ -165,6 +188,7 @@ def run(trial, out=None, *, scene=False):
     d.qpos[: len(start)] = start
     mj.mj_forward(m, d)
     command = CommandLimits(r.names, np.c_[r.lo, r.hi], 0)
+    imu = Inertial(start[3:7], DT, trial.imu_noise, trial.seed)
     queue = deque([d.qpos[r.qadr].copy()] * trial.delay_ms)
     jaw = r.names.index("right_gripper")
     ankles = [r.names.index(s + "_ankle_pitch") for s in ("left", "right")]
@@ -176,6 +200,7 @@ def run(trial, out=None, *, scene=False):
     rule = ROBOT["torque_rule"]
     pack = ROBOT["power"]["pack"][rule["at"]]
     motors = [servo[n][2] for n in r.names]
+    ticks = 2 * np.pi / np.array([p["encoder_steps"] for p in motors])
     rated = np.array([p["rated_torque"] for p in motors])
     bursts = TorqueBursts(
         [p["stall_torque"] * pack / p["v_rated"] * rule["peak_share_of_stall"] for p in motors], DT
@@ -187,14 +212,16 @@ def run(trial, out=None, *, scene=False):
     supported = []
     force = np.empty(6)
     for i, goal in enumerate(goals):
-        # Tilt feedback, angular rate and the encoder are the only observations.
-        # Limit squeeze to half a degree past the measured jaw during closure.
+        # The controller only sees the board estimate, gyro and encoder counts.
+        measured = np.rint(d.qpos[r.qadr] / ticks) * ticks
         target = goal.copy()
-        pitch = Rotation.from_quat(d.qpos[[4, 5, 6, 3]]).as_rotvec()[1]
-        target[ankles] -= 0.8 * pitch + 0.06 * d.qvel[4]
+        pitch = Rotation.from_quat(imu.q[[1, 2, 3, 0]]).as_rotvec()[1]
+        target[ankles] -= 0.8 * pitch + 0.06 * imu.rate[1]
+        # During the slow approach, limit squeeze to three encoder counts
+        # (~0.26 degrees) past the measured jaw. No contact or force feedback.
         if i * CONTROL >= 2.95:
-            target[jaw] = max(target[jaw], d.qpos[r.qadr[jaw]] - np.deg2rad(0.5))
-        target = command(target, d.qpos[r.qadr])
+            target[jaw] = max(target[jaw], measured[jaw] - 3 * ticks[jaw])
+        target = command(target, measured)
         for _ in range(round(CONTROL / DT)):
             queue.append(target)
             tau = r.step(queue.popleft())
@@ -222,6 +249,7 @@ def run(trial, out=None, *, scene=False):
             supported.append(support)
             forces.append(pads)
             states.append(d.qpos.copy())
+            imu.after_step(m, d)
 
     states = np.array(states)
     forces = np.array(forces)
@@ -291,25 +319,94 @@ def run(trial, out=None, *, scene=False):
     return stats
 
 
+def suite():
+    """Resolve the placement grid at 1 mm and vary other factors in isolation."""
+    trials = dict(
+        nominal=Trial(),
+        low=Trial(10.5, 20),
+        high=Trial(12.6, 5),
+        less_friction=Trial(friction=0.5),
+        left=Trial(dy_mm=1),
+        right=Trial(dy_mm=-1),
+        near=Trial(dx_mm=-1),
+        far=Trial(dx_mm=1),
+        clockwise=Trial(yaw_deg=-5),
+        anticlockwise=Trial(yaw_deg=5),
+        lighter=Trial(mass_g=8),
+        heavier=Trial(mass_g=16),
+        imu2=Trial(imu_noise=1, seed=2),
+        imu3=Trial(imu_noise=1, seed=3),
+    )
+    for x, y in product(range(-2, 3), repeat=2):
+        if abs(x) + abs(y) > 1:  # center and original four axis cases named above
+            trials[f"x{x:+d}_y{y:+d}"] = Trial(dx_mm=x, dy_mm=y)
+    return trials
+
+
+def stress_trials():
+    """Compound errors, probe beyond the normal grid and include known misses."""
+    trials = {}
+    for x, y in product((-2, 2), repeat=2):
+        for name, voltage, delay, seed in (("low", 10.5, 20, 2), ("high", 12.6, 5, 3)):
+            trials[f"{name}_x{x:+d}_y{y:+d}"] = Trial(
+                voltage, delay, friction=0.5, dx_mm=x, dy_mm=y, seed=seed
+            )
+    for x, y in product((-3, 0, 3), repeat=2):
+        if x or y:
+            trials[f"x{x:+d}_y{y:+d}"] = Trial(dx_mm=x, dy_mm=y)
+    trials.update(miss=Trial(dy_mm=33), slippery=Trial(friction=0))
+    return trials
+
+
+def holdout_trials(batch=0):
+    """Draw 60 repeatable variations with disjoint IMU seeds for each batch."""
+    if not isinstance(batch, int) or batch < 0:
+        raise ValueError("expected a nonnegative holdout batch number")
+    rng = np.random.default_rng(20261215 + batch)
+    trials = {}
+    for i in range(60):
+        index = 60 * batch + i
+        trials[f"trial{index:02d}"] = Trial(
+            voltage=rng.uniform(10.5, 12.6),
+            delay_ms=int(rng.integers(5, 21)),
+            mass_g=rng.uniform(8, 16),
+            friction=rng.uniform(0.5, 0.85),
+            dx_mm=rng.uniform(-2, 2),
+            dy_mm=rng.uniform(-2, 2),
+            yaw_deg=rng.uniform(-5, 5),
+            imu_noise=rng.uniform(0.5, 1),
+            seed=100 + index,
+        )
+    return trials
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", type=Path)
-    ap.add_argument("--suite", action="store_true")
+    cases = ap.add_mutually_exclusive_group()
+    cases.add_argument("--suite", action="store_true", help="run the standard grid and variations")
+    cases.add_argument("--stress", action="store_true", help="probe limits, failures expected")
+    cases.add_argument(
+        "--holdout",
+        nargs="?",
+        type=int,
+        const=0,
+        metavar="BATCH",
+        help="run 60 seeded mixed cases (default batch 0)",
+    )
     ap.add_argument("--scene", action="store_true")
     args = ap.parse_args()
-    if args.scene and not args.out:
-        ap.error("--scene requires --out")
+    if args.holdout is not None and args.holdout < 0:
+        ap.error("holdout batch must be nonnegative")
+    if args.scene and (not args.out or args.stress or args.holdout is not None):
+        ap.error("--scene requires --out and a nominal trial")
     trials = {"nominal": Trial()}
     if args.suite:
-        trials.update(
-            low=Trial(10.5, 20),
-            high=Trial(12.6, 5),
-            less_friction=Trial(friction=0.5),
-            left=Trial(dy_mm=1),
-            right=Trial(dy_mm=-1),
-            near=Trial(dx_mm=-1),
-            far=Trial(dx_mm=1),
-        )
+        trials = suite()
+    elif args.stress:
+        trials = stress_trials()
+    elif args.holdout is not None:
+        trials = holdout_trials(args.holdout)
     ok = True
     for name, trial in trials.items():
         result = run(
