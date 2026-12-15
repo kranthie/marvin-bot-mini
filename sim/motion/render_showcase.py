@@ -91,16 +91,41 @@ def source_camera(model, joints, azimuth, elevation, aspect):
     return pelvis + middle - 4 * forward
 
 
+def scene_times(pair, frames, fps):
+    """Step through the paired WebP on the scene clock, including coalesced still frames."""
+    if not np.isfinite(fps) or not 0 < fps <= 1000 or frames < 1:
+        raise ValueError("invalid scene frame count or frame rate")
+    index, end_ms = 0, 0
+    for frame in range(frames):
+        start = round(frame * 1000 / fps)
+        if start == end_ms:
+            if index >= pair.n_frames:
+                raise ValueError("robot animation ended before the scene")
+            pair.seek(index)
+            pair.load()
+            end_ms += pair.info["duration"]
+            index += 1
+        stop = round((frame + 1) * 1000 / fps)
+        if end_ms < stop:
+            raise ValueError(f"robot animation is out of sync at scene frame {frame}")
+        yield start, stop - start
+    if index != pair.n_frames or end_ms != stop:
+        raise ValueError("robot animation extends beyond the scene")
+
+
 def compose(name, args):
     with np.load(args.work / "npz" / f"{name}.npz") as source:
         joints = source["posed_joints"] @ WORLD.T
         orientations = quats(WORLD @ source["global_rot_mats"])
     with np.load(args.work / "retargeted" / f"soma_{name}_keypoints_retargeted.npz") as target:
         source_fps = float(target["source_fps"])
-        lead = len(target["base_frame_pos"]) / float(target["fps"]) - len(joints) / source_fps
-        lead = max(0.0, lead)
+        target_s = len(target["base_frame_pos"]) / float(target["fps"])
+        lead = max(0.0, target_s - len(joints) / source_fps)
     with np.load(args.scenes / f"{name}.npz") as scene:
         az, el = float(scene["view_azimuth"]), float(scene["view_elevation"])
+        count, fps = len(scene["pos"]), float(scene["fps"])
+        if len(scene["gpos"]) != count or abs(target_s * fps - count) > 1.001:
+            raise ValueError(f"{name}: scene and retargeted motion have different durations")
 
     frames, durations = [], []
     with Image.open(args.pairs / f"{name}.webp") as pair:
@@ -120,12 +145,9 @@ def compose(name, args):
             (("Human source", "#554a76"), ("Robot target", "#1c625d"), ("Policy replay", "#233943"))
         ):
             draw.text(((i + 0.5) * w, 6), label, font=font, fill=ink, anchor="mt")
-        elapsed = 0
         last = -1
         with mujoco.Renderer(model, h, w) as renderer:
-            for k in range(pair.n_frames):
-                pair.seek(k)
-                pair.load()
+            for elapsed, duration in scene_times(pair, count, fps):
                 i = int(np.clip(round((elapsed / 1000 - lead) * source_fps), 0, len(joints) - 1))
                 if i != last:
                     data.mocap_pos[:] = joints[i]
@@ -142,8 +164,7 @@ def compose(name, args):
                 frame.paste(pair.crop((0, 0, w, h)), (2 * w, 0))
                 frame.paste(strip, (0, h))
                 frames.append(frame)
-                durations.append(pair.info["duration"])
-                elapsed += durations[-1]
+                durations.append(duration)
     args.out.mkdir(parents=True, exist_ok=True)
     path = args.out / f"{name}.webp"
     frames[0].save(

@@ -198,6 +198,11 @@ def main() -> None:
     ap.add_argument(
         "--scene", type=Path, help="save the run as a scene file for tools/render_isaac.py"
     )
+    ap.add_argument(
+        "--two-colour",
+        action="store_true",
+        help="use 3MF colours with --scene and --covers (cad extra)",
+    )
     ap.add_argument("--fast", type=float, help="add a walk at this speed, m/s")
     course = ap.add_mutually_exclusive_group()
     course.add_argument("--stairs", type=float, help="walk over stairs with this step height, m")
@@ -224,6 +229,8 @@ def main() -> None:
     )
     ap.add_argument("--delay-ms", type=float, default=10.0, help="servo command delay")
     args = ap.parse_args()
+    if args.two_colour and not (args.scene and args.covers):
+        ap.error("--two-colour requires --scene and --covers")
     script = list(STAIRS_SCRIPT if args.stairs else SCRIPT)
     if args.all_directions:
         script[-1:-1] = OTHER_DIRECTIONS
@@ -389,6 +396,7 @@ def main() -> None:
             model,
             1 / (scene_every * meta["control_dt"]),
             View(azimuth=135, elevation=-10, distance=1.58, aim_z=0.29),
+            two_colour=args.two_colour,
         )
 
     def caption(name: str, cmd, rot: np.ndarray) -> str:

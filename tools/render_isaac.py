@@ -6,16 +6,16 @@ the policy and reference at a common scale. The default view overlays a transluc
 The camera follows the pelvis above a floor marked in 10 cm squares.
 
 Scene files come from this repo's environment:
-  python sim/motion/render_tracking.py scene <motions.npz> <dir>      the skills and reference poses
+  python sim/motion/render_tracking.py scene <motions.npz> <dir> --two-colour  # skill pairs
   python tools/render_robot.py --cad-stills <dir>                     the detailed CAD assembly
-  python tools/render_robot.py --scene <dir>                          the stance and torque cases
+  python tools/render_robot.py --scene <dir> --two-colour             the stance and torque cases
   python sim/mujoco/check_policy.py <policy dir> --covers --scene <file.npz>   a walking policy
 
 Usage (in the Isaac Lab environment of sim/isaaclab/README.md, with an NVIDIA RTX GPU; set
 OMNI_KIT_ACCEPT_EULA=YES only if you have read and accept NVIDIA's Isaac Sim licence):
   python tools/render_isaac.py scenes/ pairs/ --batch --compare --size 640x384 --scale 1 --spp 96
   python tools/render_isaac.py assembly_{bare,covers}.npz robot.png --frame 0 --size 650x720
-  python tools/render_isaac.py squat.npz docs/media/squat.webp --size 512x384 --scale 1 --spp 96
+  python tools/render_isaac.py squat.npz squat.webp --size 512x384 --scale 1 --spp 96
 
 Isaac Sim is NVIDIA software under its own licence, not open source. Without it, the MuJoCo
 renders draw the same scenes (sim/motion/render_tracking.py render, tools/render_robot.py).
@@ -111,6 +111,8 @@ def main() -> None:
     ap.add_argument("--batch", action="store_true", help="render one WebP per NPZ in a directory")
     ap.add_argument("--scale", type=int, choices=(1, 2), default=2, help="supersampling factor")
     args = ap.parse_args()
+    if args.spp < 1:
+        ap.error("--spp must be positive")
     *scenes, out = args.scenes
     if not scenes:
         ap.error("provide at least one scene and an output path")
@@ -129,6 +131,7 @@ def main() -> None:
     app = SimulationApp(
         {
             "headless": True,
+            "disable_viewport_updates": True,  # only the offscreen camera is used
             "width": rw,
             "height": rh,
             "renderer": "PathTracing",
@@ -143,7 +146,10 @@ def main() -> None:
 
     st = carb.settings.get_settings()
     st.set("/rtx/rendermode", "PathTracing")
-    st.set("/rtx/pathtracing/spp", 32)
+    # Accumulate an animation frame in one offscreen update. Keep the GPU work
+    # bounded for larger stills and use multiple updates for higher sample counts.
+    per_step = min(args.spp, 96)
+    st.set("/rtx/pathtracing/spp", per_step)
     st.set("/rtx/pathtracing/totalSpp", args.spp)
     st.set("/rtx/pathtracing/maxBounces", 6)
     st.set("/rtx/pathtracing/optixDenoiser/enabled", True)
@@ -358,7 +364,7 @@ def main() -> None:
             cam_op.Set(look(aim - dist * fwd, aim))
             img = np.zeros(0)
             for _ in range(8):  # the first frames can come back empty while shaders compile
-                rep.orchestrator.step(rt_subframes=max(1, math.ceil(args.spp / 32)), delta_time=0.0)
+                rep.orchestrator.step(rt_subframes=math.ceil(args.spp / per_step), delta_time=0.0)
                 img = np.asarray(ann.get_data())
                 if img.size and img[..., :3].mean() > 0:
                     break

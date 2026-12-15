@@ -4,17 +4,20 @@
       reference motions into one .npz. For the docs, use the MuJoCo rollout produced by
       replay_mujoco.py. To compare Newton and MuJoCo, pass the Newton rollout first and add
       --mujoco <rollout.pt>.
+  score (this repo's environment with the sim extra): measure the two poses on the current
+      robot at every rollout sample, even when the library contains older body positions.
   scene (this repo's environment): write <out dir>/<clip>.npz with both sets of body poses.
       tools/render_isaac.py --compare renders the policy and reference side by side.
   render (this repo's environment with the sim extra and CAD meshes): draw each <clip>.webp in
       MuJoCo with a magenta reference overlay. An additional MuJoCo rollout appears in orange.
-      --plot adds the pelvis-relative hand, foot and head errors measured by check_tracking.py.
+      --plot adds the pelvis-relative hand, foot and head errors at render time.
 
 Usage:
   python sim/motion/render_tracking.py export <predicted_motion_lib.pt> <motions.pt> <out.npz> \
       [--mujoco <rollout.pt>]
+  python sim/motion/render_tracking.py score <motions.npz> [clip ...] [--cad-dir <new dir>]
   python sim/motion/render_tracking.py render <motions.npz> <out dir> [clip ...] [--plot]
-  python sim/motion/render_tracking.py scene <motions.npz> <out dir> [clip ...]
+  python sim/motion/render_tracking.py scene <motions.npz> <out dir> [clip ...] [--two-colour]
 """
 
 from __future__ import annotations
@@ -31,11 +34,12 @@ W, H = 640, 480  # rendered; the WebP is scaled to 480 x 360
 FPS = 15  # WebP frame rate (the references are 30 fps)
 PLOT_H = 130  # height of the error strip in the WebP, pixels
 PLOT_MAX = 0.25  # m at the top of the strip
-# (label, bodies, colour) of the error curves; a hand is the point at its forearm's end
-FOREARM = 0.08  # m, robot.yaml forearm: elbow axis to the wrist, where the hand is measured
+# The palm link origins are at the wrists, where the tracking model places the hands.
+HANDS = ("left_palm_link", "right_palm_link")
+FEET = ("left_foot_link", "right_foot_link")
 CURVES = [
-    ("hands", ("left_forearm_link", "right_forearm_link"), (220, 90, 40)),
-    ("feet", ("left_foot_link", "right_foot_link"), (40, 140, 70)),
+    ("hands", HANDS, (220, 90, 40)),
+    ("feet", FEET, (40, 140, 70)),
     ("head", ("head_link",), (90, 70, 200)),
 ]
 
@@ -68,16 +72,94 @@ def export(pred: str, ref: str, out: str, mujoco_rollout: str | None = None) -> 
     print(f"wrote {out}: {sorted({k.split('|')[1] for k in data})}")
 
 
-def local_pos(model, dd, bodies: list[int], reach: float = 0.0):
-    """Positions of the bodies (or of the points reach down each body's z axis) relative to the
-    pelvis, rotated so the pelvis faces +x."""
+def local_pos(dd, bodies: list[int]):
+    """Body positions relative to the pelvis, rotated so the pelvis faces +x."""
     pelvis = dd.xpos[1]
     fwd = dd.xmat[1].reshape(3, 3)[:, 0]
     th = np.arctan2(fwd[1], fwd[0])
     c, s = np.cos(-th), np.sin(-th)
-    pts = dd.xpos[bodies] - reach * dd.xmat[bodies].reshape(-1, 3, 3)[:, :, 2]
-    d = pts - pelvis
+    d = dd.xpos[bodies] - pelvis
     return np.stack([c * d[:, 0] - s * d[:, 1], s * d[:, 0] + c * d[:, 1], d[:, 2]], -1)
+
+
+def score(npz: str, clips: list[str], *, cad_dir: Path | None = None) -> None:
+    """Recompute both panels' wrist and foot positions using the current covered URDF."""
+    sys.path.insert(0, str(ROOT))
+    import mujoco  # noqa: PLC0415
+
+    from sim.mujoco.model import Robot  # noqa: PLC0415
+
+    robot = Robot(covers=True)
+    model, data = robot.model, robot.data
+    bodies = [model.body(name).id for name in HANDS + FEET]
+
+    def series(clip, kind):
+        prefix = f"{kind}|{clip}|"
+        pos, quat, q, dt = (d[prefix + k] for k in ("pos", "quat", "q", "dt"))
+        n = len(pos)
+        if not n or not np.isfinite(dt) or dt <= 0:
+            raise ValueError(f"invalid sample count or time step in {kind} {clip}")
+        for values, width in ((pos, 3), (quat, 4), (q, len(adr))):
+            if values.shape != (n, width) or not np.isfinite(values).all():
+                raise ValueError(f"invalid pose data in {kind} {clip}")
+        if cad_dir is not None:
+            if not re.fullmatch(r"[\w.-]+", clip):
+                raise ValueError(f"invalid file name for CAD export: {clip!r}")
+            # CAD consumes MJCF joint order and scalar-first quaternions. Preserve each
+            # stream's native sample clock, including instants between displayed frames.
+            np.savez(
+                cad_dir / kind / f"{clip}.npz",
+                joint_angles=q[:, cad_order],
+                base_frame_pos=pos,
+                base_frame_wxyz=quat[:, [3, 0, 1, 2]],
+                fps=1 / float(dt),
+            )
+        points = []
+        for root, rot, angles in zip(pos, quat, q, strict=True):
+            data.qpos[:3] = root
+            data.qpos[3:7] = rot[[3, 0, 1, 2]]
+            data.qpos[adr] = angles
+            mujoco.mj_kinematics(model, data)
+            points.append(local_pos(data, bodies))
+        return np.array(points), pos[:, 2].min(), q[:, grip], float(dt)
+
+    with np.load(npz) as d:
+        names = d["joints"].tolist()
+        if sorted(names) != sorted(robot.names):
+            raise ValueError("pose joints must match the robot's joints exactly")
+        adr = [model.jnt_qposadr[model.joint(n).id] for n in names]
+        grip = names.index("right_gripper")
+        available = sorted(
+            k.split("|")[1] for k in d.files if k.startswith("track|") and k.endswith("|pos")
+        )
+        if not available or set(clips) - set(available):
+            raise ValueError(f"choose a recorded clip from {available}")
+        if cad_dir is not None:
+            from sim.motion.setup_protomotions import NAME, URDF, joint_specs, mjcf
+
+            _, order = mjcf(joint_specs(), URDF.with_name(f"{NAME}_covers.urdf"))
+            cad_order = [names.index(joint) for joint in order]
+            # A new destination prevents a subset rerun retaining stale clips.
+            cad_dir.mkdir(parents=True, exist_ok=False)
+            for kind in ("ref", "track"):
+                (cad_dir / kind).mkdir()
+        print("clip               hands     feet   pelvis min (target/replay)   right grip RMS")
+        means = []
+        for clip in clips or available:
+            ref, rz, rg, rdt = series(clip, "ref")
+            track, tz, tg, tdt = series(clip, "track")
+            # Match check_tracking.py's nearest-sample convention, before render decimation.
+            idx = np.minimum(np.rint(np.arange(len(track)) * tdt / rdt).astype(int), len(ref) - 1)
+            error = np.linalg.norm(track - ref[idx], axis=-1) * 100
+            hands, feet = error[:, :2].mean(), error[:, 2:].mean()
+            means.append((hands, feet))
+            gap = np.degrees(np.sqrt(np.mean((tg - rg[idx]) ** 2)))
+            print(
+                f"{clip:16} {hands:5.1f} cm {feet:5.1f} cm"
+                f"         {rz * 1000:4.0f} / {tz * 1000:4.0f} mm            {gap:5.1f}°"
+            )
+        hands, feet = np.mean(means, axis=0)
+        print(f"Mean per clip    {hands:5.1f} cm {feet:5.1f} cm")
 
 
 def strip(errors: np.ndarray, k: int, font):
@@ -113,7 +195,7 @@ def render(npz: str, out_dir: str, clips: list[str], plot: bool = False) -> None
 
     from sim.mujoco.model import Robot  # noqa: PLC0415
 
-    model = Robot(visual=True).model
+    model = Robot(visual=True, covers=True).model
     data = mujoco.MjData(model)
     floor = model.geom("floor").id
     scale = 40.0 / model.geom_size[floor, 0]  # a large floor: the clips travel several metres
@@ -126,7 +208,6 @@ def render(npz: str, out_dir: str, clips: list[str], plot: bool = False) -> None
     font = ImageFont.truetype("DejaVuSans.ttf", 22)
     small = ImageFont.truetype("DejaVuSans.ttf", 13)
     groups = [[model.body(b).id for b in bodies] for _, bodies, _ in CURVES]
-    reaches = [FOREARM if label == "hands" else 0.0 for label, _, _ in CURVES]
 
     d = np.load(npz)
     adr = [model.jnt_qposadr[model.joint(str(n)).id] for n in d["joints"]]
@@ -168,10 +249,8 @@ def render(npz: str, out_dir: str, clips: list[str], plot: bool = False) -> None
             if plot:
                 errors.append(
                     [
-                        np.linalg.norm(
-                            local_pos(model, data, g, r) - local_pos(model, ghost, g, r), axis=1
-                        ).mean()
-                        for g, r in zip(groups, reaches, strict=True)
+                        np.linalg.norm(local_pos(data, g) - local_pos(ghost, g), axis=1).mean()
+                        for g in groups
                     ]
                 )
             mid = (data.qpos[:2] + ghost.qpos[:2]) / 2
@@ -217,7 +296,7 @@ def render(npz: str, out_dir: str, clips: list[str], plot: bool = False) -> None
         print(f"wrote {path} ({path.stat().st_size // 1024} kB)", flush=True)
 
 
-def scene(npz: str, out_dir: str, clips: list[str]) -> None:
+def scene(npz: str, out_dir: str, clips: list[str], *, two_colour: bool = False) -> None:
     """Each clip as a scene file for tools/render_isaac.py: the tracker and its reference, timed and
     placed as render() draws them."""
     sys.path.insert(0, str(ROOT))
@@ -253,7 +332,7 @@ def scene(npz: str, out_dir: str, clips: list[str]) -> None:
             forward = ghost.xmat[1].reshape(3, 3)[:, 0]
             heading = np.degrees(np.arctan2(forward[1], forward[0]))
             azimuth = heading + 180 - 42  # camera looks back toward the right hand
-        rec = Recorder(model, FPS, View(azimuth=azimuth, elevation=-8))
+        rec = Recorder(model, FPS, View(azimuth=azimuth, elevation=-8), two_colour=two_colour)
         n = int(len(d[f"ref|{clip}|pos"]) * float(d[f"ref|{clip}|dt"]) * FPS)
         for k in range(n):
             pose(data, "track", clip, k / FPS)
@@ -272,6 +351,12 @@ def main() -> None:
     e.add_argument("ref")
     e.add_argument("out")
     e.add_argument("--mujoco", help="the same tracker's MuJoCo replay (replay_mujoco.py)")
+    s = sub.add_parser("score", help="measure target and replay on the current robot")
+    s.add_argument("npz")
+    s.add_argument("clips", nargs="*")
+    s.add_argument(
+        "--cad-dir", type=Path, help="export all samples to a new folder for the CAD contact checks"
+    )
     r = sub.add_parser("render")
     r.add_argument("npz")
     r.add_argument("out_dir")
@@ -281,11 +366,16 @@ def main() -> None:
     c.add_argument("npz")
     c.add_argument("out_dir")
     c.add_argument("clips", nargs="*")
+    c.add_argument(
+        "--two-colour", action="store_true", help="use the optional 3MF colours (cad extra)"
+    )
     args = ap.parse_args()
     if args.cmd == "export":
         export(args.pred, args.ref, args.out, args.mujoco)
+    elif args.cmd == "score":
+        score(args.npz, args.clips, cad_dir=args.cad_dir)
     elif args.cmd == "scene":
-        scene(args.npz, args.out_dir, args.clips)
+        scene(args.npz, args.out_dir, args.clips, two_colour=args.two_colour)
     else:
         render(args.npz, args.out_dir, args.clips, args.plot)
 

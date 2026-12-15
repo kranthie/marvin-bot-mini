@@ -38,7 +38,33 @@ class View:
     wall: float = 1.2  # m from the aim point to where the backdrop starts curving up
 
 
-def geometry(model: mujoco.MjModel) -> dict:
+def _trim(name, vertices, faces):
+    """Split the actual link-local mesh with the same masks as the optional 3MF prints."""
+    if name not in (
+        "head_face_panel",
+        "torso_cover_front",
+        "left_shoulder_cover",
+        "right_shoulder_cover",
+    ):
+        return []
+    import manifold3d as mf
+
+    from cad import trim
+
+    solid = mf.Manifold(mf.Mesh(vertices * 1000, faces.astype(np.uint32)))
+    pieces = []
+    for material, region in trim.split(name, solid).items():
+        if region.is_empty():
+            raise ValueError(
+                f"{name}: missing {material} region, rebuild meshes with python -m cad.build"
+            )
+        mesh = region.to_mesh()
+        rgb = np.array(list(bytes.fromhex(trim.COLOURS[material][1:]))) / 255
+        pieces.append((mesh.vert_properties[:, :3] / 1000, mesh.tri_verts, np.append(rgb, 1)))
+    return pieces
+
+
+def geometry(model: mujoco.MjModel, *, two_colour: bool = False) -> dict:
     """Every visible mesh and box of the robot (not the floor, not collision-only geoms), in its
     body's frame: vertices, triangles, colour (RGBA) and body index."""
     out, k = {}, 0
@@ -58,17 +84,31 @@ def geometry(model: mujoco.MjModel) -> dict:
         rot = np.zeros(9)
         mujoco.mju_quat2Mat(rot, model.geom_quat[g])
         mat = model.geom_matid[g]
-        out[f"v{k}"] = (v @ rot.reshape(3, 3).T + model.geom_pos[g]).astype(np.float32)
-        out[f"f{k}"] = f.astype(np.int32)
-        out[f"c{k}"] = model.mat_rgba[mat] if mat >= 0 else model.geom_rgba[g]
-        out[f"b{k}"] = np.array(model.geom_bodyid[g])
-        k += 1
+        vertices = (v @ rot.reshape(3, 3).T + model.geom_pos[g]).astype(np.float32)
+        colour = model.mat_rgba[mat] if mat >= 0 else model.geom_rgba[g]
+        parts = []
+        if two_colour and int(model.geom_type[g]) == kinds[0]:
+            parts = _trim(model.mesh(m).name, vertices, f)
+        for points, faces, rgba in parts or [(vertices, f, colour)]:
+            out[f"v{k}"] = points
+            out[f"f{k}"] = faces.astype(np.int32)
+            out[f"c{k}"] = rgba
+            out[f"b{k}"] = np.array(model.geom_bodyid[g])
+            k += 1
     out["ngeom"] = np.array(k)
     return out
 
 
 class Recorder:
-    def __init__(self, model: mujoco.MjModel, fps: float, view: View | None = None):
+    def __init__(
+        self,
+        model: mujoco.MjModel,
+        fps: float,
+        view: View | None = None,
+        *,
+        two_colour: bool = False,
+    ):
+        self.two_colour = two_colour
         self.model, self.fps, self.view = model, fps, view or View()
         self.pos, self.quat, self.gpos, self.gquat, self.captions = [], [], [], [], []
 
@@ -98,5 +138,5 @@ class Recorder:
             label=np.array(label),
             **{f"view_{k}": np.array(v) for k, v in asdict(self.view).items()},
             **extra,
-            **geometry(self.model),
+            **geometry(self.model, two_colour=self.two_colour),
         )

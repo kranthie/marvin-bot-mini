@@ -3,7 +3,7 @@
 Each picture shows the robot as built up to that step at its zero pose: the step's own parts in
 orange, the earlier steps' in light grey, the servos dark and the screws and inserts it fits in
 steel blue (cad/hardware.py draws them where the parts' holes are). The camera
-frames the step's parts. Writes docs/media/assembly_steps.png.
+frames the step's parts. Writes outputs/renders/assembly_steps.png by default.
 
 Usage:
   MUJOCO_GL=egl python tools/render_assembly.py
@@ -11,6 +11,7 @@ Usage:
 Needs: pip install -e ".[cad,sim]" pillow; MUJOCO_GL=egl without a display.
 """
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -26,7 +27,7 @@ from cad import servo as sv  # noqa: E402
 from cad.build import all_parts  # noqa: E402
 from cad.layout import ORIGIN, SERVOS  # noqa: E402
 
-OUT = ROOT / "docs" / "media" / "assembly_steps.png"
+DEFAULT_OUT = ROOT / "outputs" / "renders"
 W = H = 300
 COLS = 3
 NEW = [0.93, 0.55, 0.16, 1]
@@ -147,6 +148,14 @@ def captioned(img: Image.Image, title: str, size: int) -> np.ndarray:
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument(
+        "--out-dir",
+        type=Path,
+        default=DEFAULT_OUT,
+        help="write assembly_steps.png here (default: outputs/renders)",
+    )
+    out = ap.parse_args().out_dir / "assembly_steps.png"
     pieces, cases, hw = scene()
     steps = sorted({s for s, _ in pieces})
     tiles = [render(pieces, cases, hw, k) for k in steps]
@@ -155,9 +164,9 @@ def main() -> int:
     sheet = np.concatenate(
         [np.concatenate(r + [blank] * (COLS - len(r)), axis=1) for r in rows], axis=0
     )
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(sheet).save(OUT, optimize=True)
-    print(f"wrote {OUT.relative_to(ROOT)}: {len(steps)} steps")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(sheet).save(out, optimize=True)
+    print(f"wrote {out}: {len(steps)} steps")
     return 0
 
 

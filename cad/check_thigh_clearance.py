@@ -15,8 +15,6 @@ motions too, since coupled rotations change the clearance.
 """
 
 import argparse
-import sys
-import zipfile
 from pathlib import Path
 
 import mujoco
@@ -24,21 +22,17 @@ import numpy as np
 
 from cad import check, frame
 from cad.build import all_parts
+from cad.clip_clearance import ClipClearance
 from cad.drawing import to_link
 from cad.lib import span
-from sim.motion.setup_protomotions import NAME, URDF, joint_specs, mjcf
 
 TORSO = "torso_link"
 THIGHS = ("left_thigh_link", "right_thigh_link")
 
 
-class ThighClearance:
+class ThighClearance(ClipClearance):
     def __init__(self, installed=False):
-        # retarget_mini.py verifies PyRoki's columns against this generated MJCF's joint order.
-        xml, self.order = mjcf(joint_specs(), URDF.with_name(f"{NAME}_covers.urdf"))
-        self.model = mujoco.MjModel.from_xml_string(xml)
-        self.data = mujoco.MjData(self.model)
-        self.qadr = [self.model.joint(name).qposadr[0] for name in self.order]
+        super().__init__()
         self.solids = {link: [] for link in (TORSO, *THIGHS)}
         parts = all_parts()
         for part in parts:
@@ -108,22 +102,6 @@ class ThighClearance:
                 volume, worst = v, pair
         return volume, worst
 
-    def angles(self, path):
-        with np.load(path, allow_pickle=False) as clip:
-            q = clip["joint_angles"]
-            if (
-                q.dtype.kind not in "iuf"
-                or q.ndim != 2
-                or q.shape[1] != len(self.order)
-                or not len(q)
-                or not np.isfinite(q).all()
-            ):
-                raise ValueError(f"expected frames of {len(self.order)} finite joint angles")
-            for key, width in (("base_frame_pos", 3), ("base_frame_wxyz", 4)):
-                if key in clip and clip[key].shape != (len(q), width):
-                    raise ValueError(f"{key} and joint_angles must describe the same frames")
-        return q
-
     def sweep(self, min_gap_mm=0.0):
         """Flex both hips through the configured pitch range in one-degree steps."""
         lo, hi = check.RANGES["left_hip_pitch"]
@@ -132,14 +110,6 @@ class ThighClearance:
         for side in ("left", "right"):
             q[:, self.order.index(f"{side}_hip_pitch")] = np.radians(degrees)
         return self._report(f"neutral pitch {lo:g}° to {hi:g}°", q, min_gap_mm)
-
-    def check(self, path, min_gap_mm=0.0):
-        try:
-            q = self.angles(path)
-        except (OSError, EOFError, KeyError, ValueError, TypeError, zipfile.BadZipFile) as exc:
-            print(f"{path}: invalid retargeted NPZ ({exc})", file=sys.stderr)
-            return 1
-        return self._report(path.name, q, min_gap_mm)
 
     def _report(self, name, q, min_gap_mm):
         overlaps, failures, close = 0, 0, 0
