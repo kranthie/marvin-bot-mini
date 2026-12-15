@@ -6,7 +6,7 @@ parts:
 
 | Part | Where it comes from |
 |---|---|
-| Home page: the robot in 3-D | `src/pages/index.astro` and `src/scripts/marvin-viewer.js` |
+| Home page and scripted skill loop | `src/pages/index.astro`, `src/scripts/marvin-viewer.js` and `src/scripts/marvin-showcase.js` |
 | The 3-D model page (layers, assembly, scripted skills, joints) | `src/content/docs/model.mdx`, with its viewer, controls and styles in `src/model/` |
 | Documentation | the repository's own Markdown (`README.md`, `docs/`, `sim/*/README.md`, `bom/README.md`, `CONTRIBUTING.md`, …), copied in at build time by `scripts/sync-docs.mjs`; plus two pages written for the site (`src/content/docs/getting-started.md`, `tutorials.md`) |
 
@@ -27,7 +27,15 @@ run `npm test`, the build and the link check after updating the lockfile.
   and the code-CAD meshes with the optional two-colour regions from `cad/trim.py` into `public/guide/model/marvin_model.js` (git-ignored), used by the home
   page and the 3-D model page. Both viewers share `src/scripts/marvin-render.js`: smooth shading
   that keeps sharp edges, image-based lighting and soft shadows, and the printed parts' colours.
-  The Pages workflow rebuilds it on every deploy, so it always matches the design.
+  Both use the rear eye bolts from `cad.frame.back_eyes()` and the routes in
+  `description/harness_routes.yaml`. The shared renderer in `src/scripts/marvin-wiring.js`
+  follows each cable's supporting links. Free spans are illustrative. The harness adds
+  no simulated mass. The Pages workflow regenerates the model on every deploy.
+- **Wiring links** open the model at `/marvin-bot-mini/model/#view=wiring`.
+  Use `&wire=servo`, `&wire=power`, `&wire=signal` or `&wire=ribbon` to isolate a group.
+- **Home animation** uses a scripted 20-second sequence and starts paused when the
+  visitor prefers reduced motion. The simulation gallery contains the separate
+  reference comparisons. The site tests sample the scripted loop at 120 Hz.
 - **The link-preview card:** `scripts/social-card.html` draws the finished robot with the site's
   viewer; its header comment gives the headless-browser commands that render
   `public/social-card.png` (GitHub's Social preview, 1280×640) and `public/og-image.png` (the

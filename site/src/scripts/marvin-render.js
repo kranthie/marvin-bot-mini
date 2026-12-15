@@ -11,6 +11,43 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const CREASE = (35 * Math.PI) / 180;
 
+// Redraw on camera changes (including damping), resize or a UI change. Only
+// request consecutive frames while draw returns true and the model is in view.
+export function renderOnDemand(host, controls, resize, draw) {
+  let visible = false, pending = null, last = null;
+  function request() {
+    if (visible && pending === null) pending = requestAnimationFrame(frame);
+  }
+  function frame(now) {
+    pending = null;
+    const dt = last === null ? 0 : (now - last) / 1000;
+    controls.update();
+    if (draw(now, dt)) { last = now; request(); }
+    else last = null;
+  }
+  function stop() {
+    if (pending !== null) cancelAnimationFrame(pending);
+    pending = last = null;
+  }
+  const visibility = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible) request();
+    else stop();
+  });
+  const size = new ResizeObserver(() => { resize(); request(); });
+  controls.addEventListener('change', request);
+  visibility.observe(host);
+  size.observe(host);
+  resize();
+  return {request, dispose() {
+    visible = false;
+    stop();
+    controls.removeEventListener('change', request);
+    size.disconnect();
+    visibility.disconnect();
+  }};
+}
+
 export function decodeBin(M) {
   const raw = atob(M.bin), buf = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) buf[i] = raw.charCodeAt(i);
@@ -40,11 +77,12 @@ export function partGeometry(p, AB) {
 
 // Black PAHT-CF and PETG frame, two-colour PETG covers and black TPU soles.
 const FINISH = {
-  alu: [0.78, 0.80, 0.83], graphite: [0.16, 0.17, 0.19], motor: [0.30, 0.31, 0.34], cover: [0.92, 0.93, 0.94],
+  metal: [0.78, 0.80, 0.83], graphite: [0.16, 0.17, 0.19], motor: [0.30, 0.31, 0.34], cover: [0.92, 0.93, 0.94],
   gloss: [0.05, 0.05, 0.06], dark: [0.09, 0.09, 0.10], bought: [0.25, 0.25, 0.27], tpu: [0.10, 0.10, 0.11], box: [0.22, 0.23, 0.26],
   petg: [0.90, 0.91, 0.92], pacf: [0.16, 0.17, 0.19],
 };
 function finishOf(p) {
+  if (p.material === 'stainless steel') return 'metal';
   if (p.kind === 'cyl' || p.cat === 'actuator') return 'motor';
   if (p.kind === 'box') return 'box';
   const n = p.name || '';
@@ -52,7 +90,7 @@ function finishOf(p) {
   if (n.startsWith('head_shell') || n === 'neck_cover') return 'cover';
   if (p.material === 'petg_black') return 'dark';
   if (p.process === 'cover') return 'cover';
-  if (p.process === 'cnc' || p.process === 'service') return 'alu';
+  if (p.process === 'cnc' || p.process === 'service') return 'metal';
   if (p.material === 'tpu') return 'tpu';
   if (p.material === 'petg') return 'petg';
   if (p.material === 'pa_cf') return 'pacf';
@@ -65,13 +103,24 @@ const srgb = (c) => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSp
 const MOTOR_COLOURS = { STS3250: '#ffb454', 'STS3215-C018': '#4fb3ff' };
 export const codeColour = (p) => MOTOR_COLOURS[p.model] ? new THREE.Color(MOTOR_COLOURS[p.model]) : srgb(p.rgba);
 
+// Changing an opaque material to X-ray also changes the shader's alpha output.
+export function setOpacity(material, opacity) {
+  const transparent = opacity < 1;
+  if (material.transparent !== transparent) {
+    material.transparent = transparent;
+    material.needsUpdate = true;
+  }
+  material.opacity = opacity;
+  material.depthWrite = !transparent;
+}
+
 export function partMaterial(p) {
   const f = finishOf(p);
-  const metal = f === 'alu' || f === 'motor';
+  const metal = f === 'metal' || f === 'motor';
   return new THREE.MeshStandardMaterial({
     color: p.whiteFaces ? 0xffffff : srgb(FINISH[f]),
     vertexColors: Boolean(p.whiteFaces),
-    metalness: f === 'alu' ? 0.65 : 0.0,
+    metalness: f === 'metal' ? 0.65 : 0.0,
     roughness: f === 'gloss' ? 0.15 : metal ? 0.35 : f === 'cover' || f === 'petg' ? 0.45 : 0.6,
     envMapIntensity: metal || f === 'gloss' ? 0.9 : 0.3,
   });

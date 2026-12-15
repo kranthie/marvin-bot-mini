@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { assembly as ASM, coupledMinimum } from './design.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { codeColour, decodeBin, partGeometry as buildGeometry, partMaterial, setupLighting } from '../scripts/marvin-render.js';
+import { createWiring, wireTypes } from '../scripts/marvin-wiring.js';
+import { codeColour, decodeBin, partGeometry as buildGeometry, partMaterial, renderOnDemand, setOpacity, setupLighting } from '../scripts/marvin-render.js';
 
 const $ = id => document.getElementById(id);
 window.__m3dStarted = true;   // the 3-D library loaded; from here on, errors are reported by this script
@@ -13,10 +14,11 @@ const D2R = Math.PI / 180, R2D = 180 / Math.PI, G = 9.81;
 const CATS = {
   print:{label:'Printed structure', col:'#e0a458'}, cover:{label:'Body shells (add-on)', col:'#efe9dc'},
   actuator:{label:'Servos', col:'#d9544f'},
+  wiring:{label:'Wiring', col:wireTypes.servo.color},
   electronics:{label:'Boards, IMU, regulator and switch', col:'#4cc38a'},
   hardware:{label:'Steel eye bolts and nuts', col:'#b8c7d7'}, sensors:{label:'Head camera', col:'#b48cff'},
   compute:{label:'Jetson Orin Nano Super', col:'#ffd166'}, battery:{label:'Battery pack', col:'#ff6b6b'}};
-const layerLegend = Object.values(CATS).flatMap(cat => cat === CATS.actuator
+const layerLegend = Object.values(CATS).filter(cat => cat !== CATS.wiring).flatMap(cat => cat === CATS.actuator
   ? Object.keys(M.actuators).map(model => ({label: model, col: '#' + codeColour({model}).getHexString()}))
   : [cat]);
 const MODS = {pelvis:{label:'Pelvis', col:'#ffb454'}, leg:{label:'Legs', col:'#4fb3ff'}, torso:{label:'Torso core', col:'#4cc38a'},
@@ -31,11 +33,7 @@ const host = $('viewer');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({antialias:true}); }
 catch (e) {
-  $('vmsg').innerHTML = `<div><b>Your browser has 3-D graphics (WebGL) turned off, so the model cannot be drawn.</b><br><br>
-    To check, open <code>chrome://gpu</code> (Chrome or Chromium) and look for “WebGL: Hardware accelerated”. To turn it on:
-    in <code>chrome://settings/system</code> switch on “Use graphics acceleration when available” and relaunch; if it is still off,
-    your graphics card may be on the browser's block list, which <code>chrome://flags/#ignore-gpu-blocklist</code> overrides (at your own judgement).
-    Or open this page in another browser, such as Firefox.<br><br>The text below this picture still works without 3-D.</div>`;
+  $('vmsg').innerHTML = '<div>This browser cannot display the interactive model. <a href="/marvin-bot-mini/repo-media/docs/media/wiring.png">View the wiring diagram</a> or try a browser with WebGL enabled.</div>';
   throw e;
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -48,10 +46,11 @@ setupLighting(renderer, scene);
 const grid = new THREE.GridHelper(2, 20, 0x2a3340, 0x1b222b); grid.rotation.x = Math.PI / 2; scene.add(grid);
 const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 48), new THREE.MeshStandardMaterial({color:0x10151b, roughness:1})); floor.position.z = -0.001; floor.receiveShadow = true; scene.add(floor);
 function resize() { const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-new ResizeObserver(resize).observe(host);
 function view(dir) {
   const t = controls.target, d = 1.3;
-  const v = {front:[1,0,0.12], side:[0,1,0.12], back:[-1,0,0.12], iso:[0.8,-0.75,0.35]}[dir];
+  const v = {front:[1,0,0.12], side:[0,1,0.12], back:[-1,0,0.12], rear:[-0.8,-0.75,0.3], iso:[0.8,-0.75,0.35]}[dir];
+  if (!v) return;
+  t.set(0, 0, 0.30);
   camera.position.set(t.x + v[0]*d, t.y + v[1]*d, t.z + v[2]*d); controls.update();
 }
 view('iso');
@@ -86,6 +85,12 @@ for (const p of M.parts) {
   m.userData.p = p; m.userData.real = mat.color.clone(); m.userData.code = codeColour(p); m.userData.home = m.position.clone();
   linkG[p.link].add(m); meshes.push(m);
 }
+// The harness is a visual overlay. Keep the mass and parts tables tied to the URDF.
+const wiring = createWiring(M.wiring, linkG);
+for (const wire of wiring.meshes) scene.add(wire);
+const wireFilter = $('wire-filter');
+for (const [key, {label}] of Object.entries(wireTypes)) wireFilter.add(new Option(label, key));
+
 // servos per joint (one per joint)
 const motorCount = {};
 for (const p of M.parts) if (p.cat === 'actuator') motorCount[p.joint] = (motorCount[p.joint] || 0) + 1;
@@ -109,7 +114,7 @@ const stair = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.05), new THREE.Me
 // ---------- state
 const DEF = {tab:'layers', colour:'real', xray:0, explode:0, axes:false, com:true, focus:[], show:Object.fromEntries(Object.keys(CATS).map(c => [c, true])),
              step:0, skill:'stand', speed:1, playing:true, motorcol:'both', couple:true};
-const state = structuredClone(DEF);
+const state = {...structuredClone(DEF), wire:'all'};
 let selected = null;
 
 // ---------- poses
@@ -319,17 +324,36 @@ function applyLook() {
           col = loadColour(loadFrac(p));
           if (state.motorcol === 'both') { if (mv < 0.03) col.multiplyScalar(0.3); else { col.multiplyScalar(0.3 + 0.7 * Math.min(1, mv * 3)); mat.emissive.copy(col).multiplyScalar(0.8 * mv); } }
         }
-        mat.color.copy(col); mat.opacity = 1; mat.transparent = false; mat.depthWrite = true; if (state.motorcol !== 'both' || mv < 0.03) mat.emissive.setHex(0);
+        mat.color.copy(col); setOpacity(mat, 1); if (state.motorcol !== 'both' || mv < 0.03) mat.emissive.setHex(0);
         if (selected === m) mat.emissive.setHex(0x1d4f7a);
         continue;
       }
       else op = Math.min(op, 0.22);
     }
     if (selected === m) emis = 0x1d4f7a;
-    mat.color.copy(col); mat.opacity = op; mat.transparent = op < 1; mat.depthWrite = op > 0.9; mat.emissive.setHex(emis);
+    mat.color.copy(col); setOpacity(mat, op); mat.emissive.setHex(emis);
   }
+  const wiringFocus = state.focus.includes('wiring') && state.xray > 0;
+  const installing = state.tab === 'assembly' && !ASM[state.step].show.includes('arm');
+  const fade = state.xray && state.focus.length && !wiringFocus;
+  wiring.show({
+    visible: state.show.wiring && !installing, kind: state.wire, selected,
+    highlight: wiringFocus || state.wire !== 'all',
+    opacity: skillLoads ? 0.15 : fade ? Math.max(0.04, 1 - state.xray * 0.97) : 1,
+  });
+  if (selected && !selected.visible) { selected = null; showInfo(); }
   for (const a of axisArrows) a.visible = state.axes;
-  comBall.visible = comLine.visible = supportLine.visible = state.com;
+  comBall.visible = comLine.visible = supportLine.visible = state.com && meshes.some(m => m.visible);
+}
+function updateWireControls() {
+  const installing = state.tab === 'assembly' && !ASM[state.step].show.includes('arm');
+  wireFilter.disabled = installing;
+  wireFilter.value = state.show.wiring ? state.wire : 'off';
+  const count = wiring.meshes.filter(m => m.visible).length;
+  $('wire-count').textContent = installing ? 'Shown with arms and head' : count + (count === 1 ? ' route' : ' routes');
+  $('wire-legend').innerHTML = count ? Object.entries(wireTypes)
+    .filter(([key]) => state.wire === 'all' || state.wire === key)
+    .map(([, v]) => `<span><i style="background:${v.color}"></i>${v.label}</span>`).join('') : '';
 }
 function moveSpeed(p) { return J[p.joint].speed || 0; }   // joint speed in rad/s
 function loadFrac(p) { return (lastStat.tau[p.joint] || 0) / rating(p.joint).rated; }
@@ -375,12 +399,16 @@ function setTab(t) {
 // layers list
 function renderCats() {
   $('cats').innerHTML = Object.entries(CATS).map(([c, v]) => {
-    const n = M.parts.filter(p => p.cat === c).length, kg = catMass(c);
+    const n = c === 'wiring' ? wiring.meshes.length : M.parts.filter(p => p.cat === c).length, kg = catMass(c);
     return `<div class="catrow ${state.focus.includes(c) ? 'focus' : ''}" data-c="${c}"><input type="checkbox" ${state.show[c] ? 'checked' : ''} aria-label="Show ${v.label}"><i style="background:${v.col}"></i><span>${v.label}</span><span class="m">${kg ? kg.toFixed(2) + ' kg' : n}</span></div>`;
   }).join('');
   $('cats').querySelectorAll('.catrow').forEach(r => {
     const c = r.dataset.c;
-    r.querySelector('input').addEventListener('click', e => { e.stopPropagation(); state.show[c] = e.target.checked; updateAll(); });
+    r.querySelector('input').addEventListener('click', e => {
+      e.stopPropagation();
+      if (c === 'wiring') setWireFilter(e.target.checked ? 'all' : 'off');
+      else { state.show[c] = e.target.checked; updateAll(); }
+    });
     r.addEventListener('click', () => { const i = state.focus.indexOf(c); i < 0 ? state.focus.push(c) : state.focus.splice(i, 1); if (state.focus.length && state.xray === 0) setVal('xray', 0.85); renderCats(); updateAll(); });
   });
 }
@@ -388,16 +416,36 @@ const VIEWS = {
   bare:{show:{cover:false}, focus:[], xray:0, colour:'real'},
   shells:{show:{cover:true}, focus:[], xray:0, colour:'real'},
   xact:{show:{cover:false}, focus:['actuator'], xray:0.85, colour:'cat'},
-  xelec:{show:{cover:false}, focus:['electronics', 'sensors', 'compute', 'battery'], xray:0.85, colour:'cat'},
+  xelec:{show:{cover:false}, focus:['electronics', 'sensors', 'compute', 'battery', 'wiring'], xray:0.85, colour:'cat'},
+  wiring:{show:{cover:false}, focus:['wiring'], xray:0.95, colour:'real'},
+  onlywires:{show:{wiring:true}, focus:['wiring'], xray:1, colour:'real'},
   made:{show:{cover:false}, focus:[], xray:0, colour:'cat'},
   buy:{show:{print:false, cover:false}, focus:[], xray:0, colour:'cat'},
 };
+function setView(name) {
+  const v = VIEWS[name];
+  state.show = Object.fromEntries(Object.keys(CATS).map(c => [c, name !== 'onlywires' && c !== 'cover']));
+  Object.assign(state.show, v.show);
+  if (!v.focus.includes('wiring')) state.wire = 'all';
+  state.focus = [...v.focus]; setVal('xray', v.xray); state.colour = v.colour; $('colour').value = v.colour; state.view = name;
+}
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
-  const v = VIEWS[b.dataset.view];
-  state.show = Object.fromEntries(Object.keys(CATS).map(c => [c, c !== 'cover'])); Object.assign(state.show, v.show);
-  state.focus = [...v.focus]; setVal('xray', v.xray); state.colour = v.colour; $('colour').value = v.colour; state.view = b.dataset.view;
+  setView(b.dataset.view);
   renderCats(); updateAll();
 }));
+function setWireFilter(kind) {
+  if (kind === 'off') {
+    if (!meshes.some(m => m.visible)) setView('bare');
+    state.focus = state.focus.filter(c => c !== 'wiring');
+    if (!state.focus.length) setVal('xray', 0);
+  } else if (state.tab === 'layers' && kind !== 'all' && !state.focus.includes('wiring')) {
+    setView('wiring');
+  }
+  state.show.wiring = kind !== 'off';
+  state.wire = state.show.wiring ? kind : 'all';
+  renderCats(); updateAll();
+}
+wireFilter.addEventListener('change', () => setWireFilter(wireFilter.value));
 function setVal(id, v) { state[id] = v; $(id).value = v; const o = $('o_' + id); if (o) o.textContent = fmt[id] ? fmt[id](v) : v; }
 const fmt = {xray:v => Math.round(v * 100) + '%', explode:v => Math.round(v * 100) + '%', speed:v => v.toFixed(2) + '×'};
 for (const id of ['xray', 'explode', 'speed']) { $(id).addEventListener('input', e => { setVal(id, parseFloat(e.target.value)); updateAll(); }); setVal(id, state[id]); }
@@ -405,7 +453,7 @@ $('colour').addEventListener('change', e => { state.colour = e.target.value; upd
 $('axes').addEventListener('change', e => { state.axes = e.target.checked; updateAll(); });
 $('com').addEventListener('change', e => { state.com = e.target.checked; updateAll(); });
 $('motorcol').addEventListener('change', e => { state.motorcol = e.target.value; updateAll(); });
-['Front', 'Side', 'Back', 'Iso'].forEach(v => $('v' + v).addEventListener('click', () => view(v.toLowerCase())));
+['Front', 'Side', 'Back', 'Rear', 'Iso'].forEach(v => $('v' + v).addEventListener('click', () => view(v.toLowerCase())));
 
 // assembly list
 $('steps').innerHTML = ASM.map((s, i) => `<li data-i="${i}"><b>${i + 1}.</b> ${s.t}<div class="hint" style="color:var(--muted);font-size:12px">${s.d}</div></li>`).join('');
@@ -424,8 +472,8 @@ function setSkill(k) {
   stair.visible = !!SKILLS[k].stair; if (stair.visible) stair.position.set(STAIR.x + 0.15, 0, STAIR.h / 2);
   updateAll();
 }
-$('playbtn').addEventListener('click', () => { state.playing = !state.playing; $('playbtn').textContent = state.playing ? '❚❚' : '▶'; });
-$('time').addEventListener('input', e => { state.playing = false; $('playbtn').textContent = '▶'; simT = parseFloat(e.target.value) * SKILLS[state.skill].T; });
+$('playbtn').addEventListener('click', () => { state.playing = !state.playing; $('playbtn').textContent = state.playing ? '❚❚' : '▶'; loop.request(); });
+$('time').addEventListener('input', e => { state.playing = false; $('playbtn').textContent = '▶'; simT = parseFloat(e.target.value) * SKILLS[state.skill].T; loop.request(); });
 
 function runSkill(dt) {
   const S = SKILLS[state.skill]; simT = (simT + dt * state.speed) % S.T;
@@ -544,11 +592,21 @@ renderer.domElement.addEventListener('pointerup', e => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
   const r = renderer.domElement.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
-  const hit = ray.intersectObjects(meshes.filter(m => m.visible && m.material.opacity > 0.3), false)[0];
+  const hit = ray.intersectObjects([...meshes, ...wiring.meshes].filter(m => m.visible && m.material.opacity > 0.3), false)[0];
   selected = hit ? hit.object : null; showInfo(); updateAll();
 });
 function showInfo() {
   const box = $('vinfo'); if (!selected) { box.hidden = true; return; }
+  if (selected.userData.route) {
+    const {name, kind, points} = selected.userData.route;
+    const links = [...new Set(points.map(p => p.link.replace(/_link$/, '').replace(/_/g, ' ')))];
+    box.innerHTML = '<button class="x" aria-label="Close details">✕</button><b></b><span></span>';
+    box.querySelector('b').textContent = name;
+    box.querySelector('span').textContent = wireTypes[kind].label + ' · ' + links.join(' → ');
+    box.querySelector('button').onclick = () => { selected = null; showInfo(); updateAll(); };
+    box.hidden = false;
+    return;
+  }
   const p = selected.userData.p; let html = `<span class="x" id="vx">✕</span><b>${p.name.replace(/_/g, ' ')}</b>${CATS[p.cat].label} · module: ${MODS[p.module].label}<br>`;
   if (p.cat === 'actuator') {
     const a = M.actuators[p.model], jn = p.joint;
@@ -573,7 +631,8 @@ function updateNote() {
     if (state.show.cover) parts.push('with the body shells on');
     if (state.focus.length && state.xray > 0) parts.push(`X-raying ${state.focus.map(c => CATS[c].label.toLowerCase()).join(', ')}`);
     if (off.length) parts.push(`with ${off.map(c => CATS[c].label.toLowerCase()).join(', ')} hidden`);
-    if (selected) parts.push(`looking at the part "${selected.userData.p.name}" (${CATS[selected.userData.p.cat].label.toLowerCase()})`);
+    if (selected?.userData.route) parts.push(`tracing the cable "${selected.userData.route.name}"`);
+    else if (selected) parts.push(`looking at the part "${selected.userData.p.name}" (${CATS[selected.userData.p.cat].label.toLowerCase()})`);
   }
   if (state.tab === 'assembly') parts.push(`at assembly step ${state.step + 1} of ${ASM.length}, "${ASM[state.step].t}"`);
   if ((state.tab === 'skills' || state.tab === 'joints') && lastStat) {
@@ -588,29 +647,36 @@ function updateNote() {
 $('copy').addEventListener('click', () => navigator.clipboard.writeText($('note').textContent).then(() => { $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy', 1200); }));
 
 // ---------- main loop
-let lastUI = 0, lastT = performance.now();
-function updateAll() { placeJoints(); applyLook(); readouts(); renderLoads(); updateNote(); }
-function frame(now) {
-  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+let lastUI = 0;
+const loop = renderOnDemand(host, controls, resize, frame);
+function updateAll() { placeJoints(); applyLook(); updateWireControls(); readouts(); renderLoads(); updateNote(); loop.request(); }
+function frame(now, dt) {
   if (state.tab === 'assembly') { asmOffsets(now); placeJoints(); }
-  if (state.tab === 'skills' && state.playing) runSkill(dt);
-  else if (state.tab === 'skills' && !lastStat) runSkill(0);
-  if (state.tab === 'skills' && (now - lastUI > 120 || !state.playing)) { lastUI = now; applyLook(); readouts(); renderLoads(); updateNote(); if (!state.playing) runSkill(0); }
-  controls.update(); renderer.render(scene, camera); requestAnimationFrame(frame);
+  if (state.tab === 'skills') {
+    runSkill(state.playing ? Math.min(0.05, dt) : 0);
+    if (now - lastUI > 120 || !state.playing) { lastUI = now; applyLook(); readouts(); renderLoads(); updateNote(); }
+  }
+  wiring.update(); renderer.render(scene, camera);
+  return (state.tab === 'skills' && state.playing) || (state.tab === 'assembly' && now - asmT0 < 1400);
 }
-renderCats(); syncSliders(); resize(); updateStatics(['left', 'right']); updateAll();
+renderCats(); syncSliders(); updateStatics(['left', 'right']); updateAll();
 // deep links: #view=xact, #tab=assembly&step=3, #tab=skills&skill=stair&t=4.2&pause=1
 function fromHash() {
   const h = new URLSearchParams(location.hash.slice(1)); if (![...h.keys()].length) return;
   if (h.get('tab')) setTab(h.get('tab'));
-  if (h.get('view')) document.querySelector(`[data-view="${h.get('view')}"]`)?.click();
+  if (Object.hasOwn(VIEWS, h.get('view'))) {
+    setTab('layers');
+    setView(h.get('view'));
+    setWireFilter(Object.hasOwn(wireTypes, h.get('wire')) ? h.get('wire') : 'all');
+    host.closest('.pg').scrollIntoView({block:'start'});
+  }
   if (h.get('step')) setStep(parseInt(h.get('step'), 10) - 1);
   if (h.get('skill') && SKILLS[h.get('skill')]) { setTab('skills'); setSkill(h.get('skill')); }
   if (h.get('t')) { simT = parseFloat(h.get('t')); runSkill(0); }
   if (h.get('pause')) { state.playing = false; $('playbtn').textContent = '▶'; }
   if (h.get('cam')) view(h.get('cam'));
+  loop.request();
 }
 fromHash(); addEventListener('hashchange', fromHash);
 $('vmsg').remove();
 window.__marvin = {state, J, statics, SKILLS, setSkill, setTab, runSkill, PELVIS_Z, MASS, catMass, meshes, peaks:() => peaks};
-requestAnimationFrame(frame);

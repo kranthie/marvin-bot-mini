@@ -33,3 +33,20 @@
 .timeline input{flex:1;accent-color:var(--accent2)}
 .flag{font-size:12.5px;padding:6px 9px;border-radius:6px;margin-top:6px;border:1px solid var(--line)}
 .flag.bad{border-color:var(--bad);color:#ffb3b3} .flag.ok{border-color:#245c42;color:#a6e3c4}
+.guide-widget div.pg{scroll-margin-top:calc(var(--sl-nav-height, 4rem) + 1rem)}
+.guide-widget .wirebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.guide-widget .wirebar label{font-weight:600}
+.guide-widget .wirebar select{flex:auto;min-width:0;font-size:14px}
+.guide-widget .wirebar output{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.guide-widget #wire-legend{color:var(--text);gap:4px 12px}
+.guide-widget .preview .hint{margin:10px 0 0}
+.guide-widget .pg .presets button{flex:1 0 45%;padding:6px}
+.guide-widget .pg .vbar button{padding:5px 8px}
+@container(max-width:719px){
+  .guide-widget div.pg .preview{grid-row:1;padding:8px}
+  .guide-widget .viewer{height:clamp(350px,54svh,520px);min-height:0}
+  .guide-widget .pg .vbar{gap:3px;left:4px;right:4px;justify-content:center}
+  .guide-widget .pg .vbar button{font-size:12px;padding:7px 5px}
+  .guide-widget .pg .readouts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .guide-widget .pg .ro .v{font-size:13px;overflow-wrap:anywhere}
+}

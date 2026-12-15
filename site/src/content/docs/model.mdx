@@ -1,6 +1,6 @@
 ---
 title: "Marvin Bot Mini in 3-D"
-description: "The whole robot, part by part, in your browser: layers, assembly order, scripted skills with live servo loads, and every joint by hand."
+description: "Trace the wiring, inspect the printed parts, explore assembly and pose all 27 powered joints."
 tableOfContents: false
 ---
 
@@ -10,27 +10,24 @@ import widget1 from '../../model/widget-1.html?raw';
 import widget2 from '../../model/widget-2.html?raw';
 import '../../model/style.css';
 
-Explore the Reframe design with the two-colour PETG covers fitted. Select **Bare robot** to see which parts use black PAHT-CF and black PETG. Click a component to inspect it.
-
-## What you are looking at
-
-This viewer uses the same generated parts and joint definitions as the simulators. It includes 27 servo-driven joints and 28 links. Each servo shows its case, horns and plugs. The electronics appear as simple boxes.
-
-The browser animates scripted poses without payloads. Its squat differs from the balanced depth test and from the assisted motion replay. Read the [design review](/marvin-bot-mini/reframe/) for the Reframe simulation results, fit checks and open hardware questions. The [skills gallery](/marvin-bot-mini/simulation/skills/) compares 30 human motions, robot targets and assisted MuJoCo replays.
-
-Four tabs on the left: **Layers** (what is it made of?), **Assembly** (how is it built?), **Skills** (how does it move?) and **Joints** (pose it by hand).
-
-## Playground
+Choose **[X-ray wiring](#view=wiring)** to trace cables, or **Rear ¾** to inspect the two steel eye bolts. Drag to turn the robot and select a part for details.
 
 <RawHtml html={widget1} />
 
-:::note[Try this]
-1. <b>Layers:</b> press *X-ray: servos*: 27 of them, six per leg, six per arm (the wrists and pincers included), waist and neck. The gold-coded ones in "by layer" colours are the STS3250s (legs and shoulder pitch), the blue ones the STS3215s.
-2. <b>Skills:</b> play *Step up 5 cm* and watch the knee of the leg on the step as it lifts the whole body.
-3. <b>Joints:</b> press *Arms forward*: the shoulder pitch servos hold both arms straight out, which is why they are the stronger STS3250 (`docs/decisions.md`, 2026-11-09).
-:::
+## Wiring and hardware
 
-The load estimates include gravity and the support forces at the feet. They exclude accelerations and impacts. The project's own checks are in MuJoCo (`sim/mujoco/check_torques.py` for held poses, `check_policy.py` for walking), with the servo model.
+The [wiring diagram](/marvin-bot-mini/repo-media/docs/media/wiring.png) and the 3-D view use the same fitted routes. The wiring filter separates 27 servo leads, three power cables, five signal cables and the camera ribbon. Select **Wiring only** to hide the robot, then select a cable to identify it. Choose **With shells** to restore the complete model.
+
+The routes follow their supporting links as the joints move. Cable shape between anchors is approximate, especially in exploded views. Use the [assembly guide](/marvin-bot-mini/build/assembly/#wiring) for routing and service loops. The two rear eyes use the CAD geometry. The electronics are simplified envelopes.
+
+## Explore the motion
+
+- **Layers** shows the printed frame, shells, electronics and servos. In the servo X-ray, gold marks STS3250 motors and blue marks STS3215 motors.
+- **Assembly** groups the parts by module. Check the [assembly blockers](/marvin-bot-mini/build/readiness/) before printing.
+- **Skills** plays scripted motions. Try *Step up 5 cm* and watch the load on the supporting knee.
+- **Joints** lets you adjust each joint by hand. Try *Arms forward* to see how reach affects shoulder load.
+
+The viewer estimates gravity loads and support forces. It excludes acceleration, impacts and payloads. The [skills gallery](/marvin-bot-mini/simulation/skills/) compares 30 references with assisted simulation. See the [motion tests](/marvin-bot-mini/reframe/#motion-tests) for measured squat depth and tracking accuracy.
 
 ## Your note
 

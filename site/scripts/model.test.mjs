@@ -2,13 +2,48 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { Vector3 } from 'three';
+import { Group, Mesh, Raycaster, Vector3 } from 'three';
+import { createWiring } from '../src/scripts/marvin-wiring.js';
 import { assembly, coupledMinimum } from '../src/model/design.js';
-import { codeColour, decodeBin, partGeometry } from '../src/scripts/marvin-render.js';
+import { codeColour, decodeBin, partGeometry, partMaterial } from '../src/scripts/marvin-render.js';
 
 const payload = readFileSync(new URL('../public/guide/model/marvin_model.js', import.meta.url), 'utf8');
 const model = JSON.parse(payload.split('window.MARVIN_MODEL=')[1].trim().slice(0, -1));
 const buffer = decodeBin(model);
+
+test('wiring filters share the fitted routes and stay attached through a pose change', () => {
+  const links = Object.fromEntries([model.root, ...model.joints.map(j => j.child)].map(n => [n, new Group()]));
+  for (const joint of model.joints) {
+    links[joint.child].position.set(...joint.xyz);
+    links[joint.parent].add(links[joint.child]);
+  }
+  const wires = createWiring(model.wiring, links);
+  wires.update();
+  assert.equal(wires.meshes.length, 36);
+  for (const [kind, count] of Object.entries({servo:27, power:3, signal:5, ribbon:1, all:36})) {
+    wires.show({kind});
+    assert.equal(wires.meshes.filter(m => m.visible).length, count);
+  }
+  for (const m of wires.meshes) {
+    assert.ok(m.geometry.boundingSphere.radius > 0);
+    assert.ok(m.geometry.attributes.normal.array.every(Number.isFinite));
+    assert.ok(m.geometry.attributes.position.array.every(Number.isFinite));
+  }
+  const ribbon = wires.meshes.find(m => m.userData.route.kind === 'ribbon');
+  const pos = ribbon.geometry.attributes.position;
+  const start = () => new Vector3().fromBufferAttribute(pos, 0);
+  const before = start(), version = pos.version;
+  wires.update();
+  assert.equal(pos.version, version); // no allocation or upload for a static pose
+  wires.show({visible:false});
+  assert.ok(wires.meshes.every(m => !m.visible));
+  links.head_link.rotation.z = 0.4;
+  wires.update();
+  wires.show({kind:'ribbon'});
+  wires.update();
+  assert.ok(start().distanceTo(before) > 0.001);
+  assert.equal(pos.version, version + 1);
+});
 
 test('both soles meet the floor at the simulated stance and match the support rectangle', () => {
   for (const side of ['left', 'right']) {
@@ -45,12 +80,32 @@ test('the shoulder envelope holds both endpoints and interpolates between them',
 test('the viewer names the bought components and distinguishes the servo models', () => {
   const boxes = model.parts.filter(p => p.kind === 'box');
   assert.ok(boxes.every(p => p.name && p.name !== 'box' && p.mass > 0 && p.cat !== 'print'));
-  const bolts = boxes.filter(p => p.cat === 'hardware' && p.component === 'eye_bolts');
-  assert.equal(bolts.length, 2);
   assert.equal(new Set(boxes.filter(p => p.cat === 'electronics').map(p => p.name)).size, 4);
   const motors = model.parts.filter(p => p.cat === 'actuator');
   assert.equal(motors.length, 27);
   assert.equal(new Set(motors.map(p => codeColour(p).getHex())).size, 2);
+});
+
+test('rear hardware has two open upright eyes with shanks and captive nuts', () => {
+  const bolts = model.parts.filter(p => p.cat === 'hardware' && p.component === 'eye_bolts');
+  assert.deepEqual(bolts.map(p => p.xyz[1]).sort((a, b) => a - b), [-0.044, 0.044]);
+  for (const p of bolts) {
+    assert.equal(p.kind, 'mesh');
+    assert.equal(p.link, 'torso_link');
+    assert.equal(p.mass, 0.0215);
+    const bolt = new Mesh(partGeometry(p, buffer), partMaterial(p));
+    bolt.position.set(...p.xyz);
+    bolt.updateMatrixWorld(true);
+    assert.ok(bolt.material.metalness > 0);
+    // Probe across the y axis at the CAD locations in the torso frame (mm).
+    const hit = (x, z) => {
+      const from = new Vector3(x / 1000, p.xyz[1] - 0.02, z / 1000);
+      return new Raycaster(from, new Vector3(0, 1, 0), 0, 0.04).intersectObject(bolt).length > 0;
+    };
+    assert.ok(!hit(-68, 151));
+    assert.ok(hit(-68, 160.5) && hit(-68, 141.5));
+    assert.ok(hit(-49, 151) && hit(-37, 155));
+  }
 });
 
 test('the torso is mounted before the computer, regulator and battery', () => {

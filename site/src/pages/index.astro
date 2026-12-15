@@ -47,7 +47,7 @@ const phases = [
 <nav class="top" aria-label="Main">
   <a class="brand" href={base}><img src={u('favicon.svg')} alt="" width="22" height="22"> Marvin Bot Mini</a>
   <span class="sp"></span>
-  <a href={u('overview/')}>Docs</a><a href={u('model/')}>3-D model</a><a href={u('simulation/skills/')}>Skills</a><a href={u('build/bom/')}>Build</a><a href={repo}>GitHub</a>
+  <a href={u('overview/')}>Docs</a><a href={u('model/')}>3-D model</a><a href={u('simulation/skills/')}>Skills</a><a href={u('build/readiness/')}>Build</a><a href={u('build/bom/')}>BOM</a><a href={repo}>GitHub</a>
 </nav>
 
 <header class="hero">
@@ -56,18 +56,22 @@ const phases = [
   </div>
   <div class="copy">
     <span class="pill">Phase 1 · simulation only</span>
-    <h1>A small, open<br>humanoid.</h1>
-    <p>Meet Reframe, the latest Marvin Bot Mini. Its white shells clip onto a black printed frame. Explore all 27 joints or see how the robot moves in simulation.</p>
+    <h1>Marvin Bot <br>Mini</h1>
+    <p>An open-source humanoid with 27 powered joints. Explore the printed frame, trace the wiring or compare 30 skills with their reference motions.</p>
     <div class="cta">
       <a class="p" href={u('getting-started/')}>Get started</a>
-      <a href={u('reframe/')}>Design review</a>
-      <a href={repo}>GitHub</a>
+      <a href={u('model/')}>Explore in 3-D</a>
+      <a href={u('simulation/skills/')}>Skills</a>
+    </div>
+    <div class="motion" hidden id="motion">
+      <button id="playMotion" type="button">Pause</button>
+      <span>Scripted loop · <strong id="skillName">Wave</strong></span>
     </div>
   </div>
   <div class="looks" id="looks" hidden role="group" aria-label="How to show the model">
-    <button data-l="shells" class="on" aria-pressed="true">Finished</button><button data-l="bare" aria-pressed="false">Printed frame</button><button data-l="motors" aria-pressed="false">X-ray servos</button><button data-l="electronics" aria-pressed="false">X-ray electronics</button>
+    <button data-l="shells" class="on" aria-pressed="true">Finished</button><button data-l="bare" aria-pressed="false">Frame</button><button data-l="motors" aria-pressed="false">Servos</button><button data-l="electronics" aria-pressed="false">Electronics</button><button data-l="wiring" aria-pressed="false">Wiring</button>
   </div>
-  <a class="explore" href={u('model/')}>Explore every part, the assembly order and scripted poses in 3-D →</a>
+  <a class="explore" id="inspect" href={u('model/')}>Inspect parts and pose the robot →</a>
   <dl class="stats" id="stats-max">
     <div><dt>height</dt><dd>0.62 m</dd></div><div><dt>estimated with shells</dt><dd>4.21 kg</dd></div><div><dt>powered joints</dt><dd>27</dd></div>
     <div><dt>Feetech servos</dt><dd>14 + 13</dd></div><div><dt>3S battery</dt><dd>37 Wh</dd></div><div><dt>to replicate</dt><dd>≈ $1.8k</dd></div>
@@ -77,7 +81,7 @@ const phases = [
 <main>
   <section>
     <h2>Built in the open, one stage at a time</h2>
-    <p class="lead">The design has only run in simulation. The next step is to check the fit of a single knee with real hardware. Read the <a href={u('reframe/#what-to-prototype-first')}>prototype plan</a> before printing a full set.</p>
+    <p class="lead">The robot has only run in simulation. The <a href={u('build/readiness/')}>assembly audit</a> found that 21 servo cases cannot enter their standard mounts. Hold the full print run and powered assembly. Start with the <a href={u('build/fit-kit/')}>unpowered knee fit trial</a>.</p>
     <ol class="phases">{phases.map(([n, t, s]) => <li class={s}><b>{n}</b><span>{t}</span>{s === 'now' && <em>in progress</em>}</li>)}</ol>
   </section>
   <section class="cards">
@@ -102,23 +106,42 @@ const phases = [
   const model = document.createElement('script');
   model.src = host.dataset.model!;
   model.onload = () => {
-    const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const play = document.getElementById('playMotion')!;
+    const skill = document.getElementById('skillName')!;
+    let running = !reduced.matches;
+    const updatePlay = (active: boolean) => {
+      running = active;
+      play.textContent = active ? 'Ⅱ  Pause' : '▶  Play';
+      play.setAttribute('aria-label', active ? 'Pause skill loop' : 'Play skill loop');
+    };
     const viewer = mountMarvin(host, {
-      look: 'shells', animate: motion ? 'idle' : 'none', rotate: motion, target: 0.31,
-      dist: 1.46, camera: 'iso', zoom: false, offsetX: 0.2,
+      look: 'shells', animate: 'showcase', paused: reduced.matches, rotate: false, target: 0.31,
+      dist: 1.32, camera: 'iso', zoom: false, offsetX: 0.2,
+      onMotionChange: updatePlay, onSkill: (label: string) => { skill.textContent = label; },
     });
     if (!viewer) return;
+    updatePlay(running);
+    document.getElementById('motion')!.hidden = false;
+    play.addEventListener('click', () => viewer.setMotion(!running));
+    reduced.addEventListener('change', () => { if (reduced.matches) viewer.setMotion(false); });
     host.querySelector('img')!.hidden = true;
-    host.setAttribute('aria-label', 'Interactive 3-D model of Marvin Bot Mini. Drag to turn it.');
+    host.setAttribute('aria-label', 'Interactive 3-D model of Marvin Bot Mini. Drag to turn and pause.');
     const looks = document.getElementById('looks')!;
     looks.hidden = false;
+    const inspect = document.getElementById('inspect') as HTMLAnchorElement;
+    const modelPage = inspect.href;
+    const presets: Record<string, string> = {bare:'bare', motors:'xact', electronics:'xelec', wiring:'wiring'};
     const buttons = looks.querySelectorAll<HTMLButtonElement>('button');
     buttons.forEach((button) => button.addEventListener('click', () => {
       buttons.forEach((other) => {
         other.classList.toggle('on', other === button);
         other.setAttribute('aria-pressed', String(other === button));
       });
-      viewer.setLook(button.dataset.l!);
+      const look = button.dataset.l!;
+      viewer.setLook(look);
+      inspect.href = modelPage + (presets[look] ? '#view=' + presets[look] : '');
+      inspect.textContent = look === 'wiring' ? 'Filter the 36 cable routes →' : 'Inspect parts and pose the robot →';
     }));
   };
   document.head.appendChild(model);
@@ -133,11 +156,15 @@ const phases = [
   nav.top .brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:16px; text-decoration:none; color:var(--text); }
   nav.top .sp { flex:1; } nav.top a { text-decoration:none; color:var(--muted); } nav.top a:hover { color:var(--text); }
   .hero { position:relative; height:100vh; min-height:640px; }
-  .viewer { position:absolute; inset:0; background:radial-gradient(ellipse 42% 65% at 70% 48%, #273442 0%, #10171e 50%, transparent 100%); }
+  .viewer { position:absolute; inset:32px 0 134px; background:radial-gradient(ellipse 42% 65% at 70% 48%, #273442 0%, #10171e 50%, transparent 100%); }
   .poster { position:absolute; left:70%; top:50%; transform:translate(-50%, -50%); width:42%; height:84%; object-fit:contain; }
   .looks[hidden], .poster[hidden] { display:none; }
   .vmsg { position:absolute; right:6vw; bottom:150px; color:var(--muted); background:var(--bg); padding:4px 12px; font-size:13px; }
-  .copy { position:absolute; left:6vw; top:21vh; max-width:540px; z-index:2; pointer-events:none; }
+  .copy { position:absolute; left:6vw; top:calc(50% - 65px); transform:translateY(-50%); width:min(40vw,510px); z-index:2; pointer-events:none; }
+  .motion:not([hidden]) { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-top:22px; color:#b0becc; font-size:14px; }
+  .motion button { background:#18222e; color:var(--text); border:1px solid #394959; font:inherit; padding:8px 12px; border-radius:8px; min-width:84px; cursor:pointer; }
+  .motion strong { color:var(--text); font-weight:550; }
+  .motion button:hover, .looks button:hover { color:var(--accent); }
   .copy * { pointer-events:auto; }
   .pill { display:inline-block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); border:1px solid #5a4220; border-radius:99px; padding:3px 12px; }
   h1 { font-size:clamp(40px,6vw,76px); line-height:1.02; margin:.25em 0 .2em; font-weight:800; letter-spacing:-.02em; }
@@ -175,13 +202,17 @@ const phases = [
     .stats { grid-template-columns:repeat(3,1fr); } .cards { grid-template-columns:1fr; } .built { grid-template-columns:1fr 1fr; }
     .phases { grid-template-columns:repeat(4,1fr); } .copy { top:11vh; left:20px; right:20px; } nav.top { gap:14px; padding:12px 16px; overflow-x:auto; }
     .hero { height:auto; min-height:0; padding-top:64px; display:flex; flex-direction:column; }
-    .copy { position:static; margin:0 20px; order:0; }
-    .viewer { position:relative; inset:auto; height:clamp(310px,46vh,500px); order:1; background:radial-gradient(ellipse at center, #273442, transparent 70%); }
+    .copy { position:static; width:auto; transform:none; margin:0 20px; order:0; }
+    .copy h1 br { display:none; }
+    .copy h1 { font-size:clamp(30px,8vw,48px); }
+    .copy p { font-size:16px; margin:12px 0; }
+    .cta, .motion:not([hidden]) { margin-top:12px; }
+    .viewer { position:relative; inset:auto; height:clamp(300px,43svh,500px); order:1; background:radial-gradient(ellipse at center, #273442, transparent 70%); }
     .poster { left:50%; width:100%; height:100%; }
     .vmsg { bottom:0; right:0; }
     .looks, .explore, .stats { position:static; transform:none; }
     .looks { order:2; flex-wrap:wrap; justify-content:center; align-self:center; border-radius:16px; }
-    .looks button { padding:6px 9px; }
+    .looks button { padding:9px 7px; }
     .explore { order:3; white-space:normal; text-align:center; margin:8px 12px 16px; }
     .stats { order:4; }
   }
@@ -191,7 +222,7 @@ const phases = [
     nav.top .sp { display:none; }
     .hero { padding-top:14px; }
     .cta { gap:8px; }
-    .cta a { padding:9px 12px; }
+    .cta a { padding:9px; font-size:14px; }
   }
 </style>
 </body>

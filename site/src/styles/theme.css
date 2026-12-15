@@ -19,3 +19,75 @@
   --sl-color-accent: #a55a00;
   --sl-color-accent-high: #4d2a00;
 }
+
+/* Compact jumps to the comparison clips, in the same order as the gallery. */
+.skill-index {
+  font-size: var(--sl-text-sm);
+  border-bottom: 1px solid var(--sl-color-hairline-light);
+}
+.skill-index > div {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  align-items: baseline;
+  padding-block: 0.55rem;
+  border-top: 1px solid var(--sl-color-hairline-light);
+}
+.skill-index b { color: var(--sl-color-white); }
+.skill-index > div > div { display: flex; flex-wrap: wrap; column-gap: 1rem; }
+.skill-index a {
+  display: inline-block;
+  padding-block: 0.3rem;
+  color: var(--sl-color-text-accent);
+  text-underline-offset: 0.2em;
+}
+.skill-index a:hover { color: var(--sl-color-white); }
+.skill-name:target {
+  color: var(--sl-color-accent-high);
+  background: var(--sl-color-accent-low);
+  outline: 0.2em solid var(--sl-color-accent-low);
+  border-radius: 0.2em;
+}
+@media (max-width: 40rem) {
+  .skill-index > div { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+  .skill-index a { padding-block: 0.65rem; }
+}
+
+/* Every preview links to the full-size file. In reduced motion mode the
+   picture is static, so show the action that opens the original animation. */
+.sl-markdown-content .doc-figure { display: block; width: fit-content; max-width: 100%; }
+.doc-figure img { border-radius: 0.375rem; }
+.doc-figure:hover img { outline: 2px solid var(--sl-color-accent); }
+.doc-figure > span { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .doc-figure > span { display: inline-block; font-size: var(--sl-text-sm); }
+}
+
+/* Keep the first column of wide measurements visible when scrolling.
+   Limit these rules to prose. The model controls have their own tables. */
+.sl-markdown-content table:not(:where(.not-content *)) {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--sl-text-sm);
+  line-height: 1.55;
+}
+.sl-markdown-content table:not(:where(.not-content *)) :is(th, td) {
+  vertical-align: top;
+  padding-inline: 0.65rem;
+}
+.sl-markdown-content table:has(th:nth-child(5)):not(:where(.not-content *)) :is(th, td) {
+  min-inline-size: 5.5rem;
+}
+.sl-markdown-content table:has(th:nth-child(5)):not(:where(.not-content *)) :is(th, td):first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  max-inline-size: min(12rem, 32vw);
+  background: var(--sl-color-bg);
+  overflow-wrap: anywhere;
+  border-inline-end: 1px solid var(--sl-color-hairline-light);
+}
+.sl-markdown-content table:has(.doc-figure) {
+  display: table;
+  table-layout: fixed;
+  width: 100%;
+}

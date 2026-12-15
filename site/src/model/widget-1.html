@@ -1,4 +1,4 @@
-<div class="pg">
+<div class="pg" id="view=wiring">
 <div class="controls">
 <div class="tabs" role="tablist">
 <button class="on" data-tab="layers">Layers</button><button data-tab="assembly">Assembly</button><button data-tab="skills">Skills</button><button data-tab="joints">Joints</button>
@@ -8,6 +8,7 @@
 <div class="presets">
 <button data-view="bare">Bare robot</button><button data-view="shells">With shells</button>
 <button data-view="xact">X-ray: servos</button><button data-view="xelec">X-ray: electronics</button>
+<button data-view="wiring">X-ray wiring</button><button data-view="onlywires">Wiring only</button>
 <button data-view="made">Printed vs bought</button><button data-view="buy">Only bought parts</button>
 </div>
 <h4>Layers <span style="text-transform:none;letter-spacing:0">(tick to show, click a name to X-ray it)</span></h4>
@@ -47,11 +48,20 @@
 </div>
 </div>
 <div class="preview">
+<div class="wirebar">
+<label for="wire-filter">Wiring</label>
+<select id="wire-filter" aria-label="Wiring filter">
+<option value="all">All routes</option>
+<option value="off">Hide wiring</option>
+</select>
+<output id="wire-count" for="wire-filter"></output>
+</div>
 <div class="viewer" id="viewer">
-<div class="vbar"><button id="vFront">Front</button><button id="vSide">Side</button><button id="vBack">Back</button><button id="vIso">3/4</button></div>
+<div class="vbar"><button id="vFront">Front</button><button id="vSide">Side</button><button id="vBack">Back</button><button id="vRear">Rear ¾</button><button id="vIso">Front ¾</button></div>
 <div class="vmsg" id="vmsg">Loading the 3-D model…</div>
 <div class="vinfo" hidden="" id="vinfo"></div>
 </div>
+<div class="legend" id="wire-legend"></div>
 <div class="readouts" id="readouts">
 <div class="ro" id="r_mass"><div class="k">Parts shown</div><div class="v">–</div></div>
 <div class="ro" id="r_com"><div class="k">Centre of mass height</div><div class="v">–</div></div>
@@ -59,7 +69,7 @@
 <div class="ro" id="r_worst"><div class="k">Hardest-working motor</div><div class="v">–</div></div>
 </div>
 <div class="legend" id="legend"></div>
-<p class="hint" style="font-size:12.5px;color:var(--muted);margin:8px 0 0"><b>How to use the picture:</b> drag to orbit, right-drag (or two fingers) to pan, scroll or pinch to zoom. Click any part to see what it is, what it is made of and what it weighs.</p>
+<p class="hint">Drag to orbit, right-drag to pan, scroll or pinch to zoom. Select a part or cable to inspect it. Wiring follows the joints approximately.</p>
 <div class="tablewrap" id="loadwrap"></div>
 </div>
 </div>

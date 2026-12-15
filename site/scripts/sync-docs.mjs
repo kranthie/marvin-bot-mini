@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = path.resolve(SITE, '..');
@@ -38,7 +39,7 @@ const PAGES = {
   'bom/README.md': { slug: 'build/bom', title: 'Bill of materials' },
   'docs/safety.md': { slug: 'build/safety' },
   'docs/assembly.md': { slug: 'build/assembly' },
-  'electrical/README.md': { slug: 'build/power', title: 'Power wiring' },
+  'electrical/README.md': { slug: 'build/power' },
   'CONTRIBUTING.md': { slug: 'project/contributing' },
   'ACKNOWLEDGMENTS.md': { slug: 'project/acknowledgments' },
   'SECURITY.md': { slug: 'project/security' },
@@ -51,6 +52,7 @@ const ALERTS = { NOTE: 'note', TIP: 'tip', IMPORTANT: 'note', WARNING: 'caution'
 const pageUrl = (slug, hash = '') => `${BASE}/${slug}/${hash}`;
 
 function rewriteLink(target, fromFile) {
+  if (target.startsWith(`https://kranthie.github.io${BASE}/`)) return target.slice('https://kranthie.github.io'.length);
   if (/^([a-z]+:|#|\/\/)/i.test(target)) return target; // absolute URL, anchor or protocol-relative
   const [p, hash = ''] = target.split('#');
   const anchor = hash ? `#${hash}` : '';
@@ -66,16 +68,75 @@ function rewriteLink(target, fromFile) {
   return `${GITHUB}/${isDir ? 'tree' : 'blob'}/main/${rel}${anchor}`;
 }
 
-// Animated WebP stores its canvas dimensions (minus one) in the VP8X chunk header.
-// Reserve that space so a phone can load just the clips near the reader.
-function skillImage(src, alt, title) {
-  const bytes = fs.readFileSync(path.join(SITE, 'public', src.slice(BASE.length)));
-  const size = bytes.toString('ascii', 12, 16) === 'VP8X'
-    ? ` width="${bytes.readUIntLE(24, 3) + 1}" height="${bytes.readUIntLE(27, 3) + 1}"` : '';
-  const escape = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+const escape = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+const previews = new Map();
+
+// The source image stays available at full resolution. Animated WebPs get a
+// still preview for readers who prefer reduced motion, with no client script.
+async function preview(src) {
+  const file = path.join(SITE, 'public', src.slice(BASE.length));
+  const { width, height, pages = 1 } = await sharp(file).metadata();
+  const suffix = '.preview.webp';
+  await sharp(file, { page: Math.floor(pages / 2) })
+    .resize({ width: 1600, withoutEnlargement: true })
+    .webp({ quality: 90 })
+    .toFile(file + suffix);
+  return { width, height, animated: pages > 1, still: src + suffix };
+}
+
+async function docImage(src, alt, title) {
+  if (!previews.has(src)) previews.set(src, preview(src));
+  const { width, height, animated, still } = await previews.get(src);
   const tooltip = title ? ` title="${escape(title.trim().slice(1, -1))}"` : '';
-  const img = `<img src="${escape(src)}" alt="${escape(alt)}"${tooltip}${size} loading="lazy" decoding="async">`;
-  return `<a href="${escape(src)}">${img}</a>`;
+  const img = `<img src="${escape(animated ? src : still)}" alt="${escape(alt)}"${tooltip} width="${width}" height="${height}" loading="lazy" decoding="async">`;
+  const content = animated
+    ? `<picture><source media="(prefers-reduced-motion: reduce)" srcset="${escape(still)}">${img}</picture><span>Open animation</span>`
+    : img;
+  return `<a class="doc-figure" href="${escape(src)}">${content}</a>`;
+}
+
+async function rewriteMarkdown(md, src) {
+  const out = [];
+  for (const [i, chunk] of md.split(/(^```[\s\S]*?^```)/m).entries()) {
+    if (i % 2) {
+      out.push(chunk);
+      continue;
+    }
+    let start = 0;
+    for (const match of chunk.matchAll(/(!?)\[([^\]]*)\]\(([^)\s]+)(\s+"[^"]*")?\)/g)) {
+      const [raw, bang, text, url, title = ''] = match;
+      const target = rewriteLink(url, src);
+      out.push(chunk.slice(start, match.index));
+      if (bang && target.startsWith(`${BASE}/repo-media/`) && /\.(png|webp)$/i.test(target)) {
+        out.push(docImage(target, text, title));
+      } else {
+        out.push(`${bang}[${text}](${target}${title})`);
+      }
+      start = match.index + raw.length;
+    }
+    out.push(chunk.slice(start));
+  }
+  return (await Promise.all(out)).join('');
+}
+
+// Keep the order, groups and labels from the Markdown gallery. Derive the
+// fragments from filenames so controller metrics can change without breaking links.
+function indexSkills(md) {
+  const sections = md.split(/(?=^## )/m);
+  const groups = [];
+  const caption = /^\*\*([^*\n]+)\*\*(?=[^\n]*\n\s*!\[[^\]]*\]\(media\/skills\/([\w-]+)\.webp\))/gm;
+  for (let i = 1; i < sections.length; i++) {
+    const heading = sections[i].split('\n', 1)[0].slice(3);
+    const links = [];
+    sections[i] = sections[i].replace(caption, (_, label, file) => {
+      const id = 'skill-' + file.replaceAll('_', '-');
+      links.push(`<a href="#${id}">${escape(label)}</a>`);
+      return `<strong class="skill-name" id="${id}">${escape(label)}</strong>`;
+    });
+    if (links.length) groups.push(`<div><b>${escape(heading)}</b><div>${links.join(' ')}</div></div>`);
+  }
+  sections[0] += `## Skill index\n\n<nav aria-label="Jump to a skill" class="skill-index not-content">${groups.join('')}</nav>\n\n`;
+  return sections.join('');
 }
 
 function convertAlerts(md) {
@@ -97,7 +158,7 @@ function plain(s) {
 
 const yaml = (s) => JSON.stringify(s); // a JSON string is a valid YAML scalar
 
-function sync() {
+async function sync() {
   fs.rmSync(MEDIA, { recursive: true, force: true });
   const written = [];
   for (const [src, { slug, title }] of Object.entries(PAGES)) {
@@ -113,21 +174,11 @@ function sync() {
     // status badges belong on GitHub; on the site they would stack up as separate images
     md = md.replace(/^\[?!\[[^\n]*(?:badge\.svg|shields\.io)[^\n]*\n/gm, '');
     md = convertAlerts(md);
-    // Markdown links and images, outside code blocks
-    md = md
-      .split(/(^```[\s\S]*?^```)/m)
-      .map((chunk, i) =>
-        i % 2
-          ? chunk
-          : chunk.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)(\s+"[^"]*")?\)/g, (m, bang, text, url, t = '') => {
-              const target = rewriteLink(url, src);
-              if (bang && target.startsWith(`${BASE}/repo-media/docs/media/skills/`) && target.endsWith('.webp')) {
-                return skillImage(target, text, t);
-              }
-              return `${bang}[${text}](${target}${t})`;
-            }),
-      )
-      .join('');
+    if (slug === 'simulation/skills') md = indexSkills(md);
+    md = await rewriteMarkdown(md, src);
+    const wiring = `[Trace the cable routes in the 3-D model](${pageUrl('model', '#view=wiring')}).`;
+    if (slug === 'build/assembly') md = md.replace(/^## Wiring$/m, `$&\n\n${wiring}`);
+    if (slug === 'build/power') md = md.replace(/^```text/m, `${wiring}\n\n$&`);
     const firstPara = md.split(/\n\s*\n/).map(plain).find((p) => p.length > 40 && !p.startsWith('|')) || pageTitle;
     const description = firstPara.length > 200 ? `${firstPara.slice(0, 197).replace(/\s+\S*$/, '')}…` : firstPara;
     const front = [
@@ -153,4 +204,4 @@ function sync() {
   console.log(`synced ${written.length} pages`);
 }
 
-sync();
+await sync();

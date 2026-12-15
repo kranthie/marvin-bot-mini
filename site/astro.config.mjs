@@ -22,7 +22,8 @@ export default defineConfig({
       logo: { src: './src/assets/logo.svg', replacesTitle: false },
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: repo }],
-      editLink: { baseUrl: `${repo}/edit/main/` },
+      // Synced docs set their own editUrl. Native pages live under site/.
+      editLink: { baseUrl: `${repo}/edit/main/site/` },
       lastUpdated: false,
       // link previews: the social card on every page
       head: [
@@ -35,15 +36,15 @@ export default defineConfig({
       sidebar: [
         {
           label: 'Start here',
-          items: [{ label: 'Home', link: '/' }, 'overview', 'getting-started', 'model', 'plan', 'roadmap', 'requirements', 'glossary'],
+          items: [{ label: 'Home', link: '/' }, 'overview', 'getting-started', 'model'],
         },
-        { label: 'Design', items: ['reframe', 'decisions'] },
-        { label: 'Simulation', items: ['simulation/isaac-lab', 'simulation/motion-tracking', 'simulation/skills', 'simulation/precision', 'simulation/assist-training'] },
-        { label: 'Build', items: ['build/bom', 'build/readiness', 'build/fit-kit', 'build/assembly', 'build/power', 'build/safety'] },
-        { label: 'Learn', items: ['tutorials'] },
+        { label: 'Design', items: ['reframe', 'requirements', 'decisions'] },
+        { label: 'Simulation', items: ['simulation/skills', 'simulation/precision', 'simulation/motion-tracking', 'simulation/assist-training', 'simulation/isaac-lab'] },
+        { label: 'Build', items: ['build/readiness', 'build/safety', 'build/bom', 'build/fit-kit', 'build/assembly', 'build/power'] },
+        { label: 'Learn', items: ['tutorials', 'glossary'] },
         {
           label: 'Project',
-          items: ['project/contributing', 'project/acknowledgments', 'project/security', 'project/code-of-conduct', 'project/licences'],
+          items: ['plan', 'roadmap', 'project/contributing', 'project/acknowledgments', 'project/security', 'project/code-of-conduct', 'project/licences'],
         },
       ],
     }),

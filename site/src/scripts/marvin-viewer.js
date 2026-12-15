@@ -1,10 +1,10 @@
-// A light Marvin Bot Mini viewer for the home page (Marvin Bot's): the generated model at its stance, orbit controls,
-// slow auto-rotation, a few looks (finished, bare, X-ray motors, X-ray electronics) and an idle
-// animation. Needs window.MARVIN_MODEL (or opts.model: Lite's is window.MARVIN_MODEL_LITE),
-// written by site/scripts/build_model.py.
+// Home viewer with orbit controls, X-ray views and a scripted motion loop.
+// Uses window.MARVIN_MODEL from site/scripts/build_model.py or opts.model.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { codeColour, decodeBin, partGeometry, partMaterial, setupLighting, shadowFloor } from './marvin-render.js';
+import { createWiring } from './marvin-wiring.js';
+import { showcase } from './marvin-showcase.js';
+import { codeColour, decodeBin, partGeometry, partMaterial, renderOnDemand, setOpacity, setupLighting, shadowFloor } from './marvin-render.js';
 
 export function mountMarvin(host, opts = {}) {
   const M = opts.model || window.MARVIN_MODEL;
@@ -20,7 +20,7 @@ export function mountMarvin(host, opts = {}) {
   const scene = new THREE.Scene(); if (o.bg) scene.background = new THREE.Color(o.bg);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.02, 50); camera.up.set(0, 0, 1);
   const controls = new OrbitControls(camera, renderer.domElement); controls.target.set(0, 0, o.target); controls.enableDamping = true;
-  controls.autoRotate = o.rotate; controls.autoRotateSpeed = 0.8; controls.enableZoom = o.zoom !== false;
+  controls.autoRotate = o.rotate && !o.paused; controls.autoRotateSpeed = 0.8; controls.enableZoom = o.zoom !== false;
   setupLighting(renderer, scene); scene.add(shadowFloor());
   if (o.grid !== false) { const g = new THREE.GridHelper(2.4, 24, 0x2a3340, 0x1b222b); g.rotation.x = Math.PI / 2; g.material.transparent = true; g.material.opacity = 0.6; scene.add(g); }
 
@@ -48,18 +48,21 @@ export function mountMarvin(host, opts = {}) {
   pose({}); base.position.set(0, 0, M.pelvis_height); scene.updateMatrixWorld(true);
   if (!lite) { const sole = new THREE.Vector3(...M.sole).applyMatrix4(linkG.left_foot_link.matrixWorld).z; base.position.z -= sole; }
 
-  const XR = {motors:['actuator'], electronics:['electronics', 'sensors', 'compute', 'battery']};
+  const wiring = createWiring(M.wiring, linkG);
+  for (const wire of wiring.meshes) scene.add(wire);
+  const XR = {motors:['actuator'], electronics:['electronics', 'sensors', 'compute', 'battery'], wiring:[]};
   function setLook(look) {
     o.look = look;
+    wiring.show({visible: look !== 'motors', highlight: look === 'wiring' || look === 'electronics'});
     for (const m of meshes) {
       const p = m.userData.p, mat = m.material;
       m.visible = p.cat !== 'cover' || look === 'shells'; m.castShadow = !(XR[look] && !XR[look].includes(p.cat));
       const focus = XR[look] && XR[look].includes(p.cat), fade = XR[look] && !focus;
-      mat.color.copy(focus && look === 'motors' ? m.userData.code : m.userData.real); mat.opacity = fade ? 0.08 : 1; mat.transparent = Boolean(fade); mat.depthWrite = !fade;
+      mat.color.copy(focus && look === 'motors' ? m.userData.code : m.userData.real);
+      setOpacity(mat, fade ? 0.10 : 1);
       mat.emissive.setHex(focus ? 0x2a1d05 : 0);
     }
   }
-  setLook(o.look);
   const ANIM = {
     idle:t => ({neck_yaw:20 * Math.sin(t * 0.5), neck_pitch:5 * Math.sin(t * 0.8), waist_yaw:8 * Math.sin(t * 0.35),
       ...(lite ? {column_lift:0.2 + 0.18 * Math.sin(t * 0.25)} : {})}),
@@ -69,14 +72,38 @@ export function mountMarvin(host, opts = {}) {
   const views = {front:[1, 0, 0.1], iso:[0.85, -0.7, 0.3], side:[0, 1, 0.1]};
   const setCam = v => { const d = views[v] || views.iso, k = o.dist; camera.position.set(d[0] * k, d[1] * k, o.target + d[2] * k); controls.update(); };
   setCam(o.camera);
-  const resize = () => { const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  const resize = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h;
     if (o.offsetX && w > 860) camera.setViewOffset(w, h, -w * o.offsetX, 0, w, h); else camera.clearViewOffset(); camera.updateProjectionMatrix(); };
-  new ResizeObserver(resize).observe(host); resize();
-  const t0 = performance.now();
-  let alive = true;
-  (function frame(now) { if (!alive) return; pose(ANIM[o.animate]((now - t0) / 1000)); controls.update(); renderer.render(scene, camera); requestAnimationFrame(frame); })(t0);
-  renderer.domElement.addEventListener('pointerdown', () => { controls.autoRotate = false; });
-  const destroy = () => { alive = false; controls.dispose(); renderer.dispose(); renderer.domElement.remove();
+  const groundedZ = base.position.z;
+  let motion = !o.paused && (o.rotate || o.animate !== 'none'), time = 0, skill;
+  function frame(now, dt) {
+    if (motion) time += Math.min(0.2, dt);
+    if (o.animate === 'showcase') {
+      const {q, offset, label} = showcase(time, M);
+      pose(q);
+      base.position.set(...offset);
+      base.position.z += groundedZ;
+      if (label !== skill) { skill = label; o.onSkill?.(label); }
+    } else {
+      base.position.set(0, 0, groundedZ);
+      pose(ANIM[o.animate](time));
+    }
+    wiring.update();
+    renderer.render(scene, camera);
+    return motion;
+  }
+  setLook(o.look);
+  const loop = renderOnDemand(host, controls, resize, frame);
+  function setMotion(active) {
+    motion = active;
+    controls.autoRotate = active && o.rotate;
+    if (active && o.animate === 'none') o.animate = 'idle';
+    o.onMotionChange?.(active);
+    loop.request();
+  }
+  renderer.domElement.addEventListener('pointerdown', () => setMotion(false));
+  const destroy = () => { loop.dispose(); controls.dispose(); renderer.dispose(); renderer.domElement.remove();
     scene.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); };
-  return {setLook, setAnim:a => { o.animate = a; }, setCam, destroy};
+  return {setLook:look => { setLook(look); loop.request(); }, setMotion, setAnim:a => { o.animate = a; loop.request(); }, setCam, destroy};
 }

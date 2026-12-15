@@ -6,7 +6,7 @@
   "license": "Apache-2.0",
   "engines": { "node": ">=22.22.0" },
   "scripts": {
-    "test": "node --test scripts/model.test.mjs",
+    "test": "node --test scripts/*.test.mjs",
     "sync": "node scripts/sync-docs.mjs",
     "dev": "npm run sync && astro dev",
     "build": "npm run sync && astro build",
