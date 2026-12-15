@@ -219,6 +219,8 @@ uses the same assumed yield strength for both rigid filaments.
 | Black frame part | Nominal mesh | Load case | Modeled factor |
 |---|---:|---|---:|
 | Open pelvis | 2.5 mm | Landing, 4.213 kg robot | 2.8 |
+| Torso with strap clearance | 3 / 2.5 mm | Shoulder pitch torque | 2.62 / 2.66 |
+| Shoulder bracket | 1.5–2.2 mm | Roll torque or hand load | 4.5–5.73 |
 | Shoulder yoke | 1.8 mm | Catching a fall, 4.3 kg robot | 2.96 |
 | Forearm | 1.8 mm | Wrist torque | 4.62 |
 | Fixed finger and palm | 1.5 mm | Blocked grip at full stall | 2.99 |
@@ -236,10 +238,30 @@ limits each gripper to 60% of nominal torque and no-load speed (1.764 N·m and
 must be checked separately. The grip check excludes off-centre contact,
 an open jaw under load, a full battery at 12.6 V and sustained grip.
 
-Independent meshes give slightly different local peaks. One shoulder bracket
-mesh produced an extreme unsmoothed peak that did not recur on two remeshes
-(about 10 MPa). Resolve that discrepancy and repeat the torso analysis with
-the current strap slots, material and measured mass before relying on the frame.
+**Torso.** The black PAHT-CF torso with the current strap slots reached 9.55 and
+9.39 MPa smoothed under shoulder pitch torque on independent 3 and 2.5 mm meshes.
+The governing point was on the lower front rim in both runs. A separate 3 mm run
+under neck yaw load produced a **25.18 MPa local peak** at a screw tab on the left
+shoulder sleeve. There is only 0.11 mm of relief beside that edge. The local peak
+in the same area fell to 8.68 and 12.35 MPa on the two detailed reruns. Their largest
+unsmoothed neck-load stresses anywhere outside the load and support patches were
+14.95 and 16.41 MPa. Inspect the tab, the relief and the neck mount on the print.
+The lower repeat values do not establish the strength of that corner.
+
+**Shoulder bracket.** Four usable meshes gave local peaks of 8.87–10.82 MPa. An
+earlier 164,704 MPa result could not be reproduced. Its volume mesh was unavailable.
+One new mesh contained 109 nearly flat tetrahedra. Another concentrated so many
+elements in one small area that smoothing would have needed about 8.94 billion
+neighbour pairs. These failures demonstrate a meshing problem but cannot establish
+the cause of the historical value. The 1.5 mm check had the lowest modeled factor.
+Treat this range as mesh sensitivity and verify the printed joint under load.
+
+The solver rejects collapsed tetrahedra and invalid results. It also rejects smoothing
+requests above 100 million neighbour pairs before allocating the cache. Remesh a
+rejected part before interpreting its stresses. Use `--where` to see raw peak locations
+for every case. A local peak at or above assumed yield produces a warning even if
+the smoothed factor passes the project threshold. All these loads use estimates.
+Repeat with measured mass and material data.
 
 ### Earlier prototype results
 
@@ -278,7 +300,7 @@ tools/check_all.sh
 python -m cad.check_thigh_clearance --sweep --installed --min-gap-mm 2
 python -m cad.harness
 python sim/mujoco/check_torques.py --case deep-squat --covers
-MUJOCO_GL=egl python tools/render_robot.py --case deep-squat
+MUJOCO_GL=egl python tools/render_robot.py --case deep-squat --out-dir outputs/renders
 ```
 
 The exports go to `outputs/reframe/stl/` and `outputs/reframe/reframe.xlsx`. There are
@@ -286,6 +308,20 @@ The exports go to `outputs/reframe/stl/` and `outputs/reframe/reframe.xlsx`. The
 shared simulation meshes, so rerun it after switching between frame revisions.
 Keep the committed harness for this version. If the layout changes, review the new
 `python -m cad.wiring` route against the [wiring notes](assembly.md#wiring) before rebuilding.
+
+The MuJoCo preview and assembly guide default to `outputs/renders/`. Use
+`--out-dir docs/media` only for the particular case or guide you intend to publish.
+For the four torque clips and the walking replay, stage the scenes separately from
+the [skill gallery](../sim/motion/README.md). With the calibrated walking export in
+`$WALK`, run these commands in the repository environment, then render in Isaac Lab.
+
+```sh
+python tools/render_robot.py --scene outputs/moves --two-colour \
+  --case squat --case crouch-rise --case sit-up --case push-up
+python sim/mujoco/check_policy.py "$WALK" --covers --two-colour --scene outputs/moves/flat_walk.npz
+# In the Isaac Lab environment
+python tools/render_isaac.py outputs/moves outputs/renders --batch --size 512x384 --scale 1 --spp 96
+```
 
 ### Studio renders
 
@@ -313,6 +349,8 @@ With local motion clips, the walking export and the optional FEA dependencies, e
 ```sh
 python -m cad.check_thigh_clearance --installed --min-gap-mm 2 "$CLIPS"/*_retargeted.npz
 python sim/mujoco/check_policy.py "$WALK" --all-directions --covers --voltage 10.5 --delay-ms 20 --fast 0.3
+python -m cad.fea --link torso_link --size 3 --where --check
+python -m cad.fea --link left_shoulder_pitch_link --size 1.5 --where --check
 python -m cad.fea --link left_jaw_link --size 1.5 --where --check
 python -m cad.fea --link left_jaw_link --size 1.25 --where --check
 python -m cad.fea --link pelvis --size 2.5 --where --check

@@ -31,7 +31,8 @@ validation. The [plan](plan.md) describes each phase and its pass checks.
 - [x] Update the frame, covers, harness, print list and both URDFs for the [existing kit](reframe.md#same-purchase-list). The hip joints and pelvis stay exposed.
 - [x] Check thigh clearance with the servos installed and replay the existing walking and motion policies in MuJoCo. See the [motion tests](reframe.md#motion-tests) for the limits of those checks.
 - [ ] [Dry-fit one knee](reframe.md#what-to-prototype-first), then the hip, waist and electronics bay. Measure the printed mass and check the plugs, wire loops and tool access.
-- [ ] Resolve the shoulder bracket stress discrepancy and repeat the [torso analysis](reframe.md#structural-screening). Verify the neck and gripper limits on the bench.
+- [x] Repeat the [torso and shoulder analysis](reframe.md#structural-screening) with mesh checks. The earlier extreme shoulder peak remains unverified.
+- [ ] Inspect the shoulder screw tab and neck mount, test the printed joints under load, and verify neck and gripper limits on the bench.
 - [ ] Check cooling under the covers and verify the camera view.
 - [ ] Rebuild the tracking targets for the new waist position. Check contact labels, torque and pelvis depth through the squat and pick-up as well as the [whole skill library](../sim/motion/README.md#inspecting-tracking-frame-by-frame).
 

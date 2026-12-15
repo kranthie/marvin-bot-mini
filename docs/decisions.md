@@ -2,6 +2,16 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-15 — Check the mesh and report local stress separately
+
+Keep the original smoothed-stress criterion so the frame revisions can be compared.
+An invalid volume mesh or an unfinished load case must fail the analysis. One
+shoulder mesh generated 109 nearly flat tetrahedra and a second would have required
+billions of smoothing pairs. Report each load’s raw peak on request and flag any
+peak reaching assumed yield even when smoothing gives a passing factor. The
+[torso screw tab and shoulder checks](reframe.md#structural-screening) show why both
+measurements matter.
+
 ## 2026-12-15 — Make Reframe the default and leave the hips open
 
 Keep the white torso and limb covers, recessed visor, black load-bearing frame and

@@ -18,11 +18,13 @@ size (the raw peak is listed as "corner"), leaving out the elements touching a p
 loaded (both are rigid in the model), and keeping them out of their neighbours' averages. The
 printed parts' yield is their strength between layers (25 MPa for nylon-carbon and PETG,
 conservative); the target safety factor is 2.2 (2, plus the mesh's 5-9% under-read in bending).
+Raw peaks reaching the assumed yield are flagged for local review in every load case.
 
 Usage:
   python -m cad.fea                  # every part, its worst stress and case
   python -m cad.fea --link left_thigh_link
-  python -m cad.fea --check          # exit 1 if any part is below the target
+  python -m cad.fea --where          # raw peak for each case and smoothed peak for the worst
+  python -m cad.fea --check          # fail on missing results or factors below target
 
 Needs: pip install -e ".[cad,fea]"
 """
@@ -34,14 +36,20 @@ import os
 import sys
 import tempfile
 from dataclasses import dataclass
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
 
 E_MPA = {"pa_cf": 6000.0, "petg": 2100.0, "tpu": 50.0, "petg_black": 2100.0}
 NU = {"pa_cf": 0.35, "petg": 0.38, "tpu": 0.45, "petg_black": 0.38}
-# printed nylon-carbon and PETG: their strength between layers, the weak direction (25-40 MPa
-# in published tests for nylon-carbon; about half PETG's 50 MPa bulk yield)
+# The smoothing search materializes Python lists of indices, roughly 36 bytes per
+# neighbour before filtering on depth. One pathological remesh needed 8.9 billion.
+MAX_SMOOTH_PAIRS = 100_000_000
+
+
+class AnalysisError(RuntimeError):
+    """The mesh or numerical result cannot support a stress assessment."""
 
 
 @dataclass
@@ -97,10 +105,29 @@ def mesh_solid(solid, size: float):
             nodes, tets = tetrahedralize(v, f, edge_length_abs=size, epsilon=5e-4, quiet=True)
         finally:
             os.chdir(here)
+    return nodes, _oriented_tets(nodes, tets)
+
+
+def _oriented_tets(nodes: np.ndarray, tets: np.ndarray) -> np.ndarray:
+    """Reject collapsed elements before assembly and give all tetrahedra positive orientation."""
+    if not len(tets) or not np.isfinite(nodes).all():
+        raise AnalysisError("empty mesh or non-finite coordinates")
     p = nodes[tets]
     vol = np.einsum("ij,ij->i", np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), p[:, 3] - p[:, 0])
-    tets = np.where((vol < 0)[:, None], tets[:, [0, 2, 1, 3]], tets)  # positive orientation
-    return nodes, tets
+    # Compare six times the volume with the longest edge cubed. The ratio is independent
+    # of node order and units. A tiny well-shaped element is fine, a flat sliver is not.
+    longest_sq = np.zeros(len(tets))
+    for i, j in combinations(range(4), 2):
+        d = p[:, i] - p[:, j]
+        np.maximum(longest_sq, np.einsum("ij,ij->i", d, d), out=longest_sq)
+    bad = ~np.isfinite(vol) | (np.abs(vol) <= np.sqrt(np.finfo(float).eps) * longest_sq**1.5)
+    if bad.any():
+        idx = np.flatnonzero(bad)[0]
+        raise AnalysisError(
+            f"{bad.sum()} degenerate tetrahedra, first at element {idx} "
+            f"near {p[idx].mean(axis=0)} mm. Remesh before assessing stress."
+        )
+    return np.where((vol < 0)[:, None], tets[:, [0, 2, 1, 3]], tets)
 
 
 class Model:
@@ -252,9 +279,14 @@ class Model:
         a patch, held or loaded (any corner on it): both are perfectly rigid here, so the stress
         at their edges is the model's and grows with every refinement. They are left out of the
         report and of their neighbours' smoothing (Marvin Bot Zero's cad/fea.py)."""
+        if not np.isfinite(u).all():
+            raise AnalysisError("non-finite displacement")
+        raw = self._von_mises(u)
+        if not np.isfinite(raw).all():
+            raise AnalysisError("non-finite von Mises stress")
         on = np.unique(self.mesh.facets[:, self.facets[pmask]])
         near = np.isin(self.mesh.t[:4], on).any(axis=0)
-        return self.smooth(self._von_mises(u), skip=near), near
+        return self.smooth(raw, skip=near), near
 
     @staticmethod
     def _direct(a, rhs):
@@ -282,7 +314,14 @@ class Model:
         if not hasattr(self, "_nbr"):
             depth = cKDTree(self.fc).query(c)[0]
             vol = self.volumes()
-            nbr = cKDTree(c).query_ball_point(c, radius)
+            tree = cKDTree(c)
+            pairs = tree.count_neighbors(tree, radius)
+            if pairs > MAX_SMOOTH_PAIRS:
+                raise AnalysisError(
+                    f"{pairs:,} smoothing neighbours exceed the cache limit "
+                    f"({MAX_SMOOTH_PAIRS:,}). Check for clustered elements or remesh coarser."
+                )
+            nbr = tree.query_ball_point(c, radius)
             self._nbr = [
                 (np.asarray(n)[np.abs(depth[n] - depth[i]) < depth_tol]) for i, n in enumerate(nbr)
             ]
@@ -465,6 +504,7 @@ def check(name: str, group: list, todo: list, args) -> float:
         return worst_sf
     model = Model(group, size=args.size)
     own = model.owner
+    centres = model.centroids()
     patches: dict = {}
     for p in group:
         for i in p.extra.get("ifaces", []):
@@ -491,16 +531,44 @@ def check(name: str, group: list, todo: list, args) -> float:
         try:
             vm, near = model.solve(hp, lp, force, moment, about)
         except ValueError as e:
+            if args.check:
+                raise AnalysisError(f"{case} could not be solved ({e})") from e
             print(f"{name:30} {case}: skipped ({e})")
             continue
         for k, p in enumerate(group):
-            sel = (own == k) & ~near
-            if not sel.any():
-                continue
-            v, r = float(vm[sel].max()), float(model.raw[sel].max())
+            sel = np.flatnonzero((own == k) & ~near)
+            if not len(sel):
+                raise AnalysisError(f"{p.name} {case} has no elements outside the patches")
+            peak = sel[np.argmax(vm[sel])]
+            corner = sel[np.argmax(model.raw[sel])]
+            v, r = float(vm[peak]), float(model.raw[corner])
+            if not np.isfinite(v) or v <= 0:
+                raise AnalysisError(f"{p.name} {case} has invalid smoothed peak {v} MPa")
+            # A raw stress as large as Young's modulus implies order-one uniaxial strain.
+            # Smoothing can hide such a result in a tiny element. Treat the solve as invalid
+            # for this small-strain model, even when a different load governs the part.
+            local_yield = r >= YIELD_MPA[p.material]
+            if args.where or local_yield:
+                x, y, z = centres[corner]
+                detail = (
+                    f"{p.name} {case} raw {r:.2f} MPa at ({x:.2f}, {y:.2f}, {z:.2f}) mm "
+                    f"(element {corner})"
+                )
+                if r >= E_MPA[p.material]:
+                    vertices = model.mesh.p[:, model.mesh.t[:, corner]].T.tolist()
+                    raise AnalysisError(
+                        f"{detail} exceeds small-strain model limits. Remesh and check. "
+                        f"Element vertices in mm: {vertices}"
+                    )
+                if local_yield:
+                    print(
+                        f"Warning: {detail} reaches the assumed yield. Check this area locally.",
+                        file=sys.stderr,
+                    )
+                else:
+                    print(f"  {detail}")
             if v > worst.get(p.name, (0,))[0]:
-                at = model.centroids()[np.flatnonzero(sel)[np.argmax(vm[sel])]]
-                worst[p.name] = (v, case, r, at)
+                worst[p.name] = (v, case, r, centres[peak])
     for p in group:
         if p.name not in worst:
             continue
@@ -521,7 +589,9 @@ def main() -> int:
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--link", help="one link")
     ap.add_argument("--size", type=float, default=1.5, help="mesh size, mm")
-    ap.add_argument("--where", action="store_true", help="where each part's peak is (link frame)")
+    ap.add_argument(
+        "--where", action="store_true", help="raw and smoothed peak locations in link coordinates"
+    )
     args = ap.parse_args()
     mass, peak, joints, origin, parts = setup()
     print(f"robot {mass:.2f} kg with its shells; target SF {TARGET} on yield (smoothed von Mises)")
@@ -530,9 +600,15 @@ def main() -> int:
     for link, group in groups(parts).items():
         if args.link and args.link != link:
             continue
-        worst_sf = min(
-            worst_sf, check(link, group, cases(link, group, mass, peak, joints, origin), args)
-        )
+        try:
+            sf = check(link, group, cases(link, group, mass, peak, joints, origin), args)
+        except AnalysisError as exc:
+            print(f"{link} analysis invalid: {exc}", file=sys.stderr)
+            return 1
+        worst_sf = min(worst_sf, sf)
+    if args.check and not np.isfinite(worst_sf):
+        print("No stress results to check.", file=sys.stderr)
+        return 1
     if args.check and worst_sf < TARGET:
         return 1
     return 0
