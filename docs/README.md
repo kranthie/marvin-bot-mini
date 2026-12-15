@@ -7,6 +7,8 @@
 | Document | What it is |
 |---|---|
 | [reframe.md](reframe.md) | Current CAD, material estimates, simulation results and open checks |
+| [build-readiness.md](build-readiness.md) | What to dry-fit first, tool access, wiring and open hardware checks |
+| [assist-training.md](assist-training.md) | Training and testing an optional learned stance planner |
 | [plan.md](plan.md) | Phases, their pass checks and the repository's planned layout |
 | [roadmap.md](roadmap.md) | Where each phase stands and the open items |
 | [requirements.md](requirements.md) | What the robot must and should do |

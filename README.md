@@ -13,7 +13,9 @@ mass with covers is **4.213 kg**, about 87 g below the 4.3 kg limit.
 
 The [original purchase list](bom/bom.xlsx) is unchanged. For the current **print list**,
 use the local checklist or generate `outputs/reframe/reframe.xlsx` with `python -m cad.export`.
-Start with the [knee fit check](docs/reframe.md#what-to-prototype-first) before printing a full set.
+Start with an **unpowered knee fit check**. The [build audit](docs/build-readiness.md)
+found 24 fasteners where a straight driver meets the host print. Verify tool access,
+harness fit and power ratings before committing to the full build.
 
 **Start here:** this README, then [docs/plan.md](docs/plan.md) (phases), [docs/roadmap.md](docs/roadmap.md) (where things stand), [docs/decisions.md](docs/decisions.md) (why things are the way they are) and the [glossary](docs/README.md#glossary). To try it: `pip install -e ".[dev,sim,cad]" && tools/check_all.sh`.
 
@@ -75,6 +77,16 @@ All 30 stay upright. The [CAD replay check](docs/skills.md#hand-clearance-in-the
 found at least 6.35 mm between the selected hand and hip parts at nominal voltage.
 The manipulation clips use no objects or payloads. See the [motion tests](docs/reframe.md#will-the-existing-policies-work)
 and [training and rendering pipeline](sim/motion/README.md).
+
+### Lifting a free object
+
+In a separate [tabletop test](docs/skills.md#tabletop-pick-up), the right pincer
+lifted a 12 g block over 60 mm and held it for the last second in all eight trials.
+The stand and block are simulated props. The robot uses the original parts.
+
+| Whole robot | Pincer detail |
+|---|---|
+| ![Tabletop lift with the covered robot](docs/media/table-pickup.webp) | ![Fingers closing and lifting the orange block](docs/media/table-grasp.webp) |
 
 ### Walking and strength checks
 

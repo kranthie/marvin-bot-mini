@@ -38,8 +38,8 @@ export default defineConfig({
           items: [{ label: 'Home', link: '/' }, 'overview', 'getting-started', 'model', 'plan', 'roadmap', 'requirements', 'glossary'],
         },
         { label: 'Design', items: ['reframe', 'decisions'] },
-        { label: 'Simulation', items: ['simulation/isaac-lab', 'simulation/motion-tracking', 'simulation/skills'] },
-        { label: 'Build', items: ['build/bom', 'build/assembly', 'build/power', 'build/safety'] },
+        { label: 'Simulation', items: ['simulation/isaac-lab', 'simulation/motion-tracking', 'simulation/skills', 'simulation/assist-training'] },
+        { label: 'Build', items: ['build/bom', 'build/readiness', 'build/assembly', 'build/power', 'build/safety'] },
         { label: 'Learn', items: ['tutorials'] },
         {
           label: 'Project',

@@ -31,6 +31,8 @@ const PAGES = {
   'sim/isaaclab/README.md': { slug: 'simulation/isaac-lab', title: 'Walking in Isaac Lab' },
   'sim/motion/README.md': { slug: 'simulation/motion-tracking', title: 'Motion tracking pipeline' },
   'docs/skills.md': { slug: 'simulation/skills' },
+  'docs/assist-training.md': { slug: 'simulation/assist-training' },
+  'docs/build-readiness.md': { slug: 'build/readiness' },
   'bom/README.md': { slug: 'build/bom', title: 'Bill of materials' },
   'docs/safety.md': { slug: 'build/safety' },
   'docs/assembly.md': { slug: 'build/assembly' },

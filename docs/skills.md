@@ -10,7 +10,8 @@ Read the panels from left to right.
 2. **Robot target** applies the original Mini’s fitted joint angles and pelvis motion to Reframe.
 3. **Assisted replay** shows the 4.213 kg covered robot driven by delayed simulated servos.
    For 28 clips the original v8b policy supplies the commands. A two-foot stance controller
-   takes over for the squat and pick-up. All 30 clips use the hand clearance correction.
+   takes over for the squat and pick-up. All 30 clips use hand and foot clearance
+   corrections and ankle-roll braking.
 
 The panels share a clock and viewing direction. The human has its own framing and holds the
 first pose during any standing lead-in. The robots share a scale and a camera that follows
@@ -34,6 +35,48 @@ in place. The resulting horizontal pelvis difference peaks at 66 mm in squat and
 25 mm in pick-up. During the low part of the pick-up the left and right wrists
 average 19 and 29 mm from the fitted targets in world coordinates. The target
 keeps the grippers above the floor. These are unloaded motions with no grasp test.
+
+## Tabletop pick-up
+
+The right pincer closes on a **12 g free block** on a 364 mm stand. This separate
+scripted skill uses the covered robot, the existing pincer and a fixed reach. The
+servo controller receives ideal simulated pitch, pitch rate and encoder readings.
+It has no access to the block's actual pose. Gravity and contact forces alone move
+the block. The camera follows the same trial in both views.
+
+| Whole robot | Pincer detail |
+|---|---|
+| ![Reframe reaching, gripping and lifting](media/table-pickup.webp) | ![The two fingers close on a free block](media/table-grasp.webp) |
+
+Across eight trials, the minimum rise of the block’s center during the final
+second ranged from **61.8 to 62.4 mm**. Both pads carried at least 2.5 N during that interval. Peak
+joint RMS torque across the trials was 61.7% of rated or less. The smallest
+simulated gap to a hard print was 0.48 mm. That leaves little room for print
+error, backlash or an off-center grasp. This tests a 16 × 10 × 44 mm block in
+known locations. It establishes neither a payload rating nor floor pick-up.
+
+The suite includes nominal, low and high voltage with 10, 20 and 5 ms delay,
+four separate 1 mm horizontal offsets and a lower pad friction coefficient
+(0.50 instead of 0.85). The simulation checks both pad forces and both feet,
+unintended contacts, range, torque and sustained lift. The separate CAD test checks
+the block and stand against the rigid prints at 1 kHz. A missed-grasp regression
+test places the block 33 mm to one side and requires the lift to fail.
+
+Run from the repository root with the `sim` and `cad` extras.
+
+```bash
+python -m sim.motion.pickup --suite --scene --out outputs/pickup
+python -m cad.check_pickup outputs/pickup/*/poses.npz
+python -m cad.check_rollout_clearance --feet --min-gap-mm 2 outputs/pickup/*/poses.npz
+```
+
+To reproduce the views, use the [Isaac Lab environment](../sim/isaaclab/README.md).
+
+```bash
+D=outputs/pickup/nominal
+python tools/render_isaac.py "$D/pickup.npz" "$D/pickup.webp" --size 640x640 --scale 1 --spp 96
+python tools/render_isaac.py "$D/grasp.npz" "$D/grasp.webp" --size 512x512 --scale 1 --spp 96
+```
 
 ## Reading the results
 
@@ -85,11 +128,11 @@ brackets, thigh cover and pelvis. A separate check includes the installed servos
 and hardware at the thigh-to-torso interface. The hand check excludes hardware,
 flexible leads, print tolerances and motion between samples.
 
-| Supply and applied delay | Seed | Samples | Closest hand gap | Closest installed thigh gap | Largest RMS / rated |
-|---|---:|---:|---:|---:|---:|
-| 11.1 V, 10 ms (gallery) | 0 | 140,430 | 6.35 mm | 4.50 mm | 80.2% |
-| 10.5 V, 20 ms | 1 | 140,430 | 7.25 mm | 4.21 mm | 81.2% |
-| 12.6 V, 4 ms | 2 | 140,430 | 5.43 mm | 4.86 mm | 75.3% |
+| Supply and applied delay | Seed | Samples | Hand gap | Installed thigh gap | Foot gap | Largest RMS / rated |
+|---|---:|---:|---:|---:|---:|---:|
+| 11.1 V, 10 ms (gallery) | 0 | 140,430 | 6.35 mm | 4.50 mm | 4.39 mm | 80.2% |
+| 10.5 V, 20 ms | 1 | 140,430 | 7.25 mm | 4.21 mm | 3.41 mm | 81.2% |
+| 12.6 V, 4 ms | 2 | 140,430 | 5.43 mm | 4.86 mm | 5.28 mm | 75.3% |
 
 The high-voltage trial requested 5 ms, which rounds to two 2 ms physics steps.
 All three runs passed the 2 mm checks. The closest hand pair was the right jaw
@@ -100,6 +143,31 @@ Replaying the recorded servo commands independently confirmed that both feet
 carried load throughout both deep motions after the initial 26–34 ms touchdown.
 At the 2 ms physics step, the smallest normal force on either foot was 6.26 N.
 These checks used the simulated sole contacts on level ground.
+
+## Foot clearance and sensor estimates
+
+The foot check measures 16 left-to-right pairs of soles, frames, toe and heel
+covers. With simulated pelvis orientation and encoder-based stance odometry,
+the smallest foot gap on the right sidestep rose from 1.55 to 2.73 mm. Across
+the three gallery conditions and the nominal and low-voltage stance odometry
+runs, ankle-roll samples beyond 15° fell from 797 to zero.
+
+With [simulated IMU feedback](../sim/motion/README.md#imu-and-contact-reports),
+the controller also estimates orientation after starting each clip in a known pose.
+All 90 runs passed the replay and selected 2 mm geometry checks. Peak ankle roll
+was 14.89° or less. The tightest foot gap leaves **0.11 mm** beyond the threshold.
+
+| Supply | Largest orientation error | Largest horizontal drift | Hand gap | Thigh gap | Foot gap |
+|---|---:|---:|---:|---:|---:|
+| 11.1 V | 1.23° | 13.0 cm | 6.34 mm | 4.62 mm | 3.96 mm |
+| 10.5 V | 1.13° | 14.0 cm | 7.23 mm | 4.04 mm | 2.11 mm |
+| 12.6 V | 1.13° | 13.7 cm | 5.50 mm | 4.73 mm | 4.40 mm |
+
+These are short, level-floor simulations. Horizontal drift limits longer
+sequences. Other joints still show small excursions at their stops, including
+hip yaw, neck pitch and the grippers. The stricter frame inspector flags 668
+intervals in 27 nominal gallery clips. Squat and pick-up pass all six frame
+checks at nominal settings and in each IMU run. Hardware remains untested.
 
 ## How to inspect a clip
 
@@ -131,16 +199,13 @@ To include the motion between 50 Hz controller frames, record the
 `--physics-poses "$W/physics"` and check the resulting 500 Hz samples.
 
 ```bash
-python -m cad.check_rollout_clearance --min-gap-mm 2 "$W"/physics/*.npz
+python -m cad.check_rollout_clearance --feet --min-gap-mm 2 "$W"/physics/*.npz
 ```
 
 For this replay, `sim/motion/replay_mujoco.py` models the servos at nominal pack voltage
 with a 10 ms command delay and sensor noise. The policy uses simulated torso
-position in the gallery. Both nominal and low-voltage runs also passed with
-stance-foot odometry. Other joints still need inspection. In those odometry runs
-the right sidestep brought the printed feet within 1.55 mm of each other and
-briefly took the left ankle roll about 0.4° beyond its nominal range. Hardware
-performance remains untested.
+position in the gallery. The [sensor trials](#foot-clearance-and-sensor-estimates)
+use the same motion library, timing, noise scale and seeds.
 
 Isaac Sim path traces the two robot panels from `sim/motion/render_tracking.py scene` exports.
 The human panel uses Kimodo’s 77 joint positions and rotations and the

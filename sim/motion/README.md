@@ -167,7 +167,7 @@ $P $M/sim/motion/check_tracking.py $W/mujoco.pt $W/mini_motions.pt
 $P $M/sim/motion/render_tracking.py export $W/mujoco.pt $W/mini_motions.pt $W/v.npz   # the clips show the MuJoCo replay
 cd "$M"
 # Repo environment with sim and cad extras. Check the actual physics poses before rendering.
-python -m cad.check_rollout_clearance --min-gap-mm 2 "$W"/physics/*.npz
+python -m cad.check_rollout_clearance --feet --min-gap-mm 2 "$W"/physics/*.npz
 python sim/motion/render_tracking.py score "$W/v.npz"
 python sim/motion/render_tracking.py scene "$W/v.npz" "$W/scenes" --two-colour
 # In the Isaac Lab environment (sim/isaaclab/README.md), render both poses at the same scale.
@@ -193,6 +193,24 @@ The gallery uses the original 30-clip motion library, v8b ONNX export, covered m
 order to reproduce the sensor noise sequence. Choose a fresh physics output directory
 for each run. The controller uses the reference at 50 Hz and the servos run at 500 Hz.
 
+For an existing ONNX export, [check the entire library](../../tools/check_motion.py)
+in one command. Run from the repository root with the `cad` and `sim` extras.
+`PROTO` points to the ProtoMotions checkout and `P` to its Python executable.
+Use fresh output directories. Keep the ONNX file beside its YAML metadata.
+
+```bash
+python tools/check_motion.py "$W/onnx/unified_pipeline.onnx" "$W/mini_motions.pt" \
+    outputs/motion-check --proto "$PROTO" --python "$P"
+```
+
+Read `result.json` first, then open `review/index.html` and inspect
+`poses/quality.json`. A failure in replay, missing or incomplete scoring, a
+gap under 2 mm, or sustained frame findings in **any automatically selected
+deep stance** fails the command. Other frame findings are listed for review.
+Use `--strict` to require all six channels to clear in every motion. The
+published library currently fails that stricter test in 27 clips. Add
+`--odometry imu --voltage 10.5 --delay-ms 20 --seed 1` for the low-supply case.
+
 - **Arm clearance.** A second MuJoCo model carries the covered print meshes. At each
   control step it projects the measured joint positions through the bus delay and
   partway toward the next goal. Within 12 mm of a selected surface, it uses the
@@ -200,10 +218,17 @@ for each run. The controller uses the reference at 50 Hz and the servos run at 5
   away from the hip. The change is bounded to 0.15 rad per joint. Joint and coupled
   shoulder limits apply before and after steering. Use `--hand-clearance-mm 12`
   without `--assist` to test this correction alone.
+- **Foot clearance.** The same projected pose predicts separation between the
+  printed left and right soles, toe and heel covers and frames. Inside 10 mm,
+  steer both hips apart by up to 1.5° each. Brake roll commands near the ankle
+  stops using measured position, velocity and bus delay. Inspect actual joint
+  ranges and gaps even when the commands stay within limits.
 - **Deep stance.** Selection uses the reference’s pelvis drop, knee flexion and foot
   motion. No clip names or frame numbers are required. For a deep bend that starts
   and ends upright with both feet down, leg inverse kinematics fits flat feet to
-  their initial placement. Inverse dynamics estimates motor effort. The commands
+  their initial placement. If that moves a joint more than 22° from the bounded
+  reference, scale all six corrections on that leg together. This trades some
+  foot rotation for a closer hip fit. Inverse dynamics estimates motor effort. The commands
   compensate for the bus delay and servo response. Pelvis pitch and pitch rate feed
   back to both ankles. The planner operates on a copy of the reference. Only servo
   goals enter the live simulation, with the usual voltage, lag, noise and contacts.
@@ -217,7 +242,8 @@ for each run. The controller uses the reference at 50 Hz and the servos run at 5
 - **Independent geometry check.** The 12 mm steering threshold is a prediction.
   `cad.check_rollout_clearance` checks the resulting poses, including the initial pose
   and every 2 ms step. It measures the printed hand and forearm pairs against their
-  own side of the robot and the installed thighs against the torso. It skips an exact
+  own side of the robot and the installed thighs against the torso. Add `--feet`
+  to include the 16 opposing printed foot pairs. It skips an exact
   solid query only when bounding boxes or a bound on surface motion prove the answer.
   The scan reports minima up to 10 mm and exits with an error for any gap below 2 mm
   by default. The geometry check is separate because it needs the CAD environment.
@@ -491,6 +517,34 @@ sample. The squat still had three unbalanced frames. A foot labeled planted trav
 pelvis reached 24.0 cm against a 13.7 cm squat target and 23.0 cm against a 17.1 cm pick-up
 target. The Reframe stance adjustment above addresses the contact gap. Accurate depth
 under servo load still needs a separate replay check.
+
+### IMU and contact reports
+
+Run the assisted command with `--odometry imu` to replace simulated base pose
+feedback with virtual board readings and encoders. Each clip starts with a known
+orientation. The [filter](inertial.py) integrates the pelvis gyro at 500 Hz and
+uses accelerometer tilt correction at 0.2 per second when specific force is within
+0.5 m/s² of gravity. The sensors use the board offset in the mass layout. At noise
+scale 1, the stress model adds independent uniform errors up to 0.02 rad/s and
+0.2 m/s² plus a per-clip gyro bias up to 0.004 rad/s per axis. The default scale
+is 0.5. These are assumed errors. Heading has no absolute correction. Stance
+odometry uses the estimated orientation. The simulator's pose scores the result.
+
+`--physics-poses` also writes `quality.json` in that directory. It lists the
+requested and applied bus delay, estimator errors, depth, torque and maximum
+measured excursion outside a joint stop. The [contact log](contact_log.py)
+reports foot loads and cumulative load-weighted tangential travel in left,
+right order. A foot counts as planted above 1 N. Travel accumulates in either
+direction and differs from net displacement. The log records the longest
+unsupported interval, fraction with both feet loaded, and peak summed normal
+load by other body pair. Review the latter against the task, for example
+the intentional palm contact in a clap.
+
+See the [sensor results](../../docs/skills.md#foot-clearance-and-sensor-estimates),
+[separate tabletop grasp](../../docs/skills.md#tabletop-pick-up) and
+[experimental learned planner](../../docs/assist-training.md). The latter can
+replace the inverse dynamics estimate with `--learned-plan FILE`. Replay records
+the checkpoint hash. The analytical planner remains the default.
 
 ### Replaying with stance-foot odometry
 

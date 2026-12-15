@@ -2,6 +2,24 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-15 — Check the driven feet and keep the tabletop grasp separate
+
+Guard the printed feet as well as the hands. Check what the delayed servos
+actually did every 2 ms. Limiting commanded angles alone left 797 ankle-roll
+samples outside the range across five trials of the full library. Braking near
+the stops eliminated those excursions. The [rebuilt library](reframe.md#rebuilding-the-targets)
+still has a left sidestep collision. Retain the published references.
+
+Bound the leg corrections together during a deep stance. Keep the analytical
+planner as the default because the [trained alternative](assist-training.md)
+showed no consistent tracking advantage. The human pick-up keeps the grippers
+above the ground. Test a [free block on a stand](skills.md#tabletop-pick-up)
+separately so grasp success requires sustained contact and lift.
+
+The [build audit](build-readiness.md) found straight driver obstructions that
+the installed fastener check cannot detect. Verify the tools on a dry fit before
+committing the remaining stock. No hardware changes were made.
+
 ## 2026-12-15 — Keep the references and correct servo commands
 
 Use [assisted replay](../sim/motion/README.md#assisted-replay-on-reframe) for the

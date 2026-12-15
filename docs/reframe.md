@@ -3,7 +3,8 @@
 **Prototype for a first fit check.** The biggest geometric constraint in the original Mini was
 the space between the belly and the thighs during deep flexion. Moving the waist pivot gives
 the servo cases room too. The cost is a higher centre of mass. The assisted controller
-now reaches the target squat and pick-up depths in simulation.
+now reaches the target squat and pick-up depths in simulation. Review
+[tool access, wiring and open build checks](build-readiness.md) before printing.
 
 ![Reframe with the Max V2 style covers, front and rear](media/reframe.png)
 
@@ -256,10 +257,17 @@ Limiting pitch and roll alone cannot account for elbow bend, shoulder yaw or ser
 As a separate check, the assisted controller also ran all 30 rebuilt targets at
 11.1 V and 10 ms. The minimum hand gap was 6.49 mm and the minimum installed thigh
 gap was 6.67 mm at 500 Hz. Squat reached 138.9 mm against 137.7 mm and pick-up
-reached 141.5 mm against 140.4 mm. The frame review still flagged left hip roll
-in that pick-up for 1.14 s, peaking at 30.4° error. The rebuilt target turns the
-left foot during descent while the stance planner holds its starting heading.
-The original squat and pick-up passed all six frame checks in the gallery run.
+reached 141.3 mm against 140.4 mm. The first stance fit held the left foot’s
+starting heading as the rebuilt target turned it. That drove the left hip roll
+error to 30.4° for a sustained finding of 1.14 s. Limiting the correction per
+leg reduced the peak to 24.1°. Both deep motions passed all six frame checks
+on the original and rebuilt sets.
+
+**The rebuilt library still fails the foot check.** In the left sidestep the left
+sole touches the right toe cover at 6.92 s. There are 65 samples below 2 mm.
+The published left sidestep clears by 7.61 mm in the nominal run. Increasing
+the controller’s clearance margin cleared one rebuilt run, but nearby settings
+failed. Keep the original library for the gallery.
 
 Keep the new targets and checkpoint experimental. For the next training run, measure
 clearance on the moving robot as well as the target. Include the fingers and hip
