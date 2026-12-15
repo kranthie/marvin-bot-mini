@@ -145,3 +145,29 @@ def test_single_pose_and_invalid_measurements():
     ref["dps"][0, 1] = np.inf
     with pytest.raises(ValueError, match="dps"):
         analyze_clip(ref, 0.02, ref, 0.02, BODIES, JOINTS)
+
+
+def test_pelvis_hold_uses_a_shared_depth_and_overlapping_intervals():
+    ref, pred = poses(15), poses(15)
+    ref["gts"][2:10, :, 2] = 0.14
+    ref["gts"][3, :, 2] = 0.13
+    pred["gts"][4:7, :, 2] = 0.13
+    pred["gts"][7, :, 2] = 0.08  # below the target band
+    pred["gts"][8:14, :, 2] = 0.13  # most of this pause is late
+    summary, _ = analyze_clip(pred, 0.02, ref, 0.02, BODIES, JOINTS)
+    d = summary["pelvis_depth"]
+    assert (d["reference_min_frame"], d["actual_min_frame"]) == (3, 7)
+    assert d["reference_min_cm"] == pytest.approx(13)
+    assert d["actual_min_cm"] == pytest.approx(8)
+    assert d["actual_at_reference_min_cm"] == pytest.approx(30)
+    assert d["reference_hold_s"] == pytest.approx(0.14)
+    assert d["actual_hold_s"] == pytest.approx(0.1)
+    assert d["simultaneous_hold_s"] == pytest.approx(0.04)
+
+
+def test_pelvis_hold_requires_two_observed_endpoints():
+    ref, pred = poses(3), poses(3)
+    ref["gts"][1, :, 2] = 0.14
+    summary, _ = analyze_clip(pred, 0.02, ref, 0.02, BODIES, JOINTS)
+    d = summary["pelvis_depth"]
+    assert d["reference_hold_s"] == d["actual_hold_s"] == d["simultaneous_hold_s"] == 0

@@ -75,11 +75,14 @@ def drive_view(trace, span, frames, joints):
     drive = {}
     for key, label in (
         ("reference_rad", "reference"),
+        ("requested_rad", "requested"),
         ("issued_rad", "issued"),
         ("applied_mean_rad", "applied"),
         ("peak_abs_torque_nm", "torque"),
         ("pwm_saturated_fraction", "pwm"),
     ):
+        if key == "requested_rad" and key not in trace:
+            continue
         a = np.asarray(trace[key][span])
         if a.shape != shape or not np.isfinite(a[1:]).all():
             raise ValueError(f"invalid recorded {key} for this clip")
@@ -127,6 +130,11 @@ def joint_evidence(events, frames, drive, joints):
             "pwm_saturated_fraction": float(np.mean(drive["pwm"][ids, j])),
             "peak_abs_torque_nm": float(np.max(drive["torque"][ids, j])),
         }
+        if "requested" in drive:
+            requested = drive["requested"][ids, j]
+            e["drive"]["mean_abs_requested_minus_issued_deg"] = float(
+                np.mean(abs(requested - issued))
+            )
         e["drive"]["largest_gap"] = max(DRIVE_GAPS, key=lambda key: e["drive"][key])
 
 
@@ -195,12 +203,28 @@ def write_index(out, result):
         }[s["status"]]
         height = s.get("metrics", {}).get("height", {}).get("peak_abs_error")
         height = f"{height:.1f} cm" if height is not None else "—"
+        depth = "—"
+        if "pelvis_depth" in s:
+            d = s["pelvis_depth"]
+            depth = (
+                f'<a href="{s["page"]}#frame={d["reference_min_frame"]}">'
+                f"{d['reference_min_cm']:.1f} / {d['actual_at_reference_min_cm']:.1f} cm</a>"
+                f"<small>{d['simultaneous_hold_s']:.2f} of {d['reference_hold_s']:.2f} s</small>"
+            )
         rows.append(
             f"<tr><th>{anchor}</th><td>{reason}</td><td>{s['frame_count']}</td>"
-            f"<td>{len(s['events'])}</td><td>{height}</td><td>"
+            f"<td>{len(s['events'])}</td><td>{height}</td><td>{depth}</td><td>"
             f"{'Fail' if s['gate_failed'] else 'Pass'}</td></tr>"
         )
     limits = result["limits"]
+    margin = result.get("command_margin_deg")
+    guard = ""
+    if margin is not None:
+        guard = (
+            f"<p>Joint commands were limited to their ranges with a {float(margin):g}° "
+            "margin above the coupled shoulder-roll limit. The issued command includes "
+            "that correction.</p>"
+        )
     html = f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Motion tracking review</title>
@@ -212,14 +236,18 @@ a{{color:#005d77}}h1{{margin-bottom:.4rem}}p{{max-width:50rem}}@media(max-width:
 <h1>Motion tracking review</h1><p>{result["frames"]} frames across {len(rows)} selected skills.
 Open a skill to inspect both poses and scrub the timeline. For skills with a drive trace,
 the joint link shows the longest sustained joint error and its largest mean angular gap.</p>
+{guard}
 <p>Review limits are {limits["height_cm"]:g} cm in pelvis height,
 {limits["path_cm"]:g} cm in travel,
 {limits["heading_deg"]:g}° in heading, {limits["tilt_deg"]:g}° in tilt, {limits["body_cm"]:g} cm per
 body and {limits["joint_deg"]:g}° per joint. A sustained error spans at least
 {limits["min_duration_s"]:g} s. The gate checks {", ".join(result["gate_channels"])}
 and full frame coverage.</p>
+<p>The depth link jumps to the lowest target pelvis height and compares it with replay at
+that frame. The times show the longest continuous span both are within 1 cm of that height
+against the target’s longest span. Both use the scored frames only.</p>
 <table><thead><tr><th>Skill</th><th>Result</th><th>Frames</th><th>Intervals</th>
-<th>Peak height error</th><th>Gate</th></tr></thead>
+<th>Peak height error</th><th>Depth<br>Target / replay</th><th>Gate</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table>
 <p><a href="summary.json">Machine-readable results</a></p></html>"""
     (out / "index.html").write_text(html, encoding="utf-8")
@@ -316,6 +344,7 @@ def diagnose(args):
         limits=asdict(limits),
         gate_channels=gate_channels,
         recorded_drives=trace is not None,
+        command_margin_deg=rollout.get("command_margin_deg"),
         frames=sum(s["frame_count"] for s in clips),
         clips=clips,
     )

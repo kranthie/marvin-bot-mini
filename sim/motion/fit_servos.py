@@ -28,6 +28,10 @@ shoulder pitch). Run it after add_hand_motion.py, before fix_balance.py; it edit
 contact .npz files in place and marks them (lead_in_frames), so run it once: add_head_motion.py and
 add_hand_motion.py, which read the person's motion from its first frame, refuse a marked clip.
 
+Use --shoulder-pitch-deg CLIP SIDE OFFSET for an explicit CAD clearance adjustment.
+Apply it before range, coupling, speed and standing-entry fitting so these checks still
+cover the adjusted pose. Angles follow the joint convention in robot.yaml.
+
 Usage (in the ProtoMotions environment):
   python sim/motion/fit_servos.py /path/to/ProtoMotions <retargeted dir> <contacts dir>
 """
@@ -139,12 +143,42 @@ def slerp(a: np.ndarray, b: np.ndarray, u: float) -> np.ndarray:
     return (np.sin((1 - u) * th) * a + np.sin(u * th) * b) / np.sin(th)
 
 
+def shoulder_offsets(settings, names):
+    """Resolve optional clip and side adjustments before any input files are changed."""
+    offsets = {}
+    for clip, side, degrees in settings:
+        if names.count(clip) != 1 or side not in ("left", "right"):
+            raise ValueError(
+                f"choose one existing clip and a left or right shoulder: {clip} {side}"
+            )
+        joint = f"{side}_shoulder_pitch"
+        angle = float(degrees)
+        if not np.isfinite(angle) or joint in offsets.setdefault(clip, {}):
+            raise ValueError(f"expected one finite pitch offset for {clip} {side}")
+        offsets[clip][joint] = np.deg2rad(angle)
+    return offsets
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("protomotions", type=Path)
     ap.add_argument("retargeted", type=Path)
     ap.add_argument("contacts", type=Path)
+    ap.add_argument(
+        "--shoulder-pitch-deg",
+        action="append",
+        nargs=3,
+        default=[],
+        metavar=("CLIP", "SIDE", "OFFSET"),
+        help="add pitch for the named shoulder before fitting, in degrees",
+    )
     a = ap.parse_args()
+    paths = sorted(a.retargeted.glob("*_retargeted.npz"))
+    names = [re.sub(r"^(soma_)?(proto_)?|_keypoints_retargeted\.npz$", "", p.name) for p in paths]
+    try:
+        offsets = shoulder_offsets(a.shoulder_pitch_deg, names)
+    except ValueError as e:
+        ap.error(str(e))
     xml = a.protomotions / "protomotions/data/assets/mjcf/marvin_bot_mini.xml"
     mjcf = xml.read_text()
     joints = re.findall(r'<joint name="([^"]+)"[^>]*? range="([^"]+)"', mjcf)
@@ -160,7 +194,7 @@ def main() -> None:
     stance = np.array([pose.get(n, 0.0) for n in order])
     tested = np.array([not n.endswith(TWISTS) for n in order])
     feet = Feet(mujoco.MjModel.from_xml_path(str(xml)), order)
-    for path in sorted(a.retargeted.glob("*_retargeted.npz")):
+    for path, name in zip(paths, names, strict=True):
         d = dict(np.load(path))
         if "lead_in_frames" in d:
             sys.exit(f"{path.name}: already fitted (run once, on the retarget's output)")
@@ -169,6 +203,8 @@ def main() -> None:
         fps = float(d["fps"])
         q = d["joint_angles"].astype(float)
         before = q.copy()
+        for joint, angle in offsets.get(name, {}).items():
+            q[:, order.index(joint)] += angle
         q = coupled(np.clip(q, lo, hi), order)
         far = np.abs(q[0] - stance) * tested
         note, n_lead = "", 0
@@ -191,7 +227,6 @@ def main() -> None:
         d["joint_angles"] = q.astype(np.float32)
         np.savez(path, **d)
         np.savez(cpath, **c)
-        name = re.sub(r"^(soma_)?(proto_)?|_keypoints_retargeted\.npz$", "", path.name)
         print(
             f"{name:15} most changed: "
             + ", ".join(f"{order[t]} {moved[t]:.0f}°" for t in top if moved[t] > 0.5)

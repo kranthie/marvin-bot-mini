@@ -156,10 +156,12 @@ in the regular checks. Dry-fit the heel caps and check the screw clearance on th
 
 ### How close are the wrists and hips?
 
-A separate scan of all 8,460 target frames found no overlap above 0.001 mm³ for the
-selected printed pairs on either side. It checked the hand and forearm covers, palm
-and jaw against the pelvis, hip brackets and thigh covers. This scan excludes
-flexible leads and hardware.
+The 8,460 original target poses leave at least 3 mm between the hand and forearm
+covers, palm and jaw and the same side’s pelvis, hip brackets and thigh cover.
+The [actual policy replay](skills.md#hand-clearance-in-the-replay) has 238 frames
+of overlap above 0.001 mm³ in six skills. Of 14,070 replay frames, none came within
+10 mm of the installed thigh-to-torso interface in the separate thigh check.
+The hand check covers the printed shapes only. It excludes flexible leads and hardware.
 
 The regression tests also check the rotating jaw at 1° increments from 120° to
 150° wrist yaw and the hand cover near the inward shoulder roll limit. The
@@ -205,10 +207,50 @@ geometry had at least 9.46 mm between them on the covered run. The deeper motion
 possible along this slow, symmetric path. The human clip asks for a different arm pose,
 balance and timing, so this test cannot establish that the controller can follow it.
 
-The next training experiment should rebuild the body targets from the new pivot, screen
-joint travel and support contacts, then train on short windows around the lowest poses.
-Score pelvis depth and duration near the bottom separately from the upright check. Retain
-the other 28 clips and the walking trials as regression tests.
+### Rebuilding the targets
+
+The new retargeting calculation uses the shoulder location from the current skeleton.
+The 8 mm rearward waist shift reduces the forward correction from 24.4 to 16.4 mm.
+The first rebuilt bow made the right palm touch the thigh cover even though the
+simulation’s collision boxes cleared. Adding 1.5° to the right shoulder pitch
+before servo fitting and balance correction restored 2.58 mm of clearance.
+
+All 8,460 revised target frames passed the 2 mm hand and installed thigh checks.
+The minimum thigh-to-torso gaps are 6.07 mm for squat and 8.27 mm for pick-up.
+A stationary-foot correction reduces drift in those two references. Even then,
+v8b reaches 236 and 241 mm against targets of 138 and 140 mm. Neither replay holds
+the requested depth within 10 mm. The [motion pipeline](../sim/motion/README.md)
+reports the time at depth and can sample the low portions more often during training.
+The gallery keeps the original reference set for comparison.
+
+### Does short retraining help?
+
+The [40-update trial](../sim/motion/README.md#short-training-comparison) reduced
+sustained error intervals from 721 to 570 on the rebuilt library. It improved squat
+and pick-up depth by about 1 mm each. Both still miss their targets by about 10 cm.
+
+The table counts full-rate replay samples where at least one of the 32 hand and
+forearm pairs falls below the requested gap or overlaps by more than 0.001 mm³.
+Each row has 14,070 samples. The optional guard bounds position requests and adds
+2° to the shoulder roll minimum across the commanded pitch motion.
+
+| Target set and controller | Command guard | Below 2 mm | Overlap | Clips with overlap |
+|---|---|---:|---:|---:|
+| Original targets, v8b (gallery) | Off | 436 | 238 | 6 |
+| Rebuilt targets, v8b | Off | 1,146 | 851 | 9 |
+| Rebuilt targets, v8b | On | 1,138 | 846 | 9 |
+| Rebuilt targets, 40 updates | Off | 1,083 | 683 | 9 |
+| Rebuilt targets, 40 updates | On | 1,083 | 682 | 9 |
+
+The guard kept simulated RMS torque below the rated value on all 30 clips. Without
+it, shoulder yaw exceeded that value on drink, pour and carry walk. Increasing the
+roll margin to 6° or 8° left 847 overlapping frames with v8b on the rebuilt targets.
+Limiting pitch and roll alone cannot account for elbow bend, shoulder yaw or servo lag.
+
+Keep the new targets and checkpoint experimental. For the next training run, measure
+clearance on the moving robot as well as the target. Include the fingers and hip
+brackets in the contact model and score depth and time near the bottom independently
+of the upright test.
 
 ## Structural screening
 

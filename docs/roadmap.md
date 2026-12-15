@@ -34,7 +34,8 @@ validation. The [plan](plan.md) describes each phase and its pass checks.
 - [x] Repeat the [torso and shoulder analysis](reframe.md#structural-screening) with mesh checks. The earlier extreme shoulder peak remains unverified.
 - [ ] Inspect the shoulder screw tab and neck mount, test the printed joints under load, and verify neck and gripper limits on the bench.
 - [ ] Check cooling under the covers and verify the camera view.
-- [ ] Rebuild the tracking targets for the new waist position. Check contact labels, torque and pelvis depth through the squat and pick-up as well as the [whole skill library](../sim/motion/README.md#inspecting-tracking-frame-by-frame).
+- [x] Rebuild 30 tracking targets for the new waist position, check hand and thigh clearance, and measure squat and pick-up depth and time near the target.
+- [ ] Reduce [hand-to-hip contacts](skills.md#hand-clearance-in-the-replay) and verify squat and pick-up depth without regressing the other clips. Recheck support labels on moving clips and inspect the [full library](../sim/motion/README.md#inspecting-tracking-frame-by-frame).
 
 ### Original Mini milestones and experiments
 
