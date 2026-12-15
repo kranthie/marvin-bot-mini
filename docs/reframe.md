@@ -1,6 +1,9 @@
 # Reframe · the default Mini frame
 
-**Prototype for a first fit check.** The biggest geometric constraint in the original Mini was
+**Hold standard prints.** The one-piece sleeves trap 21 servo cases.
+Use the [unpowered knee trial](fit-kit.md) after measuring the servos.
+
+The biggest geometric constraint in the original Mini was
 the space between the belly and the thighs during deep flexion. Moving the waist pivot gives
 the servo cases room too. The cost is a higher centre of mass. The assisted controller
 now reaches the target squat and pick-up depths in simulation. Review
@@ -263,11 +266,11 @@ error to 30.4° for a sustained finding of 1.14 s. Limiting the correction per
 leg reduced the peak to 24.1°. Both deep motions passed all six frame checks
 on the original and rebuilt sets.
 
-**The rebuilt library still fails the foot check.** In the left sidestep the left
-sole touches the right toe cover at 6.92 s. There are 65 samples below 2 mm.
-The published left sidestep clears by 7.61 mm in the nominal run. Increasing
-the controller’s clearance margin cleared one rebuilt run, but nearby settings
-failed. Keep the original library for the gallery.
+**Default assisted replay still fails the rebuilt foot check.** In the left
+sidestep the left sole touches the right toe cover at 6.92 s, with 65 samples
+below 2 mm. The [optional precision controller](precision.md) clears the same
+sidestep by 8.87 mm. Feedback during the step reduces peak horizontal path
+error from 24.83 to 15.14 cm. Keep the original library for the gallery.
 
 Keep the new targets and checkpoint experimental. For the next training run, measure
 clearance on the moving robot as well as the target. Include the fingers and hip
@@ -275,6 +278,11 @@ brackets in the contact model and score depth and time near the bottom independe
 of the upright test.
 
 ## Structural screening
+
+These results cover the standard frame. See the [separate mount checks](fit-kit.md#strength-of-the-split-parts)
+for the experimental prints. The reinforced shin has local stress peaks
+above the assumed yield strength. The thigh falls below target when the
+servo housing loses support from the sleeve walls. Keep these parts unpowered.
 
 The project compares smoothed von Mises stress with an assumed 25 MPa yield strength and
 a target safety factor of 2.2. These are linear, isotropic estimates. The material model
@@ -452,10 +460,10 @@ For the bare frame comparison, build the baseline using `1b20cb7` instead. Run
 
 ## What to prototype first
 
-1. Check the [servo dimensions](assembly.md#before-printing) against the actual parts and
-   test a single sleeve, both horn plates and the insert fit. Start with
-   `left_thigh.stl` and `left_shin.stl` for the two sides of the knee joint. These are
-   full-size parts from the kit that can go into the build if the fits check out.
+1. **Hold the standard frame.** Its closed sleeves trap 21 servo cases. Check
+   the [servo dimensions](assembly.md#before-printing), then try the separate
+   [five-piece unpowered knee set](fit-kit.md). Resolve the [access and strength
+   questions](build-readiness.md) before continuing beyond this fit trial.
 2. Fit one hip, its thigh, the waist and the belly with the power disconnected. Check the
    120° fold, the plugs and the service loops together. Actual clearances take
    priority over the nominal 3.07 mm minimum.

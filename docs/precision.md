@@ -13,8 +13,10 @@ Use the [replay environment](../sim/motion/README.md) with the ONNX file and
 its YAML side by side. Set `W` to the motion directory, `PROTO` to the
 ProtoMotions checkout and `P` to its Python executable. Run the entire
 library in its original order to preserve the simulated noise sequence.
+Generate the ignored CAD meshes on a fresh checkout or after a frame change.
 
 ```bash
+python -m cad.build
 python tools/check_motion.py "$W/onnx/unified_pipeline.onnx" "$W/mini_motions.pt" \
   outputs/motion-precision --proto "$PROTO" --python "$P" --precision
 ```
@@ -71,8 +73,8 @@ to 8.04 cm. These are reasons to keep this mode experimental.
 - **Travel.** Blend the reference into selected upper-body commands with
   40 ms smoothing. The weights are 35% for shoulder pitch, shoulder yaw and
   elbow, 24% for shoulder roll, 70% for wrist, 65% for neck and 90% for grip.
-  Leave the policy in control for close sidesteps, negligible foot lift and
-  sustained two-arm carries. Above 25 mm horizontal path error, gradually
+  Leave arm commands to the policy for close sidesteps, negligible foot lift
+  and sustained two-arm carries. Above 25 mm horizontal path error, gradually
   reduce the weights to a third to preserve balance. Fixed weights let the
   start-stop error reach 11.93 cm.
 - **Pose estimate.** Weight supporting sole corners over a 1 mm height

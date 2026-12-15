@@ -4,6 +4,11 @@ All 30 skills stay upright on **Reframe** in MuJoCo. With assistance, the squat 
 pick-up reach within 2 mm of the target pelvis height. The selected hand and hip
 parts stay at least 6.35 mm apart in the nominal replay.
 
+The [optional precision replay](precision.md) reduces sustained frame
+findings from 668 to 240 and clears the rebuilt sidestep. Some walking
+paths deviate further from the target. The gallery below retains the
+original replay for comparison.
+
 Read the panels from left to right.
 
 1. **Human source** shows the original Kimodo motion on the SOMA human model.
@@ -38,36 +43,92 @@ keeps the grippers above the floor. These are unloaded motions with no grasp tes
 
 ## Tabletop pick-up
 
-The right pincer closes on a **12 g free block** on a 364 mm stand. This separate
-scripted skill uses the covered robot, the existing pincer and a fixed reach. The
-servo controller receives ideal simulated pitch, pitch rate and encoder readings.
-It has no access to the block's actual pose. Gravity and contact forces alone move
-the block. The camera follows the same trial in both views.
+The covered robot uses a fixed reach to lift a **12 g free block** from a 364 mm
+stand. Both views show the same nominal trial. The block measures 16 × 10 × 44 mm
+and moves only under gravity and contact forces. The controller knows the starting
+stance and the intended placement. It cannot see the block or read contact forces.
+
+A simulated pelvis IMU estimates tilt and angular rate. The controller reads
+rounded joint encoder counts and updates commands at 50 Hz. It centers the pincer
+during closure and limits the final squeeze to three counts (0.26°) past the
+measured jaw angle.
+
+Blocks placed close to the robot could turn until a corner extended past
+the moving pad. Reducing shoulder pitch by 0.5° and increasing elbow bend
+by the same amount shortened the reach while keeping the forearm level.
+The fixed finger moves inward as the moving finger closes. Minimum rigid
+gaps improved from 0.46 to 0.66 mm in `trial06` and 0.32 to 0.58 mm in
+`trial23`. An intermediate reach left only 0.23 mm in `trial115`. The
+shorter reach cleared it by 0.59 mm.
+
+A farther block in `trial70` exposed a second problem. The jaw was still
+closing when the arm began to lift. Starting the lift at 4.9 s instead of
+4.4 s gives the servo 25 more command updates. In that trial both pads first
+exceeded 0.05 N at 5.01 s and the block rose 5 mm at 5.18 s.
 
 | Whole robot | Pincer detail |
 |---|---|
 | ![Reframe reaching, gripping and lifting](media/table-pickup.webp) | ![The two fingers close on a free block](media/table-grasp.webp) |
 
-Across eight trials, the minimum rise of the block’s center during the final
-second ranged from **61.8 to 62.4 mm**. Both pads carried at least 2.5 N during that interval. Peak
-joint RMS torque across the trials was 61.7% of rated or less. The smallest
-simulated gap to a hard print was 0.48 mm. That leaves little room for print
-error, backlash or an off-center grasp. This tests a 16 × 10 × 44 mm block in
-known locations. It establishes neither a payload rating nor floor pick-up.
+The lift test requires at least 50 mm of rise and over 0.05 N on each pad
+throughout the final second. It also checks foot support, unintended contacts,
+joint limits and torque. The CAD check compares the moving block and stand
+with the rigid prints at every physics step. Its 0.5 mm minimum gap reserves
+half the nominal thickness of the 1 mm pads.
 
-The suite includes nominal, low and high voltage with 10, 20 and 5 ms delay,
-four separate 1 mm horizontal offsets and a lower pad friction coefficient
-(0.50 instead of 0.85). The simulation checks both pad forces and both feet,
-unintended contacts, range, torque and sustained lift. The separate CAD test checks
-the block and stand against the rigid prints at 1 kHz. A missed-grasp regression
-test places the block 33 mm to one side and requires the lift to fail.
+| Cases | Lift test | CAD gap ≥ 0.5 mm | Smallest gap |
+|---|---:|---:|---:|
+| Standard | 34/34 | 34/34 | 0.74 mm |
+| Combined variations, batch 0 | 60/60 | 60/60 | 0.58 mm |
+| Combined variations, batch 1 | 60/60 | 60/60 | 0.59 mm |
+| Combined variations, batch 2 | 60/60 | 60/60 | 0.73 mm |
+| Combined variations, batch 3 | 60/60 | 60/60 | 0.69 mm |
+| Stress and deliberate misses | 16/18 | 18/18 | 0.62 mm |
 
-Run from the repository root with the `sim` and `cad` extras.
+- **Standard** covers a 5 × 5 placement grid in 1 mm steps out to ±2 mm on
+  each axis. Nine more trials vary supply and delay (10.5 V/20 ms and 12.6 V/5 ms
+  against 11.1 V/10 ms), pad friction (0.50 against 0.85), block yaw (±5°),
+  mass (8 and 16 g) or IMU noise (twice nominal with two seeds). Minimum rise
+  over the last second ranged from 58.6 to 62.3 mm. Each pad carried at least
+  1.21 N during that second. The largest transient pad force was 4.93 N and
+  peak joint RMS torque was 61.4% of rated.
+- **Combined variations** independently sample those ranges, including fractional
+  offsets and integer delays. The first two batches informed the changes to
+  reach and timing. Batch 2 repeats a comparison set. Batch 3 adds 60 new
+  placements and new IMU seeds after fixing the controller.
+  Batch N uses random seed 20261215 + N and IMU seeds
+  100 + 60N through 159 + 60N.
+- **Stress** combines the four ±2 mm corners with lower friction and both
+  supply extremes. All eight lifted, as did all eight placements at 3 mm on
+  either or both axes, including the previous (+3, −3) mm miss. The weakest
+  of those grips had only 0.44 N on one pad in the final second. Only the
+  deliberate 33 mm miss and frictionless pads failed to lift.
+
+The selected hand, installed thigh and opposing foot pairs cleared 2 mm in all
+292 trials. The smallest rigid gap exceeded the test threshold by only 0.084 mm,
+leaving little room for backlash and print error.
+These simulations do not establish a hardware payload rating or floor pick-up.
+
+Run from the repository root with the `sim` and `cad` extras. Each trial covers
+7.1 s at 1 kHz. Keep the trial directories separate from older runs.
 
 ```bash
 python -m sim.motion.pickup --suite --scene --out outputs/pickup
 python -m cad.check_pickup outputs/pickup/*/poses.npz
 python -m cad.check_rollout_clearance --feet --min-gap-mm 2 outputs/pickup/*/poses.npz
+```
+
+Use `--holdout` alone for batch 0 or pass a nonnegative batch number.
+The stress command exits nonzero after completing both deliberate failures.
+Check that the only failed cases are `miss` and `slippery`.
+
+```bash
+for batch in 0 1 2 3; do
+  python -m sim.motion.pickup --holdout "$batch" --out "outputs/pickup-batch$batch"
+done
+python -m sim.motion.pickup --stress --out outputs/pickup-stress
+python -m cad.check_pickup outputs/pickup-{batch0,batch1,batch2,batch3,stress}/*/poses.npz
+python -m cad.check_rollout_clearance --feet --min-gap-mm 2 outputs/pickup-{batch0,batch1,batch2,batch3,stress}/*/poses.npz
 ```
 
 To reproduce the views, use the [Isaac Lab environment](../sim/isaaclab/README.md).

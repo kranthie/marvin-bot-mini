@@ -8,6 +8,8 @@
 |---|---|
 | [reframe.md](reframe.md) | Current CAD, material estimates, simulation results and open checks |
 | [build-readiness.md](build-readiness.md) | What to dry-fit first, tool access, wiring and open hardware checks |
+| [fit-kit.md](fit-kit.md) | Five alternate prints for one unpowered knee fit trial |
+| [precision.md](precision.md) | Optional tracking corrections, frame comparisons and remaining errors |
 | [assist-training.md](assist-training.md) | Training and testing an optional learned stance planner |
 | [plan.md](plan.md) | Phases, their pass checks and the repository's planned layout |
 | [roadmap.md](roadmap.md) | Where each phase stands and the open items |

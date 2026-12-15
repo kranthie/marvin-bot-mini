@@ -41,7 +41,9 @@ files, and you can X-ray the servos, follow the assembly order and play scripted
 
 Reframe is the default model. The [design review](/marvin-bot-mini/reframe/) includes
 the studio renders, material choices, simulation results and first fit checks.
-The [assembly guide](/marvin-bot-mini/build/assembly/#printing) covers print exports.
+**Hold the standard frame print run.** The [assembly audit](/marvin-bot-mini/build/readiness/)
+found 21 trapped servo cases. Check the actual servo dimensions before trying
+the [unpowered knee set](/marvin-bot-mini/build/fit-kit/).
 
 ## 3. Find your way around
 

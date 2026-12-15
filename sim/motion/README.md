@@ -192,13 +192,17 @@ The gallery uses the original 30-clip motion library, v8b ONNX export, covered m
 11.1 V, 10 ms delay, noise scale 0.5 and seed 0. Run the full library in its original
 order to reproduce the sensor noise sequence. Choose a fresh physics output directory
 for each run. The controller uses the reference at 50 Hz and the servos run at 500 Hz.
+For other exports, the policy period must span a whole number of physics steps.
+Replay and the pose check reject a fractional step to keep timestamps aligned.
 
 For an existing ONNX export, [check the entire library](../../tools/check_motion.py)
 in one command. Run from the repository root with the `cad` and `sim` extras.
 `PROTO` points to the ProtoMotions checkout and `P` to its Python executable.
 Use fresh output directories. Keep the ONNX file beside its YAML metadata.
+Generate the ignored meshes before the first replay and after any CAD change.
 
 ```bash
+python -m cad.build
 python tools/check_motion.py "$W/onnx/unified_pipeline.onnx" "$W/mini_motions.pt" \
     outputs/motion-check --proto "$PROTO" --python "$P"
 ```

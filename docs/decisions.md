@@ -2,6 +2,43 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-15 — Test assembly paths, structural assumptions and travel separately
+
+Pre-fit the first rear screw pair on each of three torso servos in the
+[experimental set](assembly.md#torso-fit-trial). This avoids drilling through
+the opposite screw seats. Mesh each half of the shin separately. A bond
+across that split would create a load path the print does not have.
+Allowing the knee follower to turn reduced the initial drive plate’s
+modeled strength factor from 2.6 to 1.4. Reinforce the drive side all
+the way to the knee, with a recess for the thigh cover at full bend.
+Keep the [trial](fit-kit.md) unpowered. The local peaks exceed the assumed
+yield strength and losing sleeve wall support puts the thigh below target.
+
+Add a 20 cm peak horizontal travel check alongside the existing 20 cm
+body-relative check in the library review. The rebuilt sidestep could miss
+its path by 24.83 cm while tracking the limbs relative to the pelvis.
+Correct lag during lateral steps and retain the frame inspector’s tighter
+8 cm sustained travel diagnostic. Repeating the high-voltage test with
+seed 14 shortened the longest torque burst from 60 ms to 22 ms.
+In the [tabletop trial](skills.md#tabletop-pick-up)
+allow the block to settle between the pads before lifting.
+
+## 2026-12-15 — Hold standard prints and isolate the experimental mounts
+
+An installed pose can be collision-free even when the servo has no way into
+the sleeve. The [insertion audit](build-readiness.md) found 21 such cases.
+Keep the [unpowered knee trial](fit-kit.md) separate from normal exports.
+It preserves the existing screw seats and purchase list. Fit, tool access
+and strength still need verification before changing the released geometry.
+
+## 2026-12-15 — Keep precision replay optional
+
+[Precision assistance](precision.md) reduces flagged intervals by 64% in
+the nominal replay and clears the rebuilt sidestep. It also increases
+horizontal path error on some clips. Keep the original gallery and weights
+while the remaining frame errors are under review. The hip torque burst in
+the first trial is covered by the [later retest](precision.md#repeat-the-stress-case).
+
 ## 2026-12-15 — Check the driven feet and keep the tabletop grasp separate
 
 Guard the printed feet as well as the hands. Check what the delayed servos

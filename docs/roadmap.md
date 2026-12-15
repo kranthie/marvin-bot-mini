@@ -30,7 +30,10 @@ validation. The [plan](plan.md) describes each phase and its pass checks.
 
 - [x] Update the frame, covers, harness, print list and both URDFs for the [existing kit](reframe.md#same-purchase-list). The hip joints and pelvis stay exposed.
 - [x] Check thigh clearance with the servos installed and replay the existing walking and motion policies in MuJoCo. See the [motion tests](reframe.md#motion-tests) for the limits of those checks.
-- [ ] [Dry-fit one knee](reframe.md#what-to-prototype-first), then the hip, waist and electronics bay. Measure the printed mass and check the plugs, wire loops and tool access.
+- [x] Check rigid case insertion and screw access. The original mounts trap 21 cases. All 27 have individual insertion paths in the experimental mounts.
+- [x] Check the [torso installation sequence](assembly.md#torso-fit-trial) for the six inaccessible M2 positions. Check the split shin without bonding its two sides together in the stress model.
+- [ ] Measure the servos and [dry-fit one knee](fit-kit.md). Verify actual tool access and how the sleeve supports the servo. Resolve local stress peaks and test the split mounts before releasing a new frame.
+- [ ] Check the hip, waist and electronics bay. Measure the printed mass and check the plugs, wire loops and tool access.
 - [x] Repeat the [torso and shoulder analysis](reframe.md#structural-screening) with mesh checks. The earlier extreme shoulder peak remains unverified.
 - [ ] Inspect the shoulder screw tab and neck mount, test the printed joints under load, and verify neck and gripper limits on the bench.
 - [ ] Check cooling under the covers and verify the camera view.
@@ -38,6 +41,9 @@ validation. The [plan](plan.md) describes each phase and its pass checks.
 - [x] Clear the [hand-to-hip contacts](skills.md#hand-clearance-in-the-replay) and check depth and hold time for both deep motions in assisted simulation. Recheck all 30 clips at three voltage and delay settings.
 - [x] Check both printed feet, brake ankle roll and record force, slip and joint range at 500 Hz. Repeat all 30 skills with simulated IMU and encoder estimates at three operating points.
 - [x] Lift a free block with [pad contact in simulation](skills.md#tabletop-pick-up) and compare the [learned stance planner](assist-training.md) with the analytical controller.
+- [x] Compare [precision replay](precision.md) on both libraries. Recheck foot clearance across the sidesteps.
+- [x] Reduce rebuilt sidestep error and repeat the high-voltage hip torque failure. Recheck the two marginal tabletop grips at 1 ms intervals.
+- [ ] Check the first head turn against a slower target and reduce residual path and arm errors in moving clips.
 - [ ] Resolve [driver access and harness fit](build-readiness.md) on an unpowered prototype. Verify the electrical assumptions before motion.
 - [ ] Recheck support labels on moving clips, verify the pick-up with a physical object and inspect the [full library](../sim/motion/README.md#inspecting-tracking-frame-by-frame) before hardware trials.
 

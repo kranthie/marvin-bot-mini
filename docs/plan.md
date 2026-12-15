@@ -1,8 +1,9 @@
 # Plan
 
 Marvin Bot Mini is built in stages. Each stage ends with a pass check that decides whether to move on.
-The default [Reframe design](reframe.md) uses the original purchase list. Start with a
-[single knee fit check](reframe.md#what-to-prototype-first) before printing the rest.
+The default [Reframe design](reframe.md) uses the original purchase list.
+Hold the standard frame print run. Start with the [unpowered knee trial](fit-kit.md)
+and resolve the [assembly blockers](build-readiness.md) before progressing.
 
 ## Principles
 

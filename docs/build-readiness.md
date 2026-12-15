@@ -1,10 +1,11 @@
 # Reframe build readiness
 
-**Proceed with a measured, unpowered first fit. Hold the full print run and powered
-assembly.** The main open questions are driver access inside the printed parts, the
-real connectors and cable lengths, and the current rating of the complete power path.
-No dimensions, print materials or purchases have been changed for this audit. All
-physical checks below are open. The software results concern the open-hip Reframe.
+**Hold the standard frame print run and all powered assembly.** The standard
+one-piece sleeves prevent insertion of 21 rigid servo cases, including both knees.
+Use the separate [unpowered fit kit](fit-kit.md) for a measured trial. Keep it
+out of the normal print directory. The alternate relies on removable pieces and
+needs its own strength validation. The purchase list is unchanged. Physical fit,
+connectors, cable lengths and power delivery all remain open.
 
 ## Before committing the stock
 
@@ -16,9 +17,9 @@ physical checks below are open. The software results concern the open-hip Refram
    M2 × 5 screw inside the servo. Verify at least 3 mm usable depth and thread fit
    against the actual fastener. Stop for bottoming, forced alignment or cracked tabs.
 2. **Trial the joint.** Verify hole size, insert fit and layer bonding in the intended
-   material and print orientation. Make one full-size `left_thigh.stl` and
-   `left_shin.stl` from the same revision. Dry-fit the knee before inserts, adhesives
-   or final tightening. Verify both horns seat squarely, the case can be removed and
+   material and print orientation. Use the **alternate** left thigh and shin sets from the
+   same revision. Dry-fit the knee before inserts, adhesives or final tightening.
+   Verify both horns seat squarely, the case can be removed and
    the follower turns without rubbing or loading the shaft sideways. Record horn
    indexing and the zero correction needed on the 25-tooth spline.
 3. **Prove the sequence.** Try the actual tools at the positions below, especially
@@ -35,6 +36,38 @@ physical checks below are open. The software results concern the open-hip Refram
    and the inspection points below. Weigh the assemblies with their hardware, harness,
    pack and covers before accepting the mass budget.
 
+## Servo insertion
+
+A collision-free final pose can trap a part on all sides. The
+[entry check](../cad/case_access.py) uses the finished host print alone. It
+sweeps a case into the sleeve from the drive side, with the labels, drive horn
+and any required follower fitted, plugs out. It measures the full swept volume
+continuously along the axis. A thin rib between two sampled poses still counts.
+
+| Standard sleeve | Count | Finding |
+|---|---:|---|
+| Retaining tabs on both faces | 21 | All trap even the bare rigid case. A different approach angle cannot release it. |
+| Hip yaw, shoulder roll and neck yaw | 5 | No axial interference above 0.001 mm³. Check actual tolerances. |
+| Waist yaw | 1 | A 0.0014 mm³ seated interference exceeds the entry screen threshold. Inspect the fit. |
+
+The trapping check is independent of tool clearance. In the modeled rectangular
+45.22 × 24.72 × 29 mm core, a 12.2 mm radius ball fits with its centre up to
+2.29 mm either way from the centre in the length–depth plane. To leave a box
+around the sleeve, the case centre must cross a face. Whatever the rotation,
+a line in that plane is parallel to the face. A 4.58 mm segment of admissible
+ball centres must therefore fit there. Expanding just five parallel sections
+of plastic per face by the corresponding ball radii leaves at most **1.83 mm**
+of connected span on any of the 21 closed sleeves. The test allows extra room
+at edges. It rules out rigid entry without relying on material flexibility.
+Do not pry apart the lips, disassemble a servo or press it through a sleeve.
+
+The two elbow seats also have 0.0143 mm³ of modeled interference each.
+The [fit kit](fit-kit.md) checks its own alternate paths. Test access with
+the actual case. A closed shin collides with the follower centre screw,
+which stands 0.45 mm proud. The [split knee approach](fit-kit.md#what-the-cad-checks-cover)
+clears that screw by seating the two sides separately. Other yokes still
+need their own mating checks. Stop if either plate has to flex.
+
 ## Straight driver access
 
 The normal [CAD collision test](../cad/check.py) checks the installed screws.
@@ -49,6 +82,8 @@ giving priority to hits on the host.
 | Shaft reach × outer diameter in mm | Own print obstructs | Only other parts obstruct | Clear in screen |
 |---|---:|---:|---:|
 | 40 × 3.0 for M2, 40 × 2.4 for M3 | 24 | 72 | 264 |
+| 40 × 3.0 for M2, 40 × 2.4 for M3, [staged](assembly.md#off-robot-fit-sequence) | 24 | 0 | 336 |
+| Same staged check, unpowered fit kit with six screws fitted on the bench | 10 | 0 | 350 |
 | 40 × 2.0 for both, sensitivity check only | 22 | 66 | 272 |
 | 16 × 3.0 for M2, 16 × 2.4 for M3 | 4 | 64 | 292 |
 
@@ -65,13 +100,86 @@ in the part itself, independent of neighboring parts and joint pose.
 | Shoulder bracket, shoulder pitch drive M3 × 6 | 8 | 37.91 mm |
 | Upper arm, shoulder yaw case M2 × 5 | 8 | 38.66 mm |
 
-Order also matters. The hip pitch case blocks the hip roll drive screws. The knee
-case obstructs two hip yaw case screws per thigh. The shoulder roll case can obstruct
-the shoulder pitch screws only 12.99 mm from the heads. Trial these fixings before
-the neighboring cases go in. Check that each following case can still be inserted.
-A hit flags one approach for inspection. The screen excludes insertion trajectories,
-handles, other fasteners, electronics and wiring. It cannot establish that assembly is
-impossible or that any particular short or angled tool works.
+The [off-robot sequence](assembly.md#off-robot-fit-sequence) delays each
+connection until the adjacent module is ready. The staged check keeps every
+servo and print already connected to either side of that joint. It removes all
+72 neighboring-part hits without changing the 40 mm shafts. This is conditional
+on seating the servos and mating the modules. The straight trial excludes handles,
+screw insertion, wiring, electronics and other fasteners.
+
+### Remaining tool routes
+
+The [additional trials](../cad/driver_trials.py) use the same staged geometry
+and include case and horn screws already fitted, also treating the other screws
+of the current connection as seated. The M3 check bounds a loose screw entering
+sideways, the key sliding in from the same side, turning through 60° to reindex
+and withdrawing. It uses a 2.5 mm diameter envelope around a 2 mm across-flats
+key, 60 mm long arm and at most 3 mm centreline bend radius. The two short-leg
+lengths are separate test dimensions. Measure tip to the centreline of the long
+arm. A key with different dimensions needs a new clearance check.
+
+| M3 × 6 positions | Short leg | Minimum turn gap | Side entry gap | Loose screw gap |
+|---|---:|---:|---:|---:|
+| Shoulder pitch drive, 8 | 19.5 mm | 0.810 mm | 2.060 mm | 0.349 mm |
+| Lower ankle roll follower, 2 | 27 mm | 0.350 mm | 0.550 mm | 0.150 mm |
+
+The standard and alternate prints gave the same nominal minimum gaps.
+The 0.150 mm gap is especially sensitive to
+printing error. The checks exclude fingers, grip, the inside of the socket and
+the applied torque. See the [turning directions](assembly.md#trial-key-routes)
+and confirm the tool can engage and come back out without side load.
+
+For the **14 M2** positions, a longer trial checks a 160 mm deep, 3.6 mm
+diameter passage for the 3 mm shaft and separately checks an 18 mm diameter
+handle starting 90 mm from the head. The eight shoulder
+yaw lines cross a single 2.4 mm wall in the vacant elbow sleeve at 38.66–41.06 mm.
+Only the unpowered kit has access holes there. In the standard torso, four
+shoulder pitch lines cross the neck structure and reach the opposite shoulder
+sleeve at 53.8–56.0 and 88.05–90.25 mm. Two neck yaw lines intersect torso
+material from 28.9 to 139.2 mm along the path. All six torso handles also hit.
+Removing the loose shoulder rails alone leaves the same first obstructions.
+Do not drill through the opposite screw seats or the torso frame.
+
+### Torso driver check
+
+The [unpowered trial](assembly.md#torso-fit-trial) puts those six screws
+through separate 2.2 mm seats while the cases are loose. A 2.4 mm ledge
+in the frame supports each seat around a 4.6 mm pocket for the 4 mm head.
+The case and seats enter together. The two farther rear tabs on each sleeve
+stay fixed. The extra plastic amounts to 1,046 mm³ or 1.26 g of PAHT-CF
+relative to the standard torso. Each loose seat bears over 19 mm² on its
+ledge in nominal CAD. The trial retains the original screw positions and
+all bearing material under the heads. It changes how loads reach the frame.
+
+The [structural check](../cad/fit_strength.py) of the alternate torso used
+the 4.3 kg mass limit, the original servo efforts and a 3 mm mesh.
+With rigid case contact at the sleeve walls, the worst smoothed stress
+was 9.4 MPa under shoulder pitch torque, a factor of 2.66 against the
+assumed 25 MPa yield strength. The largest raw stress outside the rigid
+patches was 16.17 MPa under neck torque. The model gives the removable
+seats and rails no structural credit. It does not predict seat rotation,
+crushing at a ledge, fastener preload or the effects of loose printed fits.
+Check the actual seat contact before inferring strength from this result.
+
+The [torso check](../cad/torso_fit.py) sweeps each pre-fitted pair and its
+case past the other two installed servos. The three paths cleared. It also
+models placing, turning and withdrawing the driver for all 20 M2 screws,
+including the eight outward screws on the loose shoulder rails. Six inner
+screws need a compact tool even though a straight 40 mm shaft clears them.
+
+| Inner screws into fixed tabs | Minimum gap during side entry with the screw on the driver |
+|---|---:|
+| Shoulder pitch, two per side through the front window | 1.10 mm |
+| Neck yaw, two from the lower rear opening | 3.12 mm |
+
+The trial envelope is 28 mm long, with a 3 mm diameter shaft exposed for
+9 mm and a 10 mm diameter grip for the remaining 19 mm. A 15 mm grip fails
+at both shoulders. Measure the actual driver, holder and engaged length.
+The table covers transfer into alignment, excluding the final axial stroke
+where the head contacts its seat. That stroke was checked for overlap.
+The model omits fingers, screw retention on the bit, applied torque and
+the wiring. Verify tool control, fit, removal and strength before accepting
+this assembly. The standard frame remains on hold.
 
 ## Interfaces and wiring
 
@@ -130,8 +238,14 @@ Inspect the PAHT-CF shoulder tab beside the 0.11 mm relief. A local 25.18 MPa
 neck-load peak varied substantially on remeshing. Check the actual layer direction,
 moisture conditioning, insert retention, PETG creep near warm servos and load-bearing
 mounts. Establish allowable loads on physical samples and verify the restraint
-attachment independently before relying on it. The checks here exercised FEA test
-cases and reviewed existing results. No new material tests or stress solves were made.
+attachment independently before relying on it.
+
+The new [split knee analysis](fit-kit.md#strength-of-the-split-parts) and
+[torso analysis](#torso-driver-check) apply only to the alternate prints.
+The reinforced cheek still has local stress peaks over twice the assumed
+yield strength. With only screw support, the thigh’s modeled factor drops
+to 1.22. Keep the trials unloaded until physical fit, material properties
+and the load paths have been verified.
 
 ## Hold points before power and motion
 
@@ -169,8 +283,8 @@ cases and reviewed existing results. No new material tests or stress solves were
 ## Reproduce the preflight
 
 From the repository root with the development, CAD and simulation extras installed,
-run the following read-only checks. The last command is diagnostic. Add
-`--require-clear` to fail on any modeled shaft obstruction. Use the actual
+run the following read-only checks. The entry and driver audits are diagnostic. Add
+`--require-clear` to `cad.case_access` or `cad.tool_access_audit` to fail on obstructions. Use the actual
 `--pan-mm`, `--hex-mm` and `--reach-mm` for a tool comparison.
 
 ```sh
@@ -185,9 +299,15 @@ python -m cad.check
 python -m cad.check_thigh_clearance --sweep --installed --min-gap-mm 2
 python sim/mujoco/check_torques.py
 python sim/mujoco/check_torques.py --covers
-python -m pytest -q tests/test_preflight_access.py tests/test_reframe.py tests/test_torso_access.py \
+python -m pytest -q tests/test_preflight_access.py tests/test_fit_kit.py tests/test_reframe.py tests/test_torso_access.py \
   tests/test_description.py tests/test_torque_support.py tests/test_fea.py tests/test_fea_quality.py
+python -m cad.case_access
 python -m cad.tool_access_audit --details
+python -m cad.tool_access_audit --staged --details
+python -m cad.tool_access_audit --staged --fit-kit --details
+python -m cad.fit_kit --host torso
+python -m cad.driver_trials
+python -m cad.driver_trials --fit-kit
 ```
 
 To repeat the optional regulator fit check, translate the nominal envelope along

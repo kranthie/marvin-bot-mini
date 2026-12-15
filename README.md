@@ -11,11 +11,11 @@ mass with covers is **4.213 kg**, about 87 g below the 4.3 kg limit.
 [Review the design](docs/reframe.md) · [Check the fit](docs/assembly.md#before-printing) ·
 [Track your parts](bom/README.md#track-your-build)
 
-The [original purchase list](bom/bom.xlsx) is unchanged. For the current **print list**,
-use the local checklist or generate `outputs/reframe/reframe.xlsx` with `python -m cad.export`.
-Start with an **unpowered knee fit check**. The [build audit](docs/build-readiness.md)
-found 24 fasteners where a straight driver meets the host print. Verify tool access,
-harness fit and power ratings before committing to the full build.
+**Hold the standard frame print run and powered assembly.** The [build audit](docs/build-readiness.md)
+found that 21 of 27 servo cases cannot enter their one-piece mounts. The experimental
+mounts clear the individual insertions and [six torso screws](docs/assembly.md#torso-fit-trial)
+in CAD. Their strength depends on how the servos fit. Measure the actual parts before
+trying the [unpowered knee set](docs/fit-kit.md). The [purchase list](bom/bom.xlsx) is unchanged.
 
 **Start here:** this README, then [docs/plan.md](docs/plan.md) (phases), [docs/roadmap.md](docs/roadmap.md) (where things stand), [docs/decisions.md](docs/decisions.md) (why things are the way they are) and the [glossary](docs/README.md#glossary). To try it: `pip install -e ".[dev,sim,cad]" && tools/check_all.sh`.
 
@@ -78,11 +78,18 @@ found at least 6.35 mm between the selected hand and hip parts at nominal voltag
 The manipulation clips use no objects or payloads. See the [motion tests](docs/reframe.md#will-the-existing-policies-work)
 and [training and rendering pipeline](sim/motion/README.md).
 
+[Optional precision replay](docs/precision.md) reduces the number of skills
+with sustained tracking errors from 27 to 13 in the nominal test. It also
+clears the rebuilt left sidestep. Some walking errors remain, so the gallery
+still shows the original assisted replay.
+
 ### Lifting a free object
 
-In a separate [tabletop test](docs/skills.md#tabletop-pick-up), the right pincer
-lifted a 12 g block over 60 mm and held it for the last second in all eight trials.
-The stand and block are simulated props. The robot uses the original parts.
+In a separate [tabletop simulation](docs/skills.md#tabletop-pick-up), the existing
+right pincer lifted a 12 g block 60 mm and held it for the last second.
+All 290 intended lifts passed the lift and clearance checks. Two deliberate
+misses failed to lift as expected. The smallest rigid gap was 0.58 mm. The
+grasp uses joint encoders and a simulated pelvis IMU. The robot cannot see the block.
 
 | Whole robot | Pincer detail |
 |---|---|
