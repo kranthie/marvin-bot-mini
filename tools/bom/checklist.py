@@ -1,5 +1,6 @@
 """Serve the shared BOM checklist locally. Only bom/checklist.local.json is written."""
 
+import csv
 import json
 import os
 import tempfile
@@ -30,15 +31,25 @@ def catalog():
         )
         for r in data["lines"]
     ]
+    # Keep purchases shared and print progress specific to this revision.
+    changes = BOOK.parents[1] / "description" / "print_changes.csv"
+    with changes.open(encoding="utf-8", newline="") as stream:
+        sizes = {row["part"]: row["reframe_mm"] for row in csv.DictReader(stream)}
     made = [
         dict(
-            key="make/" + r["part"],
+            key="make/" + r["part"] + "/reframe",
             group=r["material"],
             name=r["part"].replace("_", " ").capitalize(),
             qty=r["qty"],
             spares=0,
             detail=" · ".join(
-                filter(None, [r["size_mm"] + " mm" if r.get("size_mm") else "", r.get("notes")])
+                filter(
+                    None,
+                    [
+                        sizes.get(r["part"], r["size_mm"]) + " mm" if r.get("size_mm") else "",
+                        r.get("notes"),
+                    ],
+                )
             ),
         )
         for r in data["parts"]

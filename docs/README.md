@@ -2,6 +2,7 @@
 
 | Document | What it is |
 |---|---|
+| [reframe.md](reframe.md) | Prototype using the original kit, with test results and first fit checks |
 | [plan.md](plan.md) | Phases, their pass checks and the repository's planned layout |
 | [roadmap.md](roadmap.md) | Where each phase stands and the open items |
 | [requirements.md](requirements.md) | What the robot must and should do |

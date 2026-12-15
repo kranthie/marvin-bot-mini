@@ -89,6 +89,7 @@ def cad_stills(out_dir: Path) -> list[Path]:
 
     from cad import frame
     from cad.build import all_parts
+    from cad.drawing import UPPER_OFFSET
     from tools.render_assembly import servo_cases, world_mesh
     from tools.render_wiring import wire_meshes
 
@@ -111,7 +112,9 @@ def cad_stills(out_dir: Path) -> list[Path]:
     }
     common = {"servo": [m for _, m in servo_cases()], **wire_meshes()}
     (x0, x1), (y0, y1), (z0, z1) = frame.COMPUTER
-    common["pack"] = [trimesh.creation.box(bounds=np.array([[x0, y0, z0], [x1, y1, z1]]) / 1000)]
+    common["pack"] = [
+        trimesh.creation.box(bounds=(np.array([[x0, y0, z0], [x1, y1, z1]]) + UPPER_OFFSET) / 1000)
+    ]
     paths = []
     for covered in (False, True):
         groups = {k: list(v) for k, v in common.items()}
@@ -157,12 +160,19 @@ def cad_stills(out_dir: Path) -> list[Path]:
 
 
 def animate(case: str, azimuth: float = 140, scene_dir: Path | None = None) -> Path:
-    r = Robot(v_supply=check_torques.V_EMPTY, visual=True)
+    # Show the covered frame from the side for the deep-flexion regression.
+    deep = case == "deep-squat"
+    if deep:
+        azimuth = 113
+    r = Robot(v_supply=check_torques.V_EMPTY, visual=True, covers=deep)
     frames = []
     every = int(round(1 / (FPS * r.model.opt.timestep)))
-    rd = None if scene_dir else mujoco.Renderer(r.model, H, W)
+    size = (480, 480) if deep else (H, W)
+    rd = None if scene_dir else mujoco.Renderer(r.model, *size)
     aim = 0.2 if case in ("push-up", "sit-up") else 0.27
     cam = camera(azimuth, z=aim)
+    if deep:
+        cam.elevation, cam.distance, cam.lookat[2] = -6, 0.88, 0.285
     rec = Recorder(r.model, FPS, View(azimuth, elevation=-12, distance=1.6, aim_z=aim))
 
     def record(i):
@@ -170,7 +180,7 @@ def animate(case: str, azimuth: float = 140, scene_dir: Path | None = None) -> P
             if rd is None:
                 rec.add(r.data)
             else:
-                frames.append(Image.fromarray(frame(r, rd, cam)))
+                frames.append(Image.fromarray(frame(r, rd, cam, follow=not deep)))
 
     try:
         check_torques.CASES[case](r, on_step=record)

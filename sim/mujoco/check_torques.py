@@ -5,7 +5,9 @@ through cases that load the joints hardest short of walking:
 
 - stand: robot.yaml's stance, held for 3 s;
 - squat: from the stance down to a deep squat (knee 120°) and back up over 8 s, the hips
-  chosen at each depth to keep the centre of mass over the feet with the trunk upright;
+  chosen at each depth to keep the centre of mass over the feet;
+- deep-squat: the same motion to 130° knee flexion, checking measured depth, joint
+  travel and self-contact through the whole movement;
 - push-up: lying face down on the hands and toes, elbows bent 55°, as when getting up from the
   front (at 60° the elbows' RMS goes past rated with the shells on, so a get-up keeps them
   straighter);
@@ -31,6 +33,7 @@ Needs: pip install -e ".[sim]" and the URDF (python tools/build_urdf.py).
 import argparse
 import math
 import sys
+from functools import partial
 from pathlib import Path
 
 import mujoco
@@ -207,14 +210,56 @@ def case_crouch_rise(r: Robot, *, on_step=None):
     return run(r, goals, 4.0, FEET, on_step=on_step)
 
 
+class SquatProbe:
+    """Verify the simulated motion, independent of the commanded knee angle."""
+
+    def __init__(self, robot: Robot):
+        self.robot = robot
+        self.floor = robot.model.geom("floor").id
+        self.lowest = math.inf
+        self.consecutive = self.longest = 0
+        self.min_margin = math.inf
+        self.contact = None
+
+    def __call__(self, step):
+        r = self.robot
+        height = r.data.qpos[2]
+        self.lowest = min(self.lowest, height)
+        self.consecutive = self.consecutive + 1 if height <= 0.145 else 0
+        self.longest = max(self.longest, self.consecutive)
+        q = r.data.qpos[r.qadr]
+        self.min_margin = min(self.min_margin, float(np.minimum(q - r.lo, r.hi - q).min()))
+        if self.contact is None:
+            for c in r.data.contact:
+                if c.dist < 0 and self.floor not in c.geom:
+                    pair = [r.model.body(r.model.geom_bodyid[g]).name for g in c.geom]
+                    self.contact = f"{pair[0]} x {pair[1]} at step {step}"
+                    break
+
+    def errors(self):
+        # A single frame touching the target height could be a bounce.
+        duration = self.longest * self.robot.model.opt.timestep
+        print(
+            f"deep-squat: minimum pelvis {self.lowest:.4f} m, {duration:.3f} s at or below 145 mm"
+        )
+        if duration < 0.25:
+            yield "pelvis did not stay at or below 145 mm for 0.25 s"
+        # Allow numerical compliance of MuJoCo's soft joint stops.
+        if self.min_margin < -math.radians(0.01):
+            yield f"joint range exceeded by {math.degrees(-self.min_margin):.3f}°"
+        if self.contact:
+            yield f"self-contact {self.contact}"
+
+
 CASES = {
     "stand": case_stand,
     "squat": case_squat,
+    "deep-squat": partial(case_squat, depth=130.0),
     "push-up": case_pushup,
     "sit-up": case_situp,
     "crouch-rise": case_crouch_rise,
 }
-FINISH_TILT = {"stand": 15.0, "squat": 20.0, "crouch-rise": 20.0}
+FINISH_TILT = {"stand": 15.0, "squat": 20.0, "deep-squat": 20.0, "crouch-rise": 20.0}
 
 
 def main() -> int:
@@ -227,7 +272,10 @@ def main() -> int:
     errors = []
     for name in args.case or CASES:
         r = Robot(v_supply=V_EMPTY, covers=args.covers)
-        taus, support_error = CASES[name](r)
+        probe = SquatProbe(r) if name == "deep-squat" else None
+        taus, support_error = CASES[name](r, on_step=probe)
+        if probe is not None:
+            errors.extend(f"{name}: {fault}" for fault in probe.errors())
         if support_error:
             errors.append(f"{name}: {support_error}")
         tilt, height = r.tilt_deg(), r.data.qpos[2]

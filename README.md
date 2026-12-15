@@ -1,12 +1,16 @@
-# Marvin Bot Mini
+# Marvin Bot Mini · Reframe
 
 [![CI](https://github.com/kranthie/marvin-bot-mini/actions/workflows/ci.yml/badge.svg)](https://github.com/kranthie/marvin-bot-mini/actions/workflows/ci.yml) ![Software: Apache-2.0](https://img.shields.io/badge/software-Apache--2.0-blue) ![Hardware: CERN-OHL-S-2.0](https://img.shields.io/badge/hardware-CERN--OHL--S--2.0-blue) ![Stage: simulation](https://img.shields.io/badge/stage-simulation%20only-orange)
 
-A small, low-cost open humanoid for trying locomotion and skills: about 0.6 m tall, weighing 4.23 kg with shells, with 27 powered joints on Feetech serial-bus servos (wrists and pincer grippers included), a fully printed frame with clip-on shells (a wide chest plate over a dark banded abdomen, smooth box-section limbs), and an NVIDIA Jetson Orin Nano Super 8 GB onboard, for about $1.7k in parts. It is the miniature of [Marvin Bot](https://github.com/kranthie/marvin-bot), the 1.41 m open humanoid, and keeps its architecture: one description drives everything else, the frame is drawn in code, every change is checked in MuJoCo, walking and skills are trained in Isaac Lab and ProtoMotions, and the servos' own firmware loop is modelled in every simulation so the policies are trained on the servo the robot will have.
+A 611 mm open humanoid designed around the [original Mini kit](bom/README.md). It keeps all
+27 Feetech servos, their bus assignments, the Jetson, battery, camera and fasteners. The new
+frame raises the waist, opens the electronics bay and gives the thighs room to fold. The
+assembled mass estimate with covers is **4.129 kg**, down 97 g.
 
-**Status:** phase 1, robot in simulation. The [bill of materials](bom/README.md) lists the parts and their estimated cost. The whole frame and its clip-on shells are drawn in code-CAD, ready to assemble: screw holes, snap hooks, cable passages and service-loop gaps, checked clear through every joint's range and stress-checked for landings, falls and the servos' stall torques ([assembly](docs/assembly.md)); the URDF is generated from them. In MuJoCo the simulated servos hold the robot through standing, squatting and the poses of getting up, within their torque limits on an empty battery. A walking policy trained in Isaac Lab on the current model walks, turns and stops in a MuJoCo cross-check on the servo model, with its shells on or off, and one motion-tracking policy plays 30 skills from human motion, five of them for the wrists and pincers (pouring, drinking, a door knob, a light bulb, handing over), upright in all 30 in MuJoCo on the servo model (see the [skills page](docs/skills.md)). See [docs/roadmap.md](docs/roadmap.md).
-
-**Website:** <https://kranthie.github.io/marvin-bot-mini/>, with the robot in 3-D, a 3-D model page (layers, assembly order, skills with live servo loads) and these docs.
+**Experimental branch** · Read the [design review](docs/reframe.md) for the CAD changes,
+motion tests, tradeoffs and first fit checks. The [assembly guide](docs/assembly.md) covers
+the print and assembly sequence. The [published website](https://kranthie.github.io/marvin-bot-mini/)
+and skill animations show the original Mini.
 
 **Start here:** this README, then [docs/plan.md](docs/plan.md) (phases), [docs/roadmap.md](docs/roadmap.md) (where things stand), [docs/decisions.md](docs/decisions.md) (why things are the way they are) and the [glossary](docs/README.md#glossary). To try it: `pip install -e ".[dev,sim,cad]" && tools/check_all.sh`.
 
@@ -18,11 +22,18 @@ A small, low-cost open humanoid for trying locomotion and skills: about 0.6 m ta
 > everything is provided as is, without warranty, under the licences below. Report safety issues
 > privately ([SECURITY.md](SECURITY.md)).
 
-![Marvin Bot Mini: the printed frame, servos and wiring harness (left), and with its clip-on shells (right)](docs/media/robot.png)
+![Reframe CAD from the rear with the shells removed, then fully assembled from the front and rear](docs/media/reframe.png)
 
-<sub>The CAD assembly in its zero pose, with fasteners, servo cases and cable routes. Exported with `tools/render_robot.py --cad-stills` and path traced in Isaac Sim with `tools/render_isaac.py`.</sub>
+<sub>Reframe at zero pose with the installed hardware and routed cables. The assembly comes from
+<code>tools/render_robot.py --cad-stills</code>, rendered with Mitsuba.</sub>
 
 ## In simulation
+
+[Watch Reframe perform a deep squat](docs/media/deep-squat.webp) and
+[review the measurements](docs/reframe.md#motion-tests). Its slow balance test reaches
+136 mm pelvis height. The original tracking policy reaches 240 mm on the new model.
+
+The embedded animations below show the original frame.
 
 ![Walking from the human source to the robot target and trained policy](docs/media/skills/walk.webp)
 
@@ -39,11 +50,11 @@ A small, low-cost open humanoid for trying locomotion and skills: about 0.6 m ta
 
 </details>
 
-Each skill shows three synchronized views. The human on the left performs the original Kimodo motion, the teal robot in the middle shows the retargeted goal, and the white robot on the right shows the tracking policy running in MuJoCo. It is trained on Newton in ProtoMotions and replayed in MuJoCo on the full servo model and the current 4.23 kg robot, where all 30 clips stay upright. The manipulation clips model wrist motion and gripper aperture in free space. The squat and pick-up stop 9-10 cm higher than the reference, and the two-hand wave is the least accurate. The two robot panels are path traced in Isaac Sim. All of them, with their tracking errors, are on the [skills page](docs/skills.md), and the pipeline is in [sim/motion/README.md](sim/motion/README.md).
+Each skill shows three synchronized views. The human on the left performs the original Kimodo motion, the teal robot in the middle shows the retargeted goal, and the white robot on the right shows the tracking policy running in MuJoCo. It is trained on Newton in ProtoMotions and replayed in MuJoCo on the full servo model and the original 4.23 kg robot, where all 30 clips stay upright. The manipulation clips model wrist motion and gripper aperture in free space. The squat and pick-up stop 9-10 cm higher than the reference, and the two-hand wave is the least accurate. The two robot panels are path traced in Isaac Sim. All of them, with their tracking errors, are on the [skills page](docs/skills.md), and the pipeline is in [sim/motion/README.md](sim/motion/README.md).
 
-![Flat walking v9c in the MuJoCo cross-check on the current model with the shells (4.23 kg), path traced in Isaac Sim: stand, walk 0.2 m/s, turn, walk while turning, sidestep, stop](docs/media/flat_walk.webp)
+![Flat walking v9c in the MuJoCo cross-check on the original model with the shells (4.23 kg), path traced in Isaac Sim: stand, walk 0.2 m/s, turn, walk while turning, sidestep, stop](docs/media/flat_walk.webp)
 
-A separate walking policy (flat v9c) is trained in Isaac Lab and replayed in MuJoCo with the servo model, sensor noise and a command delay: it walks at 0.2-0.3 m/s, turns and stops on an empty, a nominal or a full pack, with and without the shells, on the current 4.23 kg robot as on the 4.06 kg one it was trained on: walking, the knees work at 50-66% of their rated torque, and the hip rolls at up to 67% in a sidestep. Its training and results are in [sim/isaaclab/README.md](sim/isaaclab/README.md).
+A separate walking policy (flat v9c) is trained in Isaac Lab and replayed in MuJoCo with the servo model, sensor noise and a command delay: it walks at 0.2-0.3 m/s, turns and stops on an empty, a nominal or a full pack, with and without the shells, on the original 4.23 kg robot as on the 4.06 kg one it was trained on: walking, the knees work at 50-66% of their rated torque, and the hip rolls at up to 67% in a sidestep. Its training and results are in [sim/isaaclab/README.md](sim/isaaclab/README.md).
 
 | Squat | Rising from a crouch |
 |---|---|
@@ -82,7 +93,7 @@ Every source, with its licence and what was used from it, is in [ACKNOWLEDGMENTS
 
 | | |
 |---|---|
-| Height, mass | ~0.60 m; 3.88 kg bare, 4.23 kg with the clip-on shells (`tools/check_description.py`; the printed parts from the CAD, the servos weighed, the computer from its datasheet, the other bought parts estimates); 3.6 kg target, 4.3 kg limit |
+| Height, mass | 611 mm, 3.857 kg bare, 4.129 kg with the clip-on shells (`tools/check_description.py`; the printed parts from the CAD, the servos weighed, the computer from its datasheet, the other bought parts estimates); 3.6 kg target, 4.3 kg limit |
 | Joints | 6 per leg (hip roll, pitch and yaw, knee, ankle pitch and roll), 6 per arm (shoulder pitch, roll and yaw, elbow, wrist yaw, a one-servo pincer), waist yaw, 2 neck; Marvin Bot's joint names |
 | Servos | Feetech STS3250 (4.9 N·m stall) on the legs and shoulder pitch, STS3215 12 V (2.9 N·m stall) on the rest of the arms, the wrists, grippers, waist and neck; magnetic 12-bit encoders, position control |
 | Buses | three Feetech serial buses at 1 Mbit/s (each leg, the upper body), 50 Hz control |
@@ -135,7 +146,7 @@ python tools/bom/summary.py         # BOM totals by group; quantity of each serv
 python tools/bom/book.py --check    # BOM workbook valid and tidy (python tools/bom/book.py tidies it)
 python tools/build_urdf.py --check  # URDF matches the description files
 python -m cad.build                 # part meshes, masses and sizes (cad_model.yaml)
-python -m cad.export                # STL per part (outputs/), the workbook's made-parts sheet
+python -m cad.export                # slicer STLs and workbook copy in outputs/reframe/
 python sim/mujoco/check_torques.py  # held poses on the servo model, against the torque rule
 python sim/mujoco/check_symmetry.py # the training's left-right mirror rule against the model
 python -m cad.check                 # no part, shell or screw meets another through the joints' ranges
@@ -160,7 +171,7 @@ Nothing here is ready to build from yet. What exists, and what a builder would s
 
 | Area | Status |
 |---|---|
-| Frame | every part drawn in code-CAD round the servo as built (Feetech's drawings: `cad/sts.py`), with its fasteners, snap hooks and cable slots, and every screw and insert drawn in place; STL per part, laid for printing; each limb clear through every joint's range against itself and the body it hangs from, the hardware and the servos' plugs included (`python -m cad.check`; one leg against the other is left to the simulators' collisions), and stress-checked (`python -m cad.fea`); the servo's heights off its drawing and its plugs' reach are to measure first |
+| Frame | Generated from the servo drawings. See [clearance, strength and fit checks](docs/reframe.md) for the limits of the simulations and outstanding bench work. |
 | Printed parts | STL; materials and print orientation in [assembly](docs/assembly.md); no slicer profiles |
 | Electronics | power topology and bus layout in `description/robot.yaml`; the power wiring in [electrical/README.md](electrical/README.md); servo bus chains and lead lengths (`python -m cad.harness`); no power board layout |
 | Battery | parts chosen (a 3S pack and a separate 3S BMS board); not built |

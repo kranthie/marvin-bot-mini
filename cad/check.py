@@ -3,13 +3,14 @@
 Each joint is taken to both ends of its range and half of each end (the others at zero), plus a few
 combined poses (a deep squat, arms forward and in, a reach across the chest). In each pose every
 part and servo case is compared with those on other links it can reach: within a limb, a limb
-against the body it hangs from, the pelvis against the upper body (as Marvin Bot's cad/covers.py
-check), and the arm against the pelvis and the leg while the leg stands straight (a leg swung out
-meets a hanging arm, which the policies' self-collision handles, not the ranges). A joint that
+against the body it hangs from, the pelvis and leg against the upper body, and the arm against
+the pelvis and the leg while the leg stands straight. A leg swung out meets a hanging arm,
+which the policies handle through self-collision. A joint that
 another's angle limits (robot.yaml: coupled_limits) is held at its lowest allowed angle where a pose
 leaves it at zero below that. A pair fails when their overlap is more than MIN_CM3: mating faces (a
 horn plate on its horn, a sleeve on its case's face) touch without overlapping. Every part must also
-be one piece, and no shell may cut into the frame it covers.
+be one piece, and no shell may cut into the frame it covers. Two covers on one link, such as
+a helmet and its glued trim, use the tighter HW_CM3 threshold.
 The drawn hardware (cad/hardware.py) is checked with them, at HW_CM3: through the poses against
 the parts and servos of other links; at the zero pose against its own link, where it may meet
 only the servo it screws into (a hole not cut, a screw too long or a buried head shows), and
@@ -78,7 +79,7 @@ def checked(a: str, b: str, leg_moved: bool = True) -> bool:
     pair = {ga, gb}
     if pair in ({"arm", "leg"}, {"arm", "pelvis"}):
         return not leg_moved
-    return pair in ({"pelvis", "upper"}, {"leg", "pelvis"}, {"arm", "upper"})
+    return pair in ({"pelvis", "upper"}, {"leg", "pelvis"}, {"leg", "upper"}, {"arm", "upper"})
 
 
 COUPLED = [
@@ -227,26 +228,24 @@ UNDRAWN = ("(computer)", "(camera)")
 
 
 def own_link(parts: list[Part]) -> list[str]:
-    """A shell must not cut into anything on its own link (the frame it covers, or a servo):
-    only its mounts' hooks and bosses meet the frame, and those are part of the shell's or the
-    frame's solid already, so any overlap left is a shell through a part."""
+    """Check each shell against its frame, servo and the other shells on the same link.
+
+    Mating faces can touch. Glued inserts and adjacent shell halves must occupy
+    separate volumes, even when both parts are optional covers.
+    """
     items = solids(parts)
+    printed = {p.name for p in parts}
+    covers = {p.name for p in parts if p.process == "cover"}
     errors = []
     for p in parts:
         if p.process != "cover":
             continue
         for name, link, m in items:
-            if (
-                link != p.link
-                or name == p.name
-                or name.endswith("_cover")
-                or "cover_" in name
-                or name in ("head_face_panel", "head_ear_pod_l", "head_ear_pod_r")
-            ):
+            if link != p.link or (name in covers and name <= p.name):
                 continue
             v = (p.solid ^ m).volume() / 1000.0
-            if v > MIN_CM3:
-                errors.append(f"{'own link':32} {p.name} x {name}: {v:.2f} cm³")
+            if v > (HW_CM3 if name in printed else MIN_CM3):
+                errors.append(f"{'own link':32} {p.name} x {name}: {v:.4f} cm³")
     return errors
 
 
@@ -285,7 +284,7 @@ def check(parts: list[Part], verbose: bool = False) -> list[str]:
             v = (placed[i] ^ placed[k]).volume() / 1000.0
             if v > limit[i, k]:
                 key = (items[i][0], items[k][0])
-                msg = f"{label:32} {items[i][0]} x {items[k][0]}: {v:.2f} cm³"
+                msg = f"{label:32} {items[i][0]} x {items[k][0]}: {v:.4f} cm³"
                 if verbose or key not in seen:
                     errors.append(msg)
                 seen.add(key)

@@ -95,7 +95,13 @@ FEET = ".*_foot_link"
 # waist servo (cad/electronics.py IMU). The actor reads only its gyro and orientation, which
 # are the same anywhere on the pelvis
 IMU_BODY = "pelvis"
-IMU_OFFSET = (-0.045, 0.0, 0.018)
+IMU_OFFSET = tuple(
+    next(
+        b["xyz"]
+        for b in _skeleton["bodies"]
+        if b["link"] == IMU_BODY and b["budget"] == "electronics"
+    )
+)
 
 
 def joint_models() -> dict[str, str]:

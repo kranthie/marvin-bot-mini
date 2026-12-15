@@ -1,26 +1,22 @@
-"""Export the code-CAD parts for making them, and their list into the BOM workbook.
+"""Export Reframe parts without modifying the purchase workbook or the original prints.
 
-Writes:
-  outputs/stl/<part>.stl            each printed part in millimetres, as built by cad/frame.py
-                                    and cad/shells.py (the right side mirrored), for a slicer:
-                                    laid on the face it stands on best (the most of it on the
-                                    bed) that fits the printer, centred on the bed; STLs of
-                                    parts no longer made are removed
-  outputs/stl/finger_pad.stl        the grippers' pads (4, TPU, glued to the jaws' faces)
-  bom/bom.xlsx "Made parts (CAD)"   one row per part: quantity, process, material, mass and size,
-                                    from description/cad_model.yaml (python -m cad.build); the
-                                    Status and Build notes columns are the builder's and are kept
+Writes slicer-ready STLs in mm to outputs/reframe/stl/ and a workbook copy with the
+revised Made parts sheet to outputs/reframe/reframe.xlsx. The grippers take four copies
+of finger_pad.stl. Each part is laid on its largest supporting face that fits the bed.
+The tracked description/print_changes.csv records any size and mass changes from the kit.
 
 Adapted from Marvin Bot's cad/export.py (every part here is printed, so no DXF).
 
 Usage:
   python -m cad.export           # STLs and the workbook sheet
-  python -m cad.export --check   # exit 1 if the workbook sheet is out of date (CI)
+  python -m cad.export --check   # exit 1 if part identities or the print comparison are stale (CI)
 
 Needs: pip install -e ".[cad]"
 """
 
 import argparse
+import csv
+import io
 import sys
 from pathlib import Path
 
@@ -31,16 +27,18 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from bom.book import (  # noqa: E402
-    PARTS,
+    BOOK,
     generated_stale,
     merge_generated,
+    normalised_bytes,
     read_book,
-    save,
 )
 
-from .build import MODEL, PRINT_MM, mesh_of, parts  # noqa: E402
+from .build import MODEL, PRINT_MM, parts  # noqa: E402
 
-STL_DIR = ROOT / "outputs" / "stl"
+OUTPUT = ROOT / "outputs" / "reframe"
+STL_DIR = OUTPUT / "stl"
+CHANGES = MODEL.with_name("print_changes.csv")
 MATERIALS = {
     "pa_cf": ("PA6-CF or PAHT-CF", "nylon-carbon, printed dry; the load-carrying leg parts"),
     "petg": ("PETG", ""),
@@ -81,6 +79,36 @@ def lay_flat(mesh: trimesh.Trimesh, tries: int = 24) -> trimesh.Trimesh:
     return out
 
 
+def print_stl(mesh: trimesh.Trimesh, name: str, volume: float) -> bytes:
+    """Encode a bed-oriented mesh (mm), checking the actual STL after vertex welding."""
+    # STL stores float32 coordinates without vertex indices. A rounding collision can
+    # weld separate edges or flatten a triangle even when the indexed CAD mesh is closed.
+    v = mesh.vertices.copy()
+    rounded = v.astype(np.float32).astype(np.float64)
+    # Match trimesh's eight-decimal weld when reading the file back.
+    _, inv, counts = np.unique(rounded.round(8), axis=0, return_inverse=True, return_counts=True)
+    affected = counts[inv.ravel()] > 1
+    quantized = trimesh.Trimesh(rounded, mesh.faces, process=False)
+    affected[mesh.faces[quantized.area_faces < 1e-10]] = True
+    if affected.any():
+        # Move only these vertices 0.1 micron towards their own ring of neighbours.
+        # Unit edge vectors keep a long edge from dominating the displacement.
+        start, end = mesh.edges.T
+        direction = np.zeros_like(v)
+        np.add.at(direction, start, trimesh.util.unitize(v[end] - v[start]))
+        v[affected] += 0.0001 * trimesh.util.unitize(direction[affected])
+        v[:, 2] -= v[:, 2].min()
+    raw = trimesh.Trimesh(v, mesh.faces, process=False).export(file_type="stl")
+    check = trimesh.load_mesh(io.BytesIO(raw), file_type="stl")
+    if not check.is_volume or np.any(check.area_faces == 0):
+        raise ValueError(f"{name}: non-manifold or degenerate STL")
+    if not np.isclose(check.volume, volume, rtol=5e-6, atol=0):
+        raise ValueError(f"{name}: STL volume differs from CAD by more than 5 ppm")
+    if not np.allclose(check.bounds, mesh.bounds, rtol=0, atol=0.001):
+        raise ValueError(f"{name}: STL bounds changed by more than 0.001 mm")
+    return raw
+
+
 def part_rows() -> list[dict]:
     """The Made parts sheet's generated columns, one row per part (left and right separate)."""
     model = yaml.safe_load(MODEL.read_text())
@@ -116,37 +144,59 @@ def part_rows() -> list[dict]:
     return rows
 
 
+def print_changes(data, rows):
+    """Only size and mass may differ from the bought design. Keep an auditable delta."""
+    original = {p["part"]: p for p in data["parts"]}
+    same_spec = []
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(["part", "original_g", "reframe_g", "original_mm", "reframe_mm"])
+    for part in rows:
+        name = part["part"]
+        if name not in original:
+            raise ValueError(f"additional part: {name}")
+        old = original[name]
+        same_spec.append(dict(part, mass_g=old["mass_g"], size_mm=old["size_mm"]))
+        if part["mass_g"] != old["mass_g"] or part["size_mm"] != old["size_mm"]:
+            writer.writerow([name, old["mass_g"], part["mass_g"], old["size_mm"], part["size_mm"]])
+    if generated_stale(data, same_spec):
+        raise ValueError("part list, quantities, materials or processes changed from the BOM")
+    return out.getvalue()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--check", action="store_true", help="fail if the workbook is out of date")
+    ap.add_argument("--check", action="store_true", help="check print changes against the BOM")
     args = ap.parse_args()
     rows = part_rows()
     data = read_book()
+    changes = print_changes(data, rows)
     if args.check:
-        stale = generated_stale(data, rows)
-        if stale:
-            print(f"bom/bom.xlsx: {', '.join(stale)} out of date: run python -m cad.export")
+        if not CHANGES.exists() or CHANGES.read_text() != changes:
+            print("description/print_changes.csv out of date: run python -m cad.export")
             return 1
-        print(f"bom/bom.xlsx: {PARTS} up to date")
+        print("Print list matches purchased design and recorded mass and size changes")
         return 0
+    CHANGES.write_text(changes)
     STL_DIR.mkdir(parents=True, exist_ok=True)
     made = set()
     for name, solid, *_ in parts():
-        mesh = mesh_of(solid)
-        mesh.apply_scale(1000.0)  # back to millimetres for a slicer
-        lay_flat(mesh).export(STL_DIR / f"{name}.stl")
+        g = solid.to_mesh64()  # keep CAD precision in mm through bed alignment
+        mesh = trimesh.Trimesh(g.vert_properties[:, :3], g.tri_verts, process=False)
+        raw = print_stl(lay_flat(mesh), name, solid.volume())
+        (STL_DIR / f"{name}.stl").write_bytes(raw)
         made.add(name)
     pad = trimesh.creation.box(PAD_MM)
     pad.apply_translation([0, 0, PAD_MM[2] / 2])
-    pad.export(STL_DIR / "finger_pad.stl")
+    (STL_DIR / "finger_pad.stl").write_bytes(print_stl(pad, "finger_pad", np.prod(PAD_MM)))
     made.add("finger_pad")
     for old in sorted(STL_DIR.glob("*.stl")):
         if old.stem not in made:  # a part renamed or dropped: don't leave it to be printed
             old.unlink()
             print(f"removed {old.relative_to(ROOT)}")
-    changed = save(merge_generated(data, rows))
-    print(f"wrote {len(rows)} STLs to {STL_DIR.relative_to(ROOT)}")
-    print(f"bom/bom.xlsx {'updated' if changed else 'unchanged'}")
+    raw, _, _ = normalised_bytes(BOOK, merge_generated(data, rows))
+    (OUTPUT / "reframe.xlsx").write_bytes(raw)
+    print(f"wrote {len(rows)} STLs and a workbook copy under {OUTPUT.relative_to(ROOT)}")
     return 0
 
 

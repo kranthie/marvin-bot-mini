@@ -1,5 +1,8 @@
 # Motion pipeline: human motion to a Marvin Bot Mini tracking policy
 
+> The training runs below used the original Mini. See the
+> [Reframe review](../../docs/reframe.md#motion-tests) for results on this branch.
+
 Marvin Bot's motion pipeline ([its README](https://github.com/kranthie/marvin-bot/blob/main/sim/motion/README.md)
 explains every step and why), run on the mini. The same 25 human motions generated with Kimodo
 (locomotion, sidesteps, turns, a jog, a march, a kick, squatting and picking up, a bow, a dance

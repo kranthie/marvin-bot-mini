@@ -1,5 +1,8 @@
 # Roadmap
 
+> The roadmap below tracks the original Mini. See the
+> [Reframe review](reframe.md#motion-tests) for results on this branch.
+
 Current phase: **1, robot in simulation** (started 2026-11-09). Phases and pass checks are defined in [plan.md](plan.md).
 
 | Phase | Status |

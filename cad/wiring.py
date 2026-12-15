@@ -14,7 +14,7 @@ every CLIP_PITCH between. A clip is a U-channel standing on the frame, open away
 lead pressed in flat past two lips.
 
 The electronics' cables (RUNS: the pack's lead, the USB leads, the IMU's cable, the camera's
-ribbon, the boost regulator's leads, the legs' 12 V feeds) are routed the same way between the
+ribbon, the boost regulator's leads, the switch wires) are routed the same way between the
 boards (cad/electronics.py, which the routes keep clear of) and held by hook-and-loop ties:
 each through a strap loop, a printed bridge standing on the frame that the tie threads under
 and wraps round the cables lying on it, one every STRAP_PITCH and at each end of a joint's loop.
@@ -38,6 +38,7 @@ import yaml
 
 from . import electronics as el
 from . import harness as H
+from .drawing import OFFSET, UPPER_OFFSET
 from .layout import JOINTS, ORIGIN, SERVOS
 from .lib import union
 
@@ -53,7 +54,9 @@ REACH = 7.0  # mm: a clip stands on frame at most this far from the route
 CH_W, CH_H, CH_L, WALL, LIP = 4.8, 4.0, 6.0, 1.2, 0.7
 SLOT = (9.0, 5.5)  # mm: a pass-through slot, the lead's plug through it
 STRAP_PITCH = 50.0  # mm between strap loops along a run
-WAIST_GAP = (37.7, 40.5)  # mm: the pelvis's deck top to just above the torso's floor (world z)
+WAIST_GAP = (
+    np.array([37.7, 40.5]) + UPPER_OFFSET[2]
+)  # mm: the pelvis's deck top to just above the torso's floor (world z)
 # a strap loop: a bridge over a tunnel the tie threads through, across the run
 ST_W, ST_H, ST_L, ST_WALL, ST_TOP = 11.0, 2.6, 6.0, 2.0, 1.6
 
@@ -67,7 +70,7 @@ RUNS = [
         "power",
         (28.0, -38.0, 181.0),
         "torso_link",
-        (-36.0, -17.0, 127.0),
+        tuple(el.power_face(el.FUSES[0])),
         "torso_link",
         [(14.0, -42.0, 172.0), (14.0, -30.0, 154.0), (-20.0, -30.0, 154.0)],
     ),
@@ -75,7 +78,7 @@ RUNS = [
     (
         "boost in",
         "power",
-        (-36.0, -17.0, 107.0),
+        tuple(el.power_face(el.FUSES[1])),
         "torso_link",
         (-30.0, 47.0, 104.0),
         "torso_link",
@@ -131,7 +134,7 @@ RUNS = [
     (
         "IMU cable",
         "signal",
-        (-40.0, 0.0, 30.0),
+        (-48.0, 0.0, 30.0),
         "pelvis",
         (8.0, -47.0, 61.0),
         "torso_link",
@@ -154,7 +157,7 @@ RUNS = [
         "signal",
         (-20.0, 18.0, 160.0),
         "torso_link",
-        (-36.0, -30.0, 132.0),
+        tuple(el.power_face(el.RELAY)),
         "torso_link",
         [],
     ),
@@ -296,8 +299,9 @@ def route():
     srv += [m.mirror([0, 1, 0]) for m in srv]
     from .lib import span
 
-    elec = [it.solid for it in el.torso_items() + el.pelvis_items()]
-    elec.append(span(*frame.COMPUTER))  # the computer, on end
+    elec = [it.solid.translate(UPPER_OFFSET) for it in el.torso_items()]
+    elec.extend(it.solid for it in el.pelvis_items())
+    elec.append(span(*frame.COMPUTER).translate(UPPER_OFFSET))  # the computer, on end
     servo = _vox(union(*srv, *elec), shape)  # neither a servo nor a board can be crossed
     names = list(F)
     label = np.zeros(shape, np.int16)  # 1 + the frame part's index; -1 a right-side part
@@ -318,6 +322,10 @@ def route():
 
     everything = union(*srv, *elec, *shw, *mir)
     blockers = {n: union(everything, *[F[m] for m in names if m != n]) for n in names}
+    # Clips remain when the leads are out. Keep a straight tool path to the boards
+    # on both sides, including the reflected copy of a clip on a paired chain.
+    tools = union(*frame.board_tools(), *frame.switch_access()).translate(UPPER_OFFSET)
+    blockers["torso"] = union(blockers["torso"], tools, tools.mirror([0, 1, 0]))
 
     def _clip(P, i, link, lead, chain, solid=None):
         """A clip at route point i on a frame part of `link`, or None where none fits."""
@@ -366,6 +374,9 @@ def route():
             both=chain.startswith("left") and not name.startswith("left_"),
         )
 
+    # Short paths for the waist feeds and camera ribbon. Keep the same joint
+    # crossings, shell penalties, pass-through costs and solid keepouts.
+    short_cost = np.where(cost < 60, np.maximum(1, cost / 10), cost)
     leads, clips, slots = [], [], []
     for chain, (start, servos) in H.CHAINS.items():
         prev, prev_link = start, H.link_of_point(start)
@@ -376,9 +387,10 @@ def route():
             way = [_free_near(free, pa)]
             way += [_crossing(free, j, pa, pb) for j in crossed]
             way += [_free_near(free, pb)]
+            lead_cost = short_cost if s == "left_hip_roll" else cost
             stretches = []
             for a, b in zip(way[:-1], way[1:], strict=True):
-                seg = _astar(cost, a, b) if a and b else None
+                seg = _astar(lead_cost, a, b) if a and b else None
                 if seg is None:
                     raise RuntimeError(f"no route for {chain}: {prev_name} to {s}")
                 stretches.append(seg)
@@ -448,14 +460,18 @@ def route():
             prev, prev_link, prev_name = pb, SERVOS[s].link, s
     runs, straps = [], []
     for name, kind, a, a_link, b, b_link, via in RUNS:
-        pa, pb = np.asarray(a, float), np.asarray(b, float)
+        pa, pb = a + OFFSET[a_link], b + OFFSET[b_link]
         crossed = H.path(a_link, b_link)
         # (the via points are on the far side of any joint the run crosses)
         way = [_free_near(free, pa)] + [_crossing(free, j, pa, pb) for j in crossed]
-        way += [_free_near(free, np.asarray(v, float)) for v in via] + [_free_near(free, pb)]
+        way += [_free_near(free, v + OFFSET[b_link]) for v in via] + [_free_near(free, pb)]
+        # Lay the camera ribbon along the shortest free path between the
+        # same neck crossings. Save slack for flexion on a 300 mm ribbon.
+        # Preserve shell penalties, pass-through costs and all keepouts.
+        run_cost = short_cost if name == "camera ribbon" else cost
         segs = []
         for u, w in zip(way[:-1], way[1:], strict=True):
-            seg = _astar(cost, u, w) if u and w else None
+            seg = _astar(run_cost, u, w) if u and w else None
             if seg is None:
                 raise RuntimeError(f"no route for {name}")
             segs.append(seg)

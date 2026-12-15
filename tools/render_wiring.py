@@ -28,8 +28,9 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from cad import frame  # noqa: E402
+from cad import electronics, frame, harness  # noqa: E402
 from cad.build import all_parts  # noqa: E402
+from cad.drawing import UPPER_OFFSET  # noqa: E402
 from tools.render_assembly import captioned, servo_cases, world_mesh  # noqa: E402
 
 OUT = ROOT / "docs" / "media" / "wiring.png"
@@ -46,18 +47,18 @@ RUN = {"power": [0.95, 0.55, 0.1, 1], "signal": [0.15, 0.45, 0.9, 1]}
 RIBBON = [0.9, 0.75, 0.15, 1]
 # (title, azimuth, elevation, look-at (m), distance (m), what to leave out)
 VIEWS = [
-    ("Front", 180, -5, (0.0, 0.0, 0.03), 0.8, {"cover"}),
-    ("Back", 0, -5, (0.0, 0.0, 0.03), 0.8, {"cover"}),
+    ("Front", 180, -5, (0.0, 0.0, 0.015), 0.82, {"cover"}),
+    ("Back", 0, -5, (0.0, 0.0, 0.015), 0.82, {"cover"}),
     (
         "Left side with arm removed · USB and boost regulator",
         270,
         -5,
-        (-0.01, 0.04, 0.1),
+        (-0.018, 0.04, 0.14),
         0.3,
         {"cover", "arm", "arm_servo"},
     ),
-    ("Chest and battery pack", 160, -15, (0.03, 0.0, 0.18), 0.32, {"cover"}),
-    ("Board bay from behind", 20, -10, (-0.03, 0.0, 0.09), 0.3, {"cover"}),
+    ("Chest and battery pack", 160, -15, (0.022, 0.0, 0.175), 0.32, {"cover"}),
+    ("Board bay from behind", 20, -10, (-0.038, 0.0, 0.125), 0.3, {"cover"}),
     ("Waist and pelvis", 140, -25, (0.0, 0.0, 0.03), 0.3, {"cover"}),
 ]
 
@@ -101,9 +102,7 @@ def scene():
             groups[key].append(world_mesh(it.solid, it.link or p.link))
     (x0, x1), (y0, y1), (z0, z1) = frame.COMPUTER  # the computer's outline, world mm
     groups["computer"].append(
-        trimesh.creation.box(
-            bounds=[[x0 / 1e3, y0 / 1e3, z0 / 1e3], [x1 / 1e3, y1 / 1e3, z1 / 1e3]]
-        )
+        trimesh.creation.box(bounds=(np.array([[x0, y0, z0], [x1, y1, z1]]) + UPPER_OFFSET) / 1000)
     )
     for s, m in servo_cases():
         key = "arm_servo" if is_arm(s.link) else "servo"
@@ -119,7 +118,15 @@ def wire_meshes():
         P = np.asarray(lead["path"], float)
         wires["lead"].append(tube(P, 1.6))
         if lead["chain"].startswith("left"):
-            wires["lead"].append(tube(P * [1, -1, 1], 1.6))
+            right = P * [1, -1, 1]
+            # The frame clips mirror across the centreline. The leg adapters
+            # are rotated relative to one another, and both arms share one board.
+            if lead["frm"] == "adapter":
+                socket = electronics.servo_socket("right leg") + UPPER_OFFSET
+                right = np.vstack((socket, right))
+            elif lead["frm"] == "power board":
+                right = np.vstack((harness.POWER_BOARD, right))
+            wires["lead"].append(tube(right, 1.6))
     for run in routes.get("runs", []):
         P = np.asarray(run["path"], float)
         key = "ribbon" if "ribbon" in run["name"] else run["kind"]

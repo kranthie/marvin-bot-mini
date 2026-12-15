@@ -7,7 +7,7 @@
 | ID | Requirement | Target | Level |
 |---|---|---|---|
 | R1 | Standing height | about 0.60 m | must |
-| R2 | Total mass with battery | ≤3.6 kg target bare; ≤4.3 kg limit as it runs, add-on shells included (the robot is 3.88 kg bare, over the target, and 4.23 kg with the shells, 74 g under the limit; decisions 2026-11-30, 2026-12-03, 2026-12-11) | must |
+| R2 | Total mass with battery | ≤3.6 kg target bare and ≤4.3 kg limit with shells. [Reframe](reframe.md) estimates 3.857 kg bare, over target, and 4.129 kg with shells, 171 g under the limit. | must |
 | R3 | Joint names and layout | Marvin Bot's joint names, so its motion pipeline carries over; a wrist yaw and a one-servo pincer in place of its wrists and hands | must |
 
 ## Mobility

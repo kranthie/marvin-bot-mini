@@ -61,8 +61,9 @@ HAND = math.pi  # the forearm frame's z points up the forearm; the hand frame's 
 # torso_link (G1's, at its waist). As on Marvin Bot, the retargeting URDF calls the real torso
 # torso_body and adds this frame below it, so the keypoint lands where retarget_mini.py puts the
 # source's torso point: 3.7 cm ahead of and 2.2 cm above the hips (Marvin Bot's 9 and 5.5 cm,
-# scaled by the shoulders' height above the hips). The torso origin is 4.5 cm above the hips.
-TORSO_FRAME = (0.037 - 0.18, 0.0, 0.022 - 0.03 - 0.045)
+# scaled by the shoulders' height above the hips). The simulated pivot follows the CAD.
+_waist = yaml.safe_load((DESC / "skeleton.yaml").read_text())["joints"]["waist_yaw"]["xyz"]
+TORSO_FRAME = (0.037 - 0.18 - _waist[0], -_waist[1], 0.022 - 0.03 - _waist[2])
 MOTION_POSE: dict = {}  # robot.yaml's stance as it is (wrists and pincers at 0)
 V_NOMINAL = _robot["power"]["pack"]["v_nominal"]
 

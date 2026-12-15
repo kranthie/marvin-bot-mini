@@ -1,8 +1,8 @@
 """Where everything sits: link origins and servo frames at the zero pose, from description/.
 
-All parts are drawn in the world frame at the zero pose (the pelvis frame, mm; left side and
-centre) and then moved into their link's frame. Link frames carry no rotation at the zero pose
-(skeleton.yaml), so that move is a translation.
+The assembly uses the pelvis frame at the zero pose (mm, left side and centre). cad/drawing.py
+maps the upper and lower drawing datums into the individual link frames. With zero link rotation
+at the zero pose (skeleton.yaml), those moves are translations.
 
 A servo's frame: origin on its shaft axis at the case's top face; z along the output (the horn
 side), x along the case's length (robot.yaml's length: the shaft sits SHAFT_OFF from the case's

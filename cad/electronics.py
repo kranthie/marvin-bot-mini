@@ -87,12 +87,15 @@ SOCKETS_OFF = 4.5  # the servo sockets' centre from the board's middle, towards 
 # carrying the relay, the two fuse holders, the terminal strip and the upper bus's four headers.
 POWER = ((-39.0, -6.0), (96.5, 138.5))
 POWER_HOLE_IN = 3.0
-# the relay's room: 15 x 22.5 x 16, a micro-ISO-footprint PCB relay; the sub-miniature one named
-# in the BOM (Hongfa HFKC class, 12.9 x 12 x 9.9 mm, 30 A switching) sits well inside it
-RELAY = ((-38.5, -23.5), (115.0, 137.5), 16.0)
-FUSES = [((-21.0, -14.0), (117.5, 136.5), 16.0), ((-21.0, -14.0), (97.5, 116.5), 16.0)]
-TERMINALS = ((-38.5, -23.5), (97.5, 113.0), 10.0)  # screw terminal blocks
-HEADERS = ((-11.0, -6.1), (97.5, 130.5), 10.0)  # four 5267-type three-pin headers, a column
+# Keep the four corners clear for a 5 mm socket-head access path. The two fuses
+# lie across the ends of the board, with the paired bus headers just inside them.
+# These are envelope allocations. Confirm the actual footprints and pin locations
+# on the purchased perfboard before drilling or soldering.
+RELAY = ((-38.7, -23.7), (106.0, 128.5), 16.0)  # full 15 × 22.5 × 16 mm allowance
+FUSES = [((-31.0, -12.0), (131.5, 138.5), 16.0), ((-31.0, -12.0), (96.5, 103.5), 16.0)]
+TERMINALS = ((-23.2, -8.2), (109.75, 125.25), 10.0)
+# Two pin rows nine 2.54 mm pitches apart, centred on the power board.
+HEADERS = [((-22.8, -6.3), (103.62, 108.52), 10.0), ((-22.8, -6.3), (126.48, 131.38), 10.0)]
 
 # -------------------------------------------------------------------- the left side, outside
 
@@ -103,9 +106,9 @@ BOOST = ((-42.0, -26.8), (44.6, 50.3), (84.0, 125.0))
 # ------------------------------------------------------------------------------- the pelvis
 
 # Adafruit BNO085 breakout, 25.6 x 22.7 x 4.6 mm, on 0.8 mm foam tape on the inside of the
-# pelvis's back wall (its face at x -48), behind the waist servo, below the deck, its long side
+# pelvis's back wall (its face at x -56), behind the waist servo, below the deck, its long side
 # across (the front plate carries the hip girdle's mounts)
-IMU = ((-47.2, -42.6), (-12.8, 12.8), (7.0, 29.7))
+IMU = ((-55.2, -50.6), (-12.8, 12.8), (7.0, 29.7))
 
 
 def _pcb_x():
@@ -147,11 +150,15 @@ def servo_socket(name: str) -> np.ndarray:
     return np.array([pcb0 - ADAPTER_H - 6.0, y, z])
 
 
+def power_face(component) -> np.ndarray:
+    """Centre of a power board component's outward face, in the torso drawing."""
+    y, z, h = component
+    return np.array([_pcb_x()[0] - h, sum(y) / 2, sum(z) / 2])
+
+
 def headers() -> np.ndarray:
-    """Where the upper bus's four chains start: the power board's headers."""
-    pcb0, _ = _pcb_x()
-    (y0, y1), (z0, z1), h = HEADERS
-    return np.array([pcb0 - h - 6.0, (y0 + y1) / 2, (z0 + z1) / 2])
+    """Shared routing point between the two header pairs, 6 mm out for their plugs."""
+    return np.mean([power_face(pair) for pair in HEADERS], axis=0) - [6.0, 0.0, 0.0]
 
 
 # ------------------------------------------------------------------ the computer's connectors
@@ -228,9 +235,9 @@ def torso_items() -> list[Item]:
         ("fuse holder (servos, 20 A)", FUSES[0]),
         ("fuse holder (computer, 5 A)", FUSES[1]),
         ("terminal strip", TERMINALS),
-        ("bus headers", HEADERS),
     ]:
         items.append(_item(name, ((pcb0 - h, pcb0), (a0, a1), (b0, b1))))
+    items.append(_item("bus headers", *[((pcb0 - h, pcb0), y, z) for y, z, h in HEADERS]))
     return items
 
 

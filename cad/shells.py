@@ -1,13 +1,9 @@
-"""Clip-on shells in Marvin Bot's design language, and how they attach.
+"""Clip-on shells and how they attach.
 
-The robot works without them: they give it a finished body and some protection, and carry no
-load. A wide white chest plate, its front bulging, with a raised panel above a chamfered,
-flat-bottomed chevron, over a narrower dark abdomen in three bands. The limbs in smooth box
-sections with chamfered ends: shoulder caps with curved, rolled-under lower edges, upper-arm and
-thigh and shin wrapped all round with calf vents, forearm guards, hand, toe and heel caps,
-a domed pod on each hip. A dark hip girdle; a wide rounded-box
-helmet head with a dark face panel set back in its opening, two eye slots for lights, and a
-domed dark lens pod each side. White and black PETG, 1.4 mm skins 2 mm off the frame.
+The robot works without them. The chest shields the battery and its board. Below it, two
+open arches give the rising thighs room beside a central fastening tab. Swept vents run
+across the computer bay and the faceted limb covers. The head has a recessed dark visor.
+White and black PETG, nominally 1.4 mm skins with a 2 mm gap over the frame.
 
 Each shell is a loft of designed sections, sized from what it covers (the frame parts, servos
 and equipment on its link) and kept clear of the neighbouring links' parts through every
@@ -32,8 +28,9 @@ import numpy as np
 
 from . import electronics, frame, hardware
 from . import servo as sv
+from .drawing import ORIGIN, SERVOS, UPPER_OFFSET, to_link
 from .hardware import Hw, Item
-from .layout import JOINTS, ORIGIN, RANGES, SERVOS, to_link
+from .layout import JOINTS, RANGES
 from .lib import BIG, Part, box, cyl, half, hull, span, union
 
 SKIN, GAP = 1.4, 2.0  # mm: the shells carry no load (1.4 mm is three 0.45 mm lines)
@@ -349,7 +346,9 @@ def torso_contents(frames):
     from . import wiring
 
     loops = [
-        wiring.strap_solid(st["at"], st["n"], st["t"]).minkowski_sum(mf.Manifold.sphere(0.3, 8))
+        wiring.strap_solid(st["at"] - UPPER_OFFSET, st["n"], st["t"]).minkowski_sum(
+            mf.Manifold.sphere(0.3, 8)
+        )
         for st in wiring.load().get("straps", [])
         if st["part"] == "torso"
     ]
@@ -457,7 +456,7 @@ def _belly_slab(lo, hi, z0, z1, d):
 CHEST_W, CHEST_W_LOW, CHEST_LOW, CHEST_WIDE_Z, CHEST_R = 62.5, 54.0, 118.0, 165.0, 10.0
 CHEST_POP, CHEST_CF = 18.0, 15.0
 PANEL_PROUD, PANEL_BEVEL, PANEL_Z, PANEL_FLAT = 4.0, 10.0, (146.0, 176.0), 22.0
-BANDS, BAND_GAP, BAND_R, BELLY_TOP = 3, 2.4, 5.0, 116.0  # the dark abdomen's bands
+BELLY_R, BELLY_TOP = 5.0, 116.0
 
 
 def _rsoft(core, r):
@@ -507,25 +506,59 @@ def _chevron(z_mid, z_side, flat):
 
 
 def _belly(contents, o):
-    """The abdomen's bands (rounded slabs, front corners cut) and the core under their gaps."""
+    """One continuous shell and an inset lip where it meets the chest."""
     b = slab_bounds(contents, 40.0, 132.0)
     g = GAP + SKIN
     w, fr, bk = max(abs(b[1]), abs(b[4])) + g + 2.5, b[3] + g + 2.0, b[0] - g - 1.0
-    d = BAND_R - o
-    zs = np.linspace(42.0, BELLY_TOP, BANDS + 1)
+    d = BELLY_R - o
     sec = (bk, fr, w, 6.0, 4.0)
-    bands = [
-        soft(_belly_slab(sec, sec, z0 + BAND_GAP / 2, z1 - BAND_GAP / 2, d), BAND_R)
-        for z0, z1 in zip(zs, zs[1:], strict=False)
-    ]
+    body = soft(_belly_slab(sec, sec, 43.2, BELLY_TOP - 1.2, d), BELLY_R)
     sec = (bk + 1.5, fr - 1.5, w - 1.5, 6.0, 4.0)
-    return bands, soft(_belly_slab(sec, sec, 42.0, BELLY_TOP + 6.0, d), BAND_R)
+    return body, soft(_belly_slab(sec, sec, 42.0, BELLY_TOP + 6.0, d), BELLY_R)
+
+
+def _thigh_arch():
+    """Relieve each front corner in the plane of hip flexion.
+
+    Leave a tapered tongue around the lower screw and a full rail behind each side hook.
+    At the front face, x = 34.9 mm, the cut rises to 61.5 mm. At the hook, x = 24.5 mm,
+    the bottom edge stays at 49 mm. Dimensions are in the torso's design frame.
+    """
+    ramp = plane_keep((24.5, 0, 49), (-1.2, 0, 1))
+    tongue = plane_keep((0, 9, 45), (0, -1, 0.4))
+    arch = span((18, 50), (0, 70), (40, 68)) ^ ramp ^ tongue
+    return union(arch, arch.mirror([0, 1, 0]))
+
+
+def _torso_vents():
+    """Cut matching pairs of swept openings in the chest and computer bay.
+
+    Keep the centreline intact. All chest slots above the pack ledge lie beyond the
+    pack's side lips or on the back, away from the bezel, tether eyes and screws.
+    """
+    chest = [
+        *[_blade("x", (7, z), (45, z + 11), (3.0, 2.0), (22, 60)) for z in (123, 133)],
+        *[_blade("x", (43, z), (54, z + 13), (2.8, 1.8), (24, 60)) for z in (155, 168, 181)],
+        *[_blade("x", (7, z), (29, z + 6), (2.8, 1.8), (-65, -35)) for z in (185, 194)],
+    ]
+    belly = [
+        *[_blade("x", (8, z), (41, z + 10), (3.5, 2.5), (27, 45)) for z in (65, 76, 87, 98)],
+        *[_blade("x", (7, z), (37, z + 9), (3.7, 2.6), (-60, -42)) for z in range(52, 103, 10)],
+    ]
+    # Side vents stop before the seam at x = -8. They leave continuous material
+    # along the bottom edge and around the four clips at z = 60.
+    for x in (-41, -31, -21, -2, 8, 18):
+        belly.append(_blade("y", (x, 74), (x + 7, 105), (3.2, 2.1), (45, 65)))
+
+    def both(s):
+        m = union(*s)
+        return union(m, m.mirror([0, 1, 0]))
+
+    return both(chest), both(belly)
 
 
 def torso_shells(frames):
-    """A wide white chest plate, its front bulging, with a raised panel above a chamfered,
-    flat-bottomed chevron, a light slot across it and vents across its back; under it a
-    narrower dark abdomen in three bands. Each in a front and a back half."""
+    """White battery shield and a ventilated dark abdomen, each split front and back."""
     contents = torso_contents(frames)
 
     def chest(o):
@@ -537,7 +570,7 @@ def torso_shells(frames):
     bo, core_o = _belly(contents, 0.0)
     bi, core_i = _belly(contents, -SKIN)
     inner = union(
-        ci, core_i, *bi, core_i.translate([0, 0, -10.0]) ^ half("z", -1, 48.0)
+        ci, core_i, bi, core_i.translate([0, 0, -10.0]) ^ half("z", -1, 48.0)
     )  # open below
     white = co - inner
     # the raised panel: the hull of the panel above its chamfer and a strip just under the
@@ -560,11 +593,10 @@ def torso_shells(frames):
     white = white - inner
     white = white - cyl(76.0, 40.0, "z", (-4.0, 0, 225.0))  # the neck
     for sy in (1, -1):  # round the shoulder pitch servos' ends and their horns
-        white = white - rbox_y((34.0, 30.0, 58.0), (0.0, sy * 60.0, 177.5), 8.0)
-    fx = co.bounding_box()[3] + PANEL_PROUD
-    white = white - rbox3((24.0, 32.0, 5.0), (fx - 8.0, 0.0, 192.0), 2.4)  # the light slot
-    for z in np.arange(181.0, 200.0, 4.5):  # the back's vents, over the e-stop
-        white = white - rbox3((20.0, 30.0, 2.2), (-50.0, 0.0, z), 1.0)
+        # A 6 mm inside radius clears the lower corners of the shoulder sleeve.
+        white = white - rbox_y((34.0, 30.0, 58.0), (0.0, sy * 60.0, 177.5), 6.0)
+    chest_slots, belly_slots = _torso_vents()
+    white = white - chest_slots
     # the e-stop's round bezel through the back, 0.6 mm clear all round
     assert frame.SHELL_T == SKIN, "the bezel is as deep as the shell"
     white = white - cyl(frame.BEZEL + 1.2, 20.0, "x", (frame.ESTOP_FACE + 2.0, 0, frame.ESTOP_Z))
@@ -578,7 +610,12 @@ def torso_shells(frames):
     frames["torso"] = frames["torso"] - (white ^ near).minkowski_sum(mf.Manifold.sphere(0.3, 8))
     pack = union(span(*electronics.PACK), span(*electronics.BMS))
     assert (pack ^ white).volume() < 1e-3 and (pack - inner).volume() < 1e-3, "pack"
-    dark = (union(*bo, core_o) - inner - co) ^ half("z", 1, 41.0)
+    dark = (union(bo, core_o) - inner - co - _thigh_arch() - belly_slots) ^ half("z", 1, 41.0)
+    # A flat pad carries the screw head right down to the toe of the tongue. Without
+    # it the rounded lip runs out at the lower rim of the counterbore.
+    from .lib import rbox
+
+    dark = union(dark, rbox((2.5, 11, 8), (33.25, 0, 46), 2.0, "x"))
     ws = frame.WAIST_SIDE_Y + 3.0
     rim = ws + frame.PORT_RIM, 3.0 + frame.PORT_RIM  # the left front snaps go through the rim
     m_chest_f = [
@@ -657,7 +694,9 @@ def _carve(shell, other, joint, child):
         r = [0.0, 0.0, 0.0]
         r[k] = float(q * np.sign(axis[k]))
         sw.append(other.translate(list(-pivot)).rotate(r).translate(list(pivot)))
-    sh = shell - union(*sw)
+    # Clip each pose to the thin shell first. Uniting full leg solids at dozens
+    # of angles builds a large intermediate mesh, mostly far from the cut.
+    sh = shell - union(*(shell ^ m for m in sw))
     return max(sh.decompose(), key=lambda q: q.volume())
 
 
@@ -669,28 +708,72 @@ def _leg_part(name, link, sh, inner, mounts, frames):
     return Part(name, link, "petg", to_link(sh, link), "shells", "cover", hw, step=16)
 
 
+def _blade(axis, a, b, radii, through):
+    """A tapered, round-ended vent, with endpoints in the plane normal to axis."""
+    i = "xyz".index(axis)
+    ends = []
+    for end, r in zip((a, b), radii, strict=True):
+        p = list(end)
+        p.insert(i, sum(through) / 2)
+        ends.append(cyl(2 * r, through[1] - through[0], axis, p, n=16))
+    return hull(*ends)
+
+
+def _sleeve(sections, chamfer):
+    """Eight-sided open shell. Keep a full wall on the 45° facets as well as the flats."""
+    outer = loft(sections, lambda w, d: octagon(w, d, chamfer))
+    bevel = chamfer - (2 - math.sqrt(2)) * SKIN
+    inner = loft(grown(sections, -SKIN), lambda w, d: octagon(w, d, bevel))
+    return outer - inner, inner
+
+
+def _catch(frames, name, at, direction, along):
+    """Bridge the snap slot *outside* an end wall backed directly by a servo.
+
+    The 1.6 mm barb engages behind the 2 mm bridge in a 2.2 mm air gap.
+    Keep the end wall uncut and the hook tip outside the case.
+    """
+    p, n = np.array(at, float), np.array(direction, float)
+    bridge = _bar(n, along, p, 2.2, 4.2, 10.4, 7.0)
+    feet = _bar(n, along, p, -0.4, 2.3, 10.4, 7.0) - _bar(n, along, p, -1, 3, 6.5, 9.0)
+    frames[name] = union(frames[name], bridge, feet)
+    return Mount(name, tuple(p + n * 4.2), direction, "snap", along, 2.0)
+
+
 def leg_shells(frames):
     """Thigh and shin wrapped all round, each in a front and a back piece (a closed sleeve
     would not go on over the built leg), the back covering the leads down the leg; vents
     across the calf; a domed pod on each hip pitch axis; toe and heel caps."""
     out = []
-    lo = lambda s: loft(chamfer_ends(s, 3.0), lambda w, d: superellipse(w, d, 4.0))  # noqa: E731
+    knee_hook = _catch(frames, "left_thigh", (14.96, 45, -86), (1, 0, 0), "y")
+    # Leave a pocket for the back snap behind the 2.4 mm spine, where
+    # it meets the yaw sleeve. The sleeve's inner wall remains unbroken.
+    frames["left_thigh"] -= span((-14.1, -12), (40.8, 47.2), (-68, -66))
     thigh_side = union(frames["left_thigh"], servo_case("left_hip_yaw"), servo_case("left_knee"))
     shin_side = union(frames["left_shin"], servo_case("left_ankle_pitch"))
     foot_side = union(
         frames["left_ankle_bracket"], frames["left_foot"], servo_case("left_ankle_roll")
     )
-    # thigh: smooth box sections, straight taper, from under the hip yaw horn to above the knee
-    c = on_link(frames, "left_thigh", ["left_hip_yaw", "left_knee"])
-    secs = fit(c, [(-86.0, -88.0, -74.0), (-52.0, -74.0, -52.0)], sq4, grow=(0, 2, 0, 0))
-    th, th_in = skin(lo, secs, open_ends=True)
-    # shin: from below the knee to above the ankle
-    c = on_link(frames, "left_shin", ["left_ankle_pitch"])
-    secs = fit(c, [(-206.0, -208.0, -180.0), (-150.0, -180.0, -150.0)], sq4)
-    sn, sn_in = skin(lo, secs, open_ends=True)
-    bx = sn.bounding_box()[0]
-    for z in (-190.0, -180.0, -170.0):  # three slots across the back of the calf
-        sn = sn - rbox3((8.0, 22.0, 3.0), (bx, 45.0, z), 1.4)
+    # The thigh tapers from the knee sleeve up to the yaw servo. Its nose
+    # stops at x=42.8 and sweeps down towards the screw for deep flexion.
+    th, th_in = _sleeve([(-88.0, 9.4, 43.5, 54, 66.8), (-52.0, 9.4, 45, 43, 66.8)], 5)
+    th = th ^ plane_keep((29, 0, -55), (0.52, 0, 1))
+    th = th - union(
+        *[_blade("y", (x, -81), (x + 11, -62), (3.4, 2.0), (10, 80)) for x in (-4, 7, 18)],
+        *[_blade("x", (45 + s * 6, -80), (45 + s * 14, -71), (2, 2.8), (37, 50)) for s in (-1, 1)],
+    )
+    # Two fields of swept vents flank a solid centre strip over the calf leads.
+    sn, sn_in = _sleeve([(-209, -1.5, 43, 67, 43), (-149, 0, 43, 67, 40)], 7)
+    sn = sn - union(
+        *[_blade("x", (46, z), (65, z + 10), (3.5, 2.2), (12, 26)) for z in (-199, -187, -175)],
+        *[_blade("x", (23, z), (34, z + 5), (2.6, 1.7), (12, 26)) for z in (-198, -166)],
+        *[_blade("y", (5, z), (9, z + 17), (2.8, 1.7), (4, 80)) for z in (-201, -177)],
+        *[
+            _blade("x", (y, z), (y + 13, z + 9), (2.8, 2.0), (-30, -10))
+            for y in (22, 51)
+            for z in (-199, -188, -177, -166)
+        ],
+    )
     # the thigh carved where the shin's frame swings past it over the knee's range, the shin
     # where the thigh and its wrap do (the shin gives way to the thigh), and over the ankle's
     th = _carve(th, shin_side, "left_knee", True)
@@ -704,8 +787,8 @@ def leg_shells(frames):
             th_in,
             -12.0,
             [
-                Mount("left_thigh", (36.8, 45.0, -66.0), (1, 0, 0), "screw"),
-                Mount("left_thigh", (15.0, 45.0, -86.0), (1, 0, 0), "snap", "y", 2.4),
+                Mount("left_thigh", (39.31, 45.0, -66.0), (1, 0, 0), "screw"),
+                knee_hook,
             ],
             [
                 Mount("left_thigh", (-16.5, 44.0, -80.0), (-1, 0, 0), "screw"),
@@ -753,18 +836,23 @@ def leg_shells(frames):
         )
     )
     # toe cap: over the front of the foot, ahead of the roll servo
-    capf = lambda s: loft(chamfer_ends(s, 2.5), lambda w, d: superellipse(w, d, 4.0))  # noqa: E731
-    secs = [(-281.5, 58.5, 45.0, 56.0, 14.0), (-246.0, 58.0, 45.0, 48.0, 12.0)]
-    sh, inner = skin(capf, secs)
+    secs = [(-281, 58.5, 45, 55, 14), (-248, 58.5, 45, 43, 14)]
+    sh, inner = _box_cap(secs, 2.5)
     # ahead of the roll servo's sleeve tabs' screw heads
-    sh = sh ^ half("x", 1, 57.2) ^ half("z", 1, -281.8)
+    sh = sh ^ half("x", 1, 57.2) ^ half("z", 1, -281)
     sh = sh - cyl(24.0, 12.0, "x", (55.0, 45.0, -262.0))  # round the roll servo's horn
+    for s in (-1, 1):
+        sh = sh - _blade("x", (45 + s * 10, -272), (45 + s * 17, -256), (2.9, 1.8), (52, 70))
+    # Relieve the inside corner where the flared cap meets the outer ankle lug.
+    sh = sh - span((57, 62.1), (66.6, 69.5), (-282, -279.2))
     mounts = [Mount("left_foot", (59.8, 45.0, -278.0), (1, 0, 0), "screw")]
     out.append(_leg_part("left_toe_cover", "left_foot_link", sh, inner, mounts, frames))
     # heel cap: over the back of the foot, carved where the shin swings past it
-    secs = [(-281.5, -30.0, 45.0, 52.0, 18.0), (-262.0, -28.0, 45.0, 46.0, 14.0)]
-    sh, inner = skin(capf, secs)
+    secs = [(-281.5, -30, 45, 49, 18), (-262, -28, 45, 41, 14)]
+    sh, inner = _box_cap(secs, 2.5)
     sh = sh ^ half("x", -1, -22.0) ^ half("z", 1, -281.8)
+    for s in (-1, 1):
+        sh = sh - _blade("x", (45 + s * 5, -275), (45 + s * 15, -268), (2.5, 1.5), (-45, -30))
     sh = sh - union(*[frames["left_foot"].translate(list(GAP * d)) for d in _DIRS])
     sh = _carve(sh, union(shin_side, sn), "left_ankle_pitch", False)
     mounts = [Mount("left_foot", (-26.0, 45.0, -276.0), (0, 0, 1), "screw")]
@@ -776,20 +864,17 @@ ROLL_AXIS = (95.0, 190.0)  # the left shoulder roll axis (y, z), along x
 
 
 def _box_cap(secs, cham):
-    """A rounded-box cap (the legs' sections) with chamfered ends, closed: shell and inside."""
+    """A faceted cap with bevelled ends, closed: shell and inside."""
 
     def lo(q):
-        return loft(chamfer_ends(q, cham), lambda w, d: superellipse(w, d, 4.0))
+        return loft(chamfer_ends(q, cham), lambda w, d: octagon(w, d, 2 * cham))
 
     inner = lo(grown(secs, -SKIN, ends=-SKIN))
     return lo(secs) - inner, inner
 
 
 def arm_shells(frames):
-    """The arms in the legs' language: smooth box sections with chamfered ends. A shoulder cap
-    over the roll servo's top, front, back and outside, its lower edge curved like the chest
-    plate's and rolled under; a band round the upper arm; a guard over the forearm's front and
-    outside; a cap on the back and outside of the hand."""
+    """Swept shoulder caps and open guards with the same tapered vents as the legs."""
     out = []
 
     def part(name, link, sh, inner, mounts):
@@ -800,9 +885,10 @@ def arm_shells(frames):
     # through arcs carved out of it (radius to their lowest corners, plus the gap)
     secs = [(184.0, 0.0, 96.0, 38.0, 61.0), (228.0, 0.0, 96.0, 38.0, 61.0)]
     sh, inner = _box_cap(secs, 4.0)
-    sh = sh ^ u_edge(190.0, 0.02, 0.0, y0=97.0, w=1.0)  # lowest mid-face, rising both ways
+    for s in (-1, 1):
+        sh = sh ^ plane_keep((0, 95, 192), (0, s * 0.5, -1))
     sh = sh ^ plane_keep((0.0, 111.0, 190.0), (0.0, 12.0, -4.0))  # the outer edge rolled under
-    sh = sh ^ half("y", 1, 79.0)
+    sh = sh ^ half("y", 1, 80.0)
     for sx in (1, -1):
         sh = sh - cyl(82.0, 11.3, "x", (sx * 21.15, *ROLL_AXIS))
     # near the top of the roll's range the yoke's bridge passes under the cap's outer top edge
@@ -810,11 +896,15 @@ def arm_shells(frames):
     yoke = frames["left_shoulder_yoke"]
     sh = sh - union(
         *[
-            yoke.translate(list(-ax)).rotate([a, 0, 0]).translate(list(ax))
+            sh ^ yoke.translate(list(-ax)).rotate([a, 0, 0]).translate(list(ax))
             for a in range(80, 127, 2)
         ]
     )
     sh = max(sh.decompose(), key=lambda m: m.volume())  # the outer wall below that notch drops off
+    sh = sh - union(
+        *[_blade("x", (90, z), (102, z + 7), (2.4, 1.7), (-36, 36)) for z in (201, 210, 219)],
+        *[_blade("z", (s * 10, 88), (s * 18, 103), (3.0, 1.8), (224, 236)) for s in (-1, 1)],
+    )
     part(
         "left_shoulder_cover",
         "left_shoulder_pitch_link",
@@ -822,44 +912,60 @@ def arm_shells(frames):
         inner,
         [Mount("left_shoulder_bracket", (-2.0, 95.0, 228.3), (0, 0, 1), "screw")],
     )
-    # upper arm: a band over the whole yaw servo, between the forearm's plates
-    c = on_link(frames, "left_upper_arm", ["left_shoulder_yaw", "left_elbow"])
-    secs = fit(c, [(118.0, 116.0, 130.0), (152.0, 130.0, 154.0)], sq4, pad=1.2, ylim=(80.0, 110.0))
-    sh, inner = skin(lambda s: loft(chamfer_ends(s, 3.0), sq4), secs, open_ends=True)
-    sh = sh ^ span((-BIG, BIG), (77.0, 115.0), (-BIG, BIG))
+    # Open inboard so the guard goes on after the elbow is assembled.
+    sh, inner = _sleeve([(117, -13.5, 95, 38, 67), (153, -13.5, 95, 38, 67)], 6)
+    sh = sh ^ half("y", 1, 78)
+    # Cut back the inside leading edge clear of the chest on a cross-body reach.
+    sh = sh ^ plane_keep((20, 87, 0), (0.5, -1, 0))
+    sh = sh - union(
+        *[
+            _blade("y", (x, 124), (x + 11, 145), (3.4, 2.1), (105, 120))
+            for x in (-34, -23, -12, -1)
+        ],
+        *[_blade("x", (92, z), (102, z + 5), (2.2, 1.5), (-52, 25)) for z in (122, 142)],
+    )
     part(
         "left_upper_arm_cover",
         "left_upper_arm_link",
         sh,
         inner,
         [
-            Mount("left_upper_arm", (13.8, 95.0, 134.0), (1, 0, 0), "screw"),
-            Mount("left_upper_arm", (-36.8, 95.0, 133.0), (-1, 0, 0), "snap", "z", 2.4),
+            Mount("left_upper_arm", (13.31, 95, 134), (1, 0, 0), "screw"),
+            _catch(frames, "left_upper_arm", (-38.31, 95, 133), (-1, 0, 0), "z"),
         ],
     )
     # forearm: a guard over the wrist servo's front and outside
-    c = on_link(frames, "left_forearm", ["left_wrist_yaw"])
-    secs = fit(c, [(12.0, 11.0, 24.0), (35.0, 24.0, 36.0)], sq4, pad=1.5, ylim=(80.0, 110.0))
-    sh, inner = skin(lambda s: loft(chamfer_ends(s, 3.0), sq4), secs, open_ends=True)
-    sh = sh ^ (half("x", 1, -6.0) + half("y", 1, 100.0))
+    sh, inner = _sleeve([(11, -12, 95, 42, 64), (35, -12, 95, 42, 64)], 6)
+    # Leave the inboard edge open beside the chest when reaching across it.
+    sh = sh ^ (half("x", 1, -6) + half("y", 1, 100)) ^ half("y", 1, 86)
+    sh = sh ^ plane_keep((-30, 0, 11), (-1, 0, -0.4))
+    sh = sh - union(
+        *[_blade("y", (x, 16), (x + 7, 29), (2.5, 1.8), (110, 120)) for x in (-25, -15)],
+        *[_blade("x", (91, z), (103, z + 3), (2.0, 1.3), (14, 25)) for z in (16, 28)],
+    )
     part(
         "left_forearm_cover",
         "left_forearm_link",
         sh,
         inner,
         [
-            Mount("left_forearm", (13.8, 95.0, 22.0), (1, 0, 0), "screw"),
+            Mount("left_forearm", (13.31, 95, 22), (1, 0, 0), "screw"),
             Mount("left_forearm", (2.0, 110.0, 26.0), (0, 1, 0), "screw"),
         ],
     )
     # hand: a cap over the gripper servo, on the back of the palm and round its outside
     secs = [
-        (-42.0, -6.0, 96.0, 58.0, 30.0),
+        (-41.0, -6.0, 96.0, 43.0, 30.0),
         (-20.0, -6.0, 96.0, 58.0, 30.0),
-        (4.0, -6.0, 96.0, 52.0, 26.0),
+        (4.0, -6.0, 96.0, 46.0, 30.0),
     ]
     sh, inner = _box_cap(secs, 2.5)
-    sh = sh ^ (half("x", -1, -15.5) + half("y", 1, 123.0))
+    # The inner lip clears the hip screws with the arm hanging in. The outer
+    # lip reaches the hip pod as the wrist turns, so trim it back as well.
+    sh = sh ^ half("x", -1, -15.5) ^ half("y", 1, 76) ^ half("y", -1, 119.5)
+    sh = sh - union(
+        *[_blade("x", (y, -27), (y + 9, -10), (3.0, 1.9), (-25, -13)) for y in (83, 93, 103)],
+    )
     part(
         "left_hand_cover",
         "left_palm_link",
@@ -874,55 +980,90 @@ def arm_shells(frames):
 
 
 ZP = ORIGIN["head_link"][2]  # the neck pitch axis (world): the head is drawn from it
-HEAD_C, HEAD_SIZE, HEAD_R = (-3.0, 0.0, ZP + 14.0), (88.0, 90.0, 64.0), 20.0
-# the face's opening: its size (y, z), corner radius and centre height; the dark panel in it is
-# set FACE_REC back from the helmet's surface
-FACE_W, FACE_H, FACE_R, FACE_Z, FACE_REC = 72.0, 36.0, 12.0, ZP + 19.0, 4.0
-EYE_Y, EYE_Z = 19.0, ZP + 20.0  # the eye slots, either side of the camera
-POD_D, POD_H, POD_Z = 28.0, 3.5, ZP + 14.0  # the side pods: diameter, dome height, height
 
 
-def _rx(w, h, yz, r, x0, x1):
-    """A prism along x, its section a w x h rectangle (y, z) centred on yz, corners rounded r."""
-    sec = mf.CrossSection.square([w - 2 * r, h - 2 * r], center=True).offset(
-        r, mf.JoinType.Round, circular_segments=48
+def _helmet():
+    """Open lower rim, a flat visor seat, sloping cheeks and a bevelled crown."""
+    # Both skins are offsets of the same convex core. The head's spine, roof
+    # and camera are left in place. The attachment planes are x=-45 and z=ZP+40.
+    points = []
+    for z, x0, x1, y, corner in (
+        (-11, -42, 29, 28, 8),
+        (2, -42, 38, 38, 8),
+        (32, -42, 38, 38, 8),
+        (37, -38, 33, 33, 6),
+    ):
+        points.extend((x + (x0 + x1) / 2, v, ZP + z) for x, v in octagon(2 * y, x1 - x0, corner))
+    core = mf.Manifold.hull_points(np.array(points))
+    outer, inner = soft(core, 3), soft(core, 3 - SKIN)
+    shell = (outer - inner) ^ half("z", 1, ZP - 10)
+    # Swept exhausts on either side of the spine and in the crown. Leave
+    # the central strip for the back screw and both roof attachments.
+    shell = shell - union(
+        *[
+            _blade("x", (s * 10, ZP + z), (s * 24, ZP + z + 7), (2.5, 1.6), (-50, -39))
+            for s in (-1, 1)
+            for z in (1, 10, 19)
+        ],
+        *[
+            _blade("z", (x, s * 5), (x + 7, s * 19), (2.4, 1.8), (ZP + 34, ZP + 45))
+            for s in (-1, 1)
+            for x in (-22, -12, -2)
+        ],
     )
-    m = mf.Manifold.extrude(sec, x1 - x0)  # (u, v, t) -> (x, y, z) = (t, u, v)
-    return m.transform(np.array([[0, 0, 1, x0], [1, 0, 0, yz[0]], [0, 1, 0, yz[1]]], float))
+    return shell, outer, inner
+
+
+def _visor(shell, outer):
+    """A dark, flat panel glued from inside against a continuous 1.2 mm ledge."""
+    from .lib import plate, rounded
+
+    # The raised tips follow the eye slots. Radius the corners of the insert
+    # and aperture together so the ledge is the same width around each bend.
+    side = [(0, 5), (17, 5), (29, 11), (31, 26), (26, 31), (0, 31)]
+    shape = side + [(-y, z) for y, z in reversed(side[1:-1])]
+    outline = rounded(mf.CrossSection([shape]), 3).translate([0, ZP])
+    window = plate(outline, "x", 34, 12)
+    edge = plate(outline.offset(SKIN, mf.JoinType.Round), "x", 37, 6)
+    shell = union(shell, edge ^ outer) - window
+    panel = plate(outline.offset(1.2, mf.JoinType.Round), "x", 37 - SKIN, SKIN)
+    # Centre the sight line on the original 8 mm camera mount. The visor
+    # opening is larger to leave room for a wide lens.
+    panel = panel - cyl(12, 8, "x", (36, 0, ZP + 20))
+    for s in (-1, 1):
+        panel = panel - _blade("x", (s * 12, ZP + 19), (s * 23, ZP + 22), (2.9, 1.9), (33, 42))
+    return shell, panel
+
+
+def _ear(shell):
+    """Vented insert in a through socket, with 0.25 mm radial assembly clearance."""
+    # Draw the left pod looking along +y. A 24 mm dark disc seats on the
+    # 20 mm opening. Its moulded lip is part of the white helmet.
+    at = (-7, 41, ZP + 16)
+    lip = cyl(27.5, 3.6, "y", at) ^ half("y", 1, 40)
+    lip = lip - cyl(24.5, 6, "y", at)
+    port = cyl(20, 10, "y", at)
+    pod = hull(
+        cyl(24, SKIN, "y", (-7, 41 + SKIN / 2, ZP + 16)), cyl(19, 0.5, "y", (-7, 43.2, ZP + 16))
+    )
+    pod = pod - cyl(20, 4.6, "y", (-7, 39.6, ZP + 16))
+    pod = pod - union(
+        *[
+            _blade("y", (x, ZP + 12), (x + 4, ZP + 20), (1.35, 1.35), (40, 45))
+            for x in (-14, -9, -4)
+        ]
+    )
+    return union(shell, lip, lip.mirror([0, 1, 0])) - port - port.mirror([0, 1, 0]), [
+        pod,
+        pod.mirror([0, 1, 0]),
+    ]
 
 
 def head_shells(frames):
-    """The head: a soft white helmet (a box rounded 20 mm) in two pieces, the face and the back.
-    The face's opening holds a dark panel set back 4 mm, with two eye slots (lights behind,
-    to come) either side of the camera's window; a domed dark lens pod in a white ring each
-    side."""
-    outer = rbox3(HEAD_SIZE, HEAD_C, HEAD_R)
-    inner = rbox3([s - 2 * SKIN for s in HEAD_SIZE], HEAD_C, HEAD_R - SKIN)
-    sh = outer - inner
-    sh = sh - span((-40.0, 30.0), (-35.0, 35.0), (ZP - 50.0, ZP - 12.0))  # the neck's opening
-    fx = HEAD_C[0] + HEAD_SIZE[0] / 2
-    hole = _rx(FACE_W, FACE_H, (0.0, FACE_Z), FACE_R, fx - 20.0, BIG)
-    # the dark panel: the helmet's surface moved in FACE_REC, a skin thick
-    pz = [s - 2 * FACE_REC for s in HEAD_SIZE]
-    pan_o = rbox3(pz, HEAD_C, HEAD_R - FACE_REC)
-    pan_i = rbox3([s - 2 * SKIN for s in pz], HEAD_C, HEAD_R - FACE_REC - SKIN)
-    panel = (pan_o - pan_i) ^ hole
-    # the opening's return wall, from the surface in to the panel's back
-    rim = _rx(FACE_W + 2 * SKIN, FACE_H + 2 * SKIN, (0.0, FACE_Z), FACE_R + SKIN, fx - 20.0, BIG)
-    sh = union(sh - hole, ((rim - hole) ^ outer) - pan_i) - inner
-    cam = cyl(8.0, 30.0, "x", (fx - 5.0, 0.0, ZP + 20.0))  # the camera's window
-    eyes = [rbox3((12.0, 18.0, 4.0), (fx - FACE_REC, s * EYE_Y, EYE_Z), 1.9) for s in (1, -1)]
-    panel = panel - cam - union(*eyes)
-    # the side pods: a domed lens (a short cylinder capped by a large sphere) in a white ring
-    pods = []
-    rs = (POD_D / 2) ** 2 / (2 * POD_H) + POD_H / 2
-    for sy in (1, -1):
-        yy = sy * HEAD_SIZE[1] / 2
-        keep = half("y", sy, yy - sy * 3.0)
-        ring = cyl(POD_D + 5.0, 2 * POD_H - 1.0, "y", (-6.0, yy, POD_Z)) ^ keep
-        sh = union(sh, ring - inner)
-        dome = mf.Manifold.sphere(rs, 96).translate([-6.0, yy + sy * (POD_H + 1.2 - rs), POD_Z])
-        pods.append((cyl(POD_D, 2 * POD_H + 6.0, "y", (-6.0, yy, POD_Z)) ^ dome ^ keep) - inner)
+    """Faceted helmet, recessed visor and two inset side grilles."""
+    sh, outer, inner = _helmet()
+    sh, panel = _visor(sh, outer)
+    sh, pods = _ear(sh)
     face = sh ^ half("x", 1, 16.0)
     back = sh ^ half("x", -1, 16.0)
     mf_ = [  # down through the head's top into the roof plate, clear of the face's opening

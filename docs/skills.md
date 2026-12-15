@@ -1,5 +1,8 @@
 # Skills in simulation
 
+> The animations and training metrics below use the original Mini. See the
+> [Reframe review](reframe.md#motion-tests) for results on this branch.
+
 Read each animation from left to right. **Human source** shows the original Kimodo motion on
 the SOMA human model. **Robot target** shows that motion fitted to Marvin’s joints and servo
 limits. **Policy replay** shows what the trained controller actually did in MuJoCo on the

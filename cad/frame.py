@@ -1,7 +1,7 @@
 """The printed frame: one part per link, built from the servo features in cad/servo.py.
 
-Drawn in the world frame at the zero pose (mm, left side and centre; cad/layout.py), moved into
-each link's frame at the end. Every joint is a sleeve on one side and a drive plate (and, where
+Drawn at zero pose in the upper or lower assembly datum (mm, left side and centre, cad/drawing.py)
+and moved into each link's frame. Every joint has a sleeve and a drive plate (and, where
 the joint is carried on both sides, a follower plate) on the other, so the robot shares one set
 of details: 3 mm plates with 4 mm rounded corners on hubs over the horns, 2.4 mm sleeve walls,
 lightening windows with 3 mm corners, M2 pan heads into the servos' cases, M3 button heads into
@@ -25,8 +25,10 @@ import numpy as np
 from . import electronics as el
 from . import hardware, sts
 from . import servo as sv
+from .drawing import ORIGIN, SERVOS, WAIST_DRIVE, to_link
 from .hardware import Hw, Item
-from .layout import JOINTS, ORIGIN, RANGES, SERVOS, to_link
+from .layout import JOINTS, RANGES, ROBOT
+from .layout import ORIGIN as WORLD_ORIGIN
 from .lib import (
     BIG,
     Part,
@@ -107,7 +109,7 @@ def begin():
 
 
 def _items(key, j, entries, into: str = ""):
-    s = S(j)
+    s = WAIST_DRIVE if key == ("drive", "waist_yaw") else S(j)
     out = []
     for name, m, g, stays, *a in entries:
         grown = None if g is None else sv.place(s, g)
@@ -141,8 +143,6 @@ def mirror_items(feature: str, j: str):
 
 def ifaces(link: str) -> dict:
     """The patches recorded since begin(), in the link's frame."""
-    from .layout import ORIGIN
-
     o = ORIGIN[link]
     items = [it for v in _HW.values() for it in v]
     return {
@@ -166,9 +166,14 @@ def sleeve(j, top=True, bottom=True, record=True, near=None, lip=sv.TAB_T):
     on the part being built)."""
     s = S(j)
     end = sv.END if s.model == "STS3250" else sv.END_LIGHT
-    # the tabs joined in lips on the STS3250s; the STS3215s' tabs alone (60% of the torque)
+    # Join the face tabs on the STS3250s and on the load-bearing waist case.
     c, hw = sv.sleeve(
-        end=end, top=top, bottom=bottom, near=near, lip=lip, lips=s.model == "STS3250"
+        end=end,
+        top=top,
+        bottom=bottom,
+        near=near,
+        lip=lip,
+        lips=s.model == "STS3250" or j == "waist_yaw",
     )
     if not record:
         return sv.place(s, c), hw
@@ -199,7 +204,7 @@ def drive(j, r, reach, t=T, record=True, ts=None):
     """A plate on servo j's drive horn; `record=False` for a second, thicker piece of the same
     plate. The screws seat flush in a plate `ts` thick (by default t): give both pieces the
     thicker one's."""
-    s = S(j)
+    s = WAIST_DRIVE if j == "waist_yaw" else S(j)
     p, hw = sv.drive_plate(outline(s, r, reach), t, ts)
     if record:
         _HUBS.append(sv.place(s, p ^ cyl(2 * sv.HUB_R + 2.0, 200.0, "z")))
@@ -212,7 +217,7 @@ def skirt(j, r, reach, gap=1.0):
     """A skirt under a drive plate (same outline), down from the plate to `gap` above the case's
     label cover, merging with the plate's hub: the plate's depth where a moment across it bends
     it round the horn. Only over a sleeve without top tabs."""
-    s = S(j)
+    s = WAIST_DRIVE if j == "waist_yaw" else S(j)
     cs = outline(s, r, reach) - circle2(2 * SKIRT_R)
     z = sts.TOP_LABEL["z"] + gap
     return sv.place(s, plate(cs, "z", z, sv.DRIVE_Z - z + 0.5))
@@ -271,50 +276,55 @@ def pelvis() -> Part:
     leg = swept(hrb.solid.translate(list(ORIGIN[hrb.link])), "left_hip_roll", child=True)
     begin()
     w, hip = S("waist_yaw"), S("left_hip_roll")
-    c_w, hw_w = sleeve("waist_yaw", top=False)
+    # A continuous 4.5 mm flange supports the rear tabs of the elevated
+    # waist. Counterbores retain the original 2.2 mm grip under each head.
+    c_w, hw_w = sleeve("waist_yaw", top=False, lip=4.5)
     c_l, hw_l = sleeve("left_hip_roll")
     c_r = c_l.mirror([0, 1, 0])
     mirror_items("sleeve", "left_hip_roll")
-    # the deck joins the three sleeves at their tops; open round the waist horn
-    deck_cs = rounded(rect2(-56.0, 14.0, -60.0, 60.0), 6.0)
-    # 6 mm, so it overlaps the hip roll sleeves' top end walls all through
-    deck = plate(windowed(deck_cs, 14.0, 4.0), "z", 31.7, 6.0)
-    deck = union(deck, plate(rounded(rect2(-40.0, 14.0, -18.0, 18.0), 4.0), "z", 31.7, 6.0))
-    # a front plate for the hip girdle's mounts, between the legs' swing
-    front = plate(windowed(rounded(rect2(-14.0, 14.0, -4.0, 31.0), 4.0), 6.0), "x", 13.7, 2.6)
-    rib = span((-34.0, 14.0), (-1.5, 1.5), (16.0, 34.7))
-    # front and back walls across the hips, above the hip roll horns and idlers: with the deck,
-    # a box that carries a landing's moments from one hip to the other and to the waist
-    # (python -m cad.fea; the sleeves hanging from the deck alone bent at their tops)
-    walls = union(
-        span((-26.2, -21.2), (-60.0, 60.0), (12.5, 37.7)),
-        span((-26.2, -21.2), (-30.0, 30.0), (3.0, 12.5)),
-        # below, between the waist sleeve and the hip roll sleeves, the hip loads' way to the
-        # waist: a channel (two walls and a floor), not one wall
-        span((-37.0, -19.2), (-31.0, 31.0), (3.0, 6.0)),
-        span((-37.0, -33.0), (-31.0, 31.0), (3.0, 12.5)),
-        span((-28.2, -19.2), (-31.0, 31.0), (3.0, 12.5)),
-        span((-53.0, -48.0), (-60.0, 60.0), (12.5, 37.7)),
+    # The two hip sleeves are the end posts of an open transverse beam. The raised
+    # waist sits in its centre, between two longitudinal cheeks. Keep the middle
+    # open underneath for the waist sockets and the four case screws.
+    cheek = plate(
+        rounded(poly([(-48, 12), (-21, 9), (5, 18), (5, 48), (-46, 48)]), 3),
+        "y",
+        13.8,
+        4.2,
     )
-    # gussets under the channel, down the hip roll sleeves' inner walls
-    gusset = plate(poly([(13.0, 3.0), (31.0, -15.0), (31.0, 3.0)]), "x", -37.0, 17.8)
-    # and the waist sleeve's sides thickened, with fillets where the channel's front wall meets
-    # them: the sides carry the hips' loads to the waist servo's screws in the sleeve's ends
-    fillet = plate(poly([(-19.5, 14.0), (-3.0, 14.0), (-19.5, 20.0)]), "z", 3.8, 18.0)
-    pad = span((-37.35, 14.35), (14.0, 17.4), (3.8, 32.0))  # up into the deck
-    # and a rib in front of the front wall along each hip roll sleeve's inner wall, which ends
-    # flush with the wall's face (python -m cad.fea: a landing peaked in that corner)
-    rib_f = span((-21.7, -18.9), (25.0, 30.2), (12.5, 37.7))
-    gusset = union(gusset, fillet, pad, rib_f) - leg
-    gusset = union(gusset, gusset.mirror([0, 1, 0]))
-    m = union(c_w, c_l, c_r, deck, front, rib, walls, gusset)
+    # Wrap the back around the IMU. The flat 32 mm seat faces forward and is
+    # accessible from above before the waist case is lowered in.
+    back = union(
+        span((-60, -56), (-18, 18), (5, 38)),
+        *[span((-60, -48), (y - 2, y + 2), (12.5, 38)) for y in (-17, 17)],
+    )
+    # Front and rear webs are continuous across each hip sleeve. Tie their
+    # outer edges together at the top, and flare into the waist at the bottom.
+    bay = (
+        union(
+            span((-53, -48), (15, 60), (12.5, 38)),
+            span((-26.2, -21.2), (14, 60), (12.5, 38)),
+            span((-53, -21.2), (14, 31.5), (12.5, 16.5)),
+            span((-55, -20), (15, 59), (33, 38)),
+            span((-48.5, -43), (14, 28), (15, 38)),
+            span((-21.7, -18.9), (25, 30.2), (12.5, 37.7)),
+            plate(poly([(15, 13), (31, -13), (31, 15)]), "x", -37, 17.8),
+            plate(poly([(16, 12), (32, 36), (16, 47)]), "x", -37, 4),
+            plate(poly([(16, 12), (32, 36), (16, 47)]), "x", -25, 4),
+            cheek,
+        )
+        - leg
+    )
+    front = plate(windowed(rounded(rect2(-14, 14, -4, 31), 4), 6), "x", 13.7, 2.6)
+    # A shallow U reaches the two hip-cover latches without crossing the servo.
+    rails = union(*[span((3, 14.3), (y - 1.6, y + 1.6), (10, 30)) for y in (-13, 13)])
+    # Behind the snap slot the seated hook projects 0.25 mm into the rail.
+    rails = rails - span((11.7, 13.8), (11, 13), (9, 13.3))
+    m = union(c_w, c_l, c_r, back, front, rails, bay, bay.mirror([0, 1, 0]))
     m = finish(
         m, [sv.keepout(w), sv.keepout(hip), sv.keepout(hip).mirror([0, 1, 0])], keep=[c_w, c_l, c_r]
     )
-    # the deck clear above the waist servo's case, under its horn: the torso's screws' tips
-    m = m - sv.place(w, cyl(23.0, 6.0, "z", (0, 0, 3.0)))
-    m = m - tie_slots((-10, 0, 33.2), "z", "x") - tie_slots((-30, 22, 33.2), "z", "x")
-    m = m - tie_slots((-30, -22, 33.2), "z", "x")
+    for y in (-22, 22):
+        m = m - tie_slots((-30, y, 35.5), "z", "x")
     hw = add_hw(hw_w, hw_l, hw_l, el.counts(el.pelvis_items()))
     _HW[("electronics", "")] = el.pelvis_items()
     return Part("pelvis", "pelvis", "pa_cf", to_link(m, "pelvis"), "leg_frame", hardware=hw, step=1)
@@ -424,6 +434,16 @@ def shin() -> Part:
     face = plate(windowed(rounded(rect2(26.0, 66.0, -205.0, -150.0), 4.0), 7.0), "x", 11.0, 2.4)
     m = union(hn, idl, c_a, webs, face)
     m = finish(m, [sv.keepout(k), sv.keepout(a)], keep=[c_a])
+    # Two triangular bays on either side of a diagonal web. Preserve the
+    # continuous front and rear rails, both horn bosses and the inside lead
+    # clips near x=3 at z=-155 and -191. Do not cut the ankle's cross webs.
+    for corners in (
+        [(-7, -184), (7, -143), (7, -138), (-7, -138)],
+        [(-3, -187), (7, -187), (7, -160)],
+    ):
+        opening = rounded(poly(corners), 2)
+        for y in (17, 62):
+            m = m - plate(opening, "y", y, 10)
     m = m - tie_slots((12.2, 46, -160), "x", "y")
     return Part(
         "left_shin",
@@ -461,14 +481,20 @@ def ankle_bracket() -> Part:
 SOLE_Z = -290.0  # the sole, below the ankle pitch axis by robot.yaml's ankle_height
 
 
+def foot_outline():
+    """Full heel and toe width with eased corners. The ankle sits 12 mm aft."""
+    half_width = 500 * ROBOT["dimensions"]["foot_width"]
+    return rounded(rect2(-38, 62, 45 - half_width, 45 + half_width), 8)
+
+
 def foot() -> Part:
     begin()
     r = S("left_ankle_roll")
     z0 = SOLE_Z + 2.0  # on the 2 mm TPU sole
-    cs = rounded(rect2(-38.0, 62.0, 17.5, 72.5), 8.0)
+    cs = foot_outline()
     # a 6 mm plate with ribs under the lugs and along the foot: a landing's three body weights go
     # from the sole into the two lugs (python -m cad.fea; the first 4 mm plate broke there)
-    base = plate(windowed(cs, 11.0, 5.0), "z", z0, 6.0)
+    base = plate(windowed(cs, 11.5, 5.0), "z", z0, 6.0)
     # (the side ribs stop short of the stretch under the roll servo, which they'd meet rolling)
     ribs = union(
         plate(rect2(-38.0, 62.0, 43.5, 46.5), "z", z0, 8.0),
@@ -489,7 +515,14 @@ def foot() -> Part:
             for y in (31.0, 59.0)
         ],
         *[
-            plate(poly([(-30.0, z0 + 6.0), (15.0, z0 + 6.0), (15.0, z0 + 27.0)]), "y", y - 1.5, 3.0)
+            # Land both webs inside the heel rim, with a flat root to spread
+            # the load across the edge of the opening instead of a knife edge.
+            plate(
+                poly([(-34, z0 + 4), (15, z0 + 4), (15, z0 + 27), (-34, z0 + 8)]),
+                "y",
+                y - 2,
+                4,
+            )
             for y in (40.0, 50.0)
         ],
     )
@@ -498,7 +531,7 @@ def foot() -> Part:
     # rolls (robot.yaml: ankle roll +-15°)
     cut = hull(
         span((15.0, 57.0), (59.0, 59.1), (z0 + 6.0, z0 + 8.1)),
-        span((15.0, 57.0), (72.4, 72.5), (z0 + 2.2, z0 + 8.1)),
+        span((15.0, 57.0), (76.0, 76.1), (z0 + 1.3, z0 + 8.1)),
         span((15.0, 57.0), (72.4, 80.0), (z0 + 8.0, z0 + 10.0)),
     )
     m = m - cut
@@ -517,7 +550,12 @@ def foot() -> Part:
 
 
 def foot_sole() -> Part:
-    cs = rounded(rect2(-38.0, 62.0, 17.5, 72.5), 8.0)
+    cs = foot_outline()
+    # Free the TPU over the hollow cells. Leave continuous contact bands
+    # across heel and toe and bond the bridges to the longitudinal ribs.
+    for lo, hi in ((-24, 9), (21, 48)):
+        for y in (38, 52):
+            cs = cs - rounded(rect2(lo, hi, y - 4.5, y + 4.5), 3)
     m = plate(cs, "z", SOLE_Z, 2.0)
     return Part(
         "left_foot_sole",
@@ -535,7 +573,7 @@ def foot_sole() -> Part:
 TORSO_SIDE_Y = 51.0  # inner face of the side frames at the chest, round the shoulder pitch servos
 WAIST_SIDE_Y = 41.5  # inner face of the side frames below the chest: the computer stands on end
 FLARE_Z = (140.0, 166.0)  # the side frames step out from the waist to the chest between these
-MID_X = -11.6  # the middle plate's back face (2 mm thick): the battery's bay behind it
+MID_X = el.MID_FACE  # the middle plate's back face, 2 mm thick, electronics bay behind it
 BACK_X = -46.6  # the back plate's outer face: 12.6 mm further back than before, so the e-stop fits
 # flush with the back shell (decisions 2026-11-30)
 COMPUTER = ((-7.0, 30.0), (-40.5, 40.5), (49.0, 150.0))  # on end: 79 across, 100 tall
@@ -578,9 +616,79 @@ BOSS = (14.5, 18.0, 20.0)  # each boss: x (from the back plate's face), y and z
 CHEST_PLATE_X = 16.5  # the plate's back face, 2.5 mm thick
 
 
+def board_tools():
+    """Straight 5 mm paths to the 16 rear and four front screw seats, in drawing mm.
+
+    Allow 0.25 mm radial clearance around the M2.5 head. Fit the boards before
+    the e-stop, the pack, the wiring and the shells.
+    """
+    d = hardware.HEAD[2.5][0] + 0.5
+    rear = MID_X - el.STANDOFF - el.PCB
+    for y, z in el.standoffs():
+        yield cyl(d, 60.0, "x", (rear - 30.0, y, z))
+    for y in COMPUTER_HOLES[0]:
+        for z in COMPUTER_HOLES[1]:
+            yield cyl(d, 60.0, "x", (el.CARRIER_PCB_X[1] + 30.0, y, z))
+
+
+def switch_access():
+    """Swept boxes from the rear window to the switch pocket, in drawing mm.
+
+    Stage the loose contact block above the boards first. After the board screws
+    are in, slide the switch base up behind the panel. Check the particular
+    switch's latching movement on the bench before fitting the other parts.
+    """
+
+    def insert(x, y, z, depth):
+        # Enter at z = 85, slide up, then move forward to the final seat.
+        return union(
+            span((-80.0, depth), y, (85.0, 85.0 + z[1] - z[0])),
+            span((depth - (x[1] - x[0]), depth), y, (85.0, z[1])),
+            span((depth - (x[1] - x[0]), x[1]), y, z),
+        )
+
+    contact = insert(*el.ESTOP[-1], -21.0)
+    # The bounding box covers both chamfered portions of the base.
+    bx, by, _ = el.ESTOP[0]
+    base = insert(bx, by, el.ESTOP[1][2], bx[1])
+    return contact, base
+
+
+def _board_carrier():
+    """Twin rails under each pair of boards. The crossbars carry the rows of standoffs
+    and the straps of the USB and power leads. Keep the upper bridge behind the switch."""
+    panel = rounded(rect2(-WAIST_SIDE_Y, WAIST_SIDE_Y, 45.0, 150.0), 4.0)
+    for y0, y1, z0, z1 in (
+        (-33.0, -12.0, 58.5, 88.5),
+        (17.0, 31.0, 58.5, 82.0),  # leave the tie feet for the left USB lead and boost
+        (-33.0, -12.0, 103.0, 132.0),
+        (12.0, 33.0, 106.0, 132.0),
+        (-4.5, 4.5, 79.0, 118.0),
+    ):
+        panel -= rounded(rect2(y0, y1, z0, z1), 4.0)
+    mid = plate(panel, "x", MID_X, 2.0)
+    # A 1 mm pocket for the e-stop's contact block. The carrier board goes on the front.
+    mid -= span((MID_X - 1.0, MID_X + 1.0), (-16.0, 16.0), (139.0, 151.0))
+    for yy, zz in el.standoffs():
+        so_x = MID_X - el.STANDOFF / 2 + 0.5
+        boss = cyl(5.0, el.STANDOFF + 1.0, "x", (so_x, yy, zz))
+        mid = union(mid, boss) - cyl(2.2, el.STANDOFF + 4.0, "x", (so_x - 1.0, yy, zz))
+    return mid
+
+
+def _rear_opening():
+    """Clear the outer rows of M2.5 heads. The two inner top screws are reached
+    through the pod before the base of the e-stop slides into place."""
+    half = WAIST_SIDE_Y - 1.5
+    opening = rect2(-half, half, 51.0, 130.75)
+    for a, b in ((-half, -29.0), (29.0, half)):
+        opening += rect2(a, b, 125.0, 141.5)
+    return plate(rounded(opening, 3.0), "x", BACK_X - 1.0, 4.5)
+
+
 def torso() -> Part:
     begin()
-    w, n, sp = S("waist_yaw"), S("neck_yaw"), S("left_shoulder_pitch")
+    w, n, sp = WAIST_DRIVE, S("neck_yaw"), S("left_shoulder_pitch")
     # an 8 mm hub round the waist horn, with a skirt over the pelvis's deck: an arm's stall
     # torque reaches the waist horn through the floor (at 3 mm it bent round the horn)
     reach = [((x, y, 43), 4.0) for x in (24.0, -30.0) for y in (40.0, -40.0)]
@@ -626,7 +734,10 @@ def torso() -> Part:
     # outside thickens it to 6 mm (at 3 mm it read SF 1.3, with the rim 2.1; 7.5 mm or the rim
     # carried on under the cut-out did no better), short of the chamfered corner
     rim = span((18.5, 25.0), (WAIST_SIDE_Y + 3.0, WAIST_SIDE_Y + 3.0 + PORT_RIM), (42.0, 150.0))
-    sides = union(union(side, rim) - ports, side.mirror([0, 1, 0]))
+    # The boost board sits on the left rear post. On the right a wider opening
+    # exposes the computer and board edges beside the IMU lead.
+    access = plate(rounded(rect2(-35.0, 16.5, 56.0, 132.0), 4.0), "y", WAIST_SIDE_Y - 1.0, 5.0)
+    sides = union(union(side, rim) - ports, (side - access).mirror([0, 1, 0]))
     top_cs = poly(
         [(BACK_X, -54.0), (8.0, -54.0), (28.0, -34.0), (28.0, 34.0), (8.0, 54.0), (BACK_X, 54.0)]
     )
@@ -649,7 +760,7 @@ def torso() -> Part:
     # the e-stop's pod on a band across the back plate's window
     ez, (pw, ph) = ESTOP_Z, POD
     band = back_out ^ rect2(-BIG, BIG, ez - ph, ez + ph)
-    back = union(back, plate(band, "x", BACK_X, 2.5))
+    back = union(back, plate(band, "x", BACK_X, 2.5)) - _rear_opening()
     # the pod behind the shell, its face a round bezel through it
     fx = ESTOP_FACE + SHELL_T + 0.1
     pod = rbox((BACK_X + 1.0 - fx, 2 * pw, 2 * ph), ((fx + BACK_X + 1.0) / 2, 0, ez), 3.0, "x")
@@ -674,18 +785,7 @@ def torso() -> Part:
     # the pack's leads out of its right end, between the straps, and back through the plate
     chest = chest - span((CHEST_PLATE_X + 2.5, el.LIP_FRONT + 1), (-39.0, -34.0), (171.0, 191.0))
     chest = chest - rbox((6.0, 8.0, 14.0), (CHEST_PLATE_X + 1.25, -42.0, 175.0), 2.5, "x")
-    # the middle plate: the computer stands on end on four standoffs in front of it, the
-    # battery is strapped behind it; set back clear of the shoulder pitch sleeves' lower screws'
-    # heads
-    # (solid: the boards' standoffs stand on its back face)
-    mid_cs = rounded(rect2(-WAIST_SIDE_Y, WAIST_SIDE_Y, 45.0, 150.0), 4.0)
-    mid = plate(mid_cs, "x", MID_X, 2.0)
-    # a 1 mm pocket in its back face for the e-stop's contact block's tip (cad/electronics.py)
-    mid = mid - span((MID_X - 1.0, MID_X + 1.0), (-16.0, 16.0), (139.0, 151.0))
-    for yy, zz in el.standoffs():
-        so_x = MID_X - el.STANDOFF / 2 + 0.5
-        boss = cyl(5.0, el.STANDOFF + 1.0, "x", (so_x, yy, zz))
-        mid = union(mid, boss) - cyl(2.2, el.STANDOFF + 4.0, "x", (so_x - 1.0, yy, zz))
+    mid = _board_carrier()
     so = (MID_X + 2.0 - 2.5) / 2, -2.5 - MID_X - 2.0  # the standoffs' centre and length
     standoffs = union(
         *[
@@ -707,9 +807,16 @@ def torso() -> Part:
     m = union(floor, deep, sides, top, back, mid, standoffs, c_n, c_sl, c_sr, pod, chest, *bosses)
     # the pod's cavity round the switch's base, and its panel's 22.3 mm hole with the key notch
     b = ESTOP_BASE / 2
-    m = m - span((ESTOP_FACE + 3.0, BACK_X + 3.0), (-b, b), (ez - b, ez + b))
+    # Open the bottom edge of the pocket to the board bay. Retain the full
+    # 3 mm face around the 22 mm mounting hole and the upper and side walls.
+    m = m - span((ESTOP_FACE + 3.0, BACK_X + 3.0), (-b, b), (ez - ph - 1, ez + b))
     m = m - cyl(22.3, 10.0, "x", (ESTOP_FACE + 2.0, 0, ez))
     m = m - span((ESTOP_FACE - 1.0, ESTOP_FACE + 5.0), (-1.6, 1.6), (ez, ez + 12.1))
+    # The upper inboard holes lie behind the bezel. Leave a straight path for each
+    # 4.5 mm socket head and its key, outside the switch's central bearing surface.
+    for y, z in el.standoffs():
+        if abs(y) < pw and z > ez - ph:
+            m -= cyl(hardware.HEAD[2.5][0] + 0.8, 15.0, "x", (BACK_X, y, z))
     # the eye bolts: a hole through each boss, and a slot for its nut, open at the bottom
     for sy in (1, -1):
         y, nx = sy * EYE_Y, BACK_X + BOSS[0] - 2.1 - hardware.NUT[EYE_D][1]
@@ -1020,7 +1127,7 @@ def parts(wiring: bool = True) -> list[Part]:
     ):
         p = f()
         if wiring:
-            add, cut = wr.features(p.name, ORIGIN[p.link])
+            add, cut = wr.features(p.name, WORLD_ORIGIN[p.link])
             if add or cut:
                 p.solid = union(p.solid, *add) - union(*cut) if cut else union(p.solid, *add)
                 # (a clip a feature cuts through can leave a loose sliver)

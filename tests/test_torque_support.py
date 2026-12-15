@@ -28,3 +28,22 @@ def test_pushup_rejects_a_forearm_support_within_torque_limits():
         assert torque[:, i].max() < stall * check.RULE["peak_share_of_stall"]
         assert np.mean(torque[:, i] ** 2) ** 0.5 < actuator["rated_torque"]
     assert support_error is not None and "forearm_link" in support_error
+
+
+def test_deep_squat_needs_sustained_depth_within_joint_limits():
+    robot = check.Robot(v_supply=check.V_EMPTY, covers=True)
+    robot.set_pose(check.STANCE)
+    robot.place_on_floor()
+    probe = check.SquatProbe(robot)
+    # Two short dips separated by a higher pose must not count as one hold.
+    for step in range(301):
+        robot.data.qpos[2] = 0.2 if step == 150 else 0.14
+        probe(step)
+    assert any("0.25 s" in message for message in probe.errors())
+    for step in range(301, 401):
+        probe(step)
+    assert not list(probe.errors())
+    knee = robot.names.index("left_knee")
+    robot.data.qpos[robot.qadr[knee]] = robot.hi[knee] + np.radians(0.1)
+    probe(401)
+    assert any("joint range" in message for message in probe.errors())

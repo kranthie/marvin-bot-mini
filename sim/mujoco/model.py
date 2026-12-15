@@ -36,6 +36,14 @@ def side_key(name: str) -> str:
     return name.split("_", 1)[1] if name.startswith(("left_", "right_")) else name
 
 
+# Both simulators read the location of the actual board from the mass layout.
+IMU_OFFSET = next(
+    b["xyz"]
+    for b in yaml.safe_load((DESC / "skeleton.yaml").read_text())["bodies"]
+    if b["link"] == "pelvis" and b["budget"] == "electronics"
+)
+
+
 class Robot:
     def __init__(
         self,
@@ -89,7 +97,7 @@ class Robot:
             spec.visual.headlight.ambient = [0.45, 0.45, 0.45]
         pelvis = spec.body("pelvis")
         pelvis.add_freejoint(name="root")
-        pelvis.add_site(name="imu", pos=[-0.045, 0, 0.018])  # cad/electronics.py IMU
+        pelvis.add_site(name="imu", pos=IMU_OFFSET)  # cad/electronics.py IMU
         for g in spec.geoms:
             if g.contype and g.name != "floor":
                 g.group = 3  # collision boxes hidden in renders

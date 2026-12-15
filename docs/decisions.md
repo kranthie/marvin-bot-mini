@@ -2,6 +2,20 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-14 — Reframe prototype on the original purchase list
+
+Keep the leg lengths, joint order, servo IDs and purchased stock fixed. Move waist yaw up
+14 mm and back 8 mm to clear both the thigh and its installed motor, then trim the shell
+edges around the swept volume. The tradeoff is a higher, more rearward centre of mass.
+A 60 mm foot preserves the 100 mm length and widens the lateral support area. Use a separate
+print export and keep the source workbook intact. See the [design review](reframe.md) for
+the before-and-after measurements, test cases and remaining work.
+
+Add a 130° knee squat and recovery to the torque checks. Require at least 0.25 continuous
+seconds at or below 145 mm so a single dip cannot pass the depth check. This provides a
+repeatable comparison with the 133 mm tracking target while leaving some knee travel.
+Keep the 120° case for continuity with earlier runs.
+
 ## 2026-12-14 — Verify the load path in the torque check and screen deep hip flexion
 
 The five quasi-static MuJoCo cases now check which links bear weight at every physics step

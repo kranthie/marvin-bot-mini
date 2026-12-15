@@ -12,7 +12,8 @@ cad/wiring.py, plus SLACK for laying it into the clips; or, unrouted, the straig
 the zero pose times ROUTE), plus a service loop for every joint it crosses: the
 loop's arc at LOOP_R from the axis over half the joint's range, plus LOOP_SLACK. The loops lie
 in the gaps the shells leave at the joints and are held either side of the joint by the
-frame's clips (cad/wiring.py). Lengths are rounded up to the next STOCK length.
+frame's clips (cad/wiring.py). At the boards, budget the extra distance between the
+mirrored trunk and each actual socket. Lengths are rounded up to the next STOCK length.
 
 Usage:
   python -m cad.harness          # print the table
@@ -28,6 +29,7 @@ import numpy as np
 
 from . import electronics as el
 from . import sts
+from .drawing import UPPER_OFFSET
 from .layout import JOINTS, RANGES, SERVOS
 
 ROUTE = 1.35
@@ -35,8 +37,10 @@ SLACK = 1.1
 LOOP_R, LOOP_SLACK = 15.0, 25.0  # mm
 STOCK = (100, 150, 200, 300, 400, 600, 900)  # mm, the common lengths of 5264 three-pin leads
 
-LEG_ADAPTER = el.servo_socket("left leg")  # world: behind the computer, on the middle plate
-POWER_BOARD = el.headers()  # the power board's headers, beside it
+LEG_ADAPTER = (
+    el.servo_socket("left leg") + UPPER_OFFSET
+)  # world: behind the computer, on the middle plate
+POWER_BOARD = el.headers() + UPPER_OFFSET  # the power board's headers, beside it
 # the IMU cable's end inside the computer's outline, not routed (cad/wiring.py): from the side
 # frame's window along the board's face to the 40-pin header's pin 1 end, the far end at most
 IMU_TAIL = 70.0  # mm
@@ -120,22 +124,44 @@ def table() -> list[dict]:
             run = routed.get((chain, s))
             run = run * SLACK if run else float(np.linalg.norm(p - prev_p)) * ROUTE
             loops = sum(loop_mm(j) for j in crossed)
-            need = run + loops
-            rows.append(
-                dict(
-                    chain=chain,
-                    frm=prev_name,
-                    to=s,
-                    crosses=crossed,
-                    mm=need,
-                    stock=next((x for x in STOCK if x >= need), None),
+            # Clip locations are mirrored. The plugs at the boards are not.
+            # For the power-board fanout, allow for the offset between header
+            # rows as well as the offset of the right trunk from board centre.
+            for right in [False, True] if chain.startswith("left") else [False]:
+
+                def on_side(name, right=right):
+                    return name.replace("left", "right") if right else name
+
+                need = run + loops
+                if prev_link == "torso_link" and prev_name == "adapter" and right:
+                    need += SLACK * np.linalg.norm(
+                        el.servo_socket("right leg") + UPPER_OFFSET - LEG_ADAPTER * [1, -1, 1]
+                    )
+                if prev_name == "power board":
+                    trunk = POWER_BOARD * [1, -1 if right else 1, 1]
+                    need += SLACK * max(
+                        np.linalg.norm(el.power_face(h) - [6, 0, 0] + UPPER_OFFSET - trunk)
+                        for h in el.HEADERS
+                    )
+                rows.append(
+                    dict(
+                        chain=on_side(chain),
+                        frm=on_side(prev_name),
+                        to=on_side(s),
+                        crosses=[on_side(j) for j in crossed],
+                        mm=float(need),
+                        stock=next((x for x in STOCK if x >= need), None),
+                    )
                 )
-            )
             prev_p, prev_link, prev_name = p, SERVOS[s].link, s
-    # 12 V and ground for each leg, from the power board through the waist beside the leg's
-    # first lead, spliced into it at the hip roll servo's plug: as long as that lead
-    first = next(r for r in rows if r["chain"] == "left leg")
-    rows.append(dict(first, chain="leg power", frm="power board", stock=None))
+    # Allow a separate wire run from the terminal strip to each adapter
+    # before following the corresponding servo trunk down to the hip.
+    terminal = el.power_face(el.TERMINALS)
+    for side in ("left", "right"):
+        key = f"{side} leg"
+        first = next(r for r in rows if r["chain"] == key)
+        feed = first["mm"] + ROUTE * float(np.linalg.norm(terminal - el.servo_socket(key)))
+        rows.append(dict(first, chain=f"{side} power", frm="power board", stock=None, mm=feed))
     # the electronics' cables
     for r in wiring.load().get("runs", []):
         loops = sum(loop_mm(j) for j in r["crosses"])
@@ -153,13 +179,12 @@ def table() -> list[dict]:
 
 
 def counts(rows) -> dict:
-    """Leads by stock length, both sides (the left chains doubled for the right)."""
+    """Leads by stock length including the separate left and right connector allowances."""
     out: dict = {}
     for r in rows:
         if r["stock"] is None:
             continue
-        n = 2 if r["chain"].startswith("left") else 1
-        out[r["stock"]] = out.get(r["stock"], 0) + n
+        out[r["stock"]] = out.get(r["stock"], 0) + 1
     return dict(sorted(out.items()))
 
 
@@ -174,6 +199,8 @@ def check(rows) -> list[str]:
     root = Path(__file__).resolve().parents[1]
     n = counts(rows)
     errors = []
+    if sum(n.values()) != 27:
+        errors.append("every servo must have a lead within the available stock lengths")
     doc = (root / "docs" / "assembly.md").read_text()
     words = re.search(r"In all (\d+) leads: ([^,]+(?:, [^,]+)*?)(?:,| and) (\d+ x \d+) mm", doc)
     listed = re.findall(r"(\d+) x (\d+)", doc[words.start() : words.end()]) if words else []

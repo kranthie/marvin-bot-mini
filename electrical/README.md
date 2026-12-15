@@ -50,12 +50,28 @@ every pose; [docs/media/wiring.png](../docs/media/wiring.png) shows them with ev
   micro-ISO-footprint relay up to 22.5 x 15 x 16 mm instead. Its coil must pull in at the pack's
   empty voltage (10.5 V; most 12 V relays pull in at about 8 V). Put a diode across the coil
   (cathode to +) unless the relay has a resistor or diode built in.
-- **Power board:** a 33 x 42 mm perfboard in the board bay behind the computer, beside the upper
-  bus adapter, on four standoffs like the adapters' (`cad/electronics.py` `POWER`). On it, as
-  drawn: the relay along its outer edge at the top, the two fuse holders beside it (the servos'
-  20 A above the computer's 5 A), the terminal strip below the relay, and the four bus headers in
-  a column along its inner edge, beside the upper adapter's servo sockets. The computer's four
-  USB ports take the three adapters, so there is no hub.
+- **Power board.** A 33 × 42 mm perfboard sits beside the upper bus adapter behind the computer,
+  with its parts facing back. The relay sits along the outboard edge. The fuse holders run across
+  the top (servos, 20 A) and bottom (computer, 5 A). Two pairs of bus headers flank the terminal
+  strip, one pair above it and one below. The layout in [the electronics drawing](../cad/electronics.py)
+  leaves a 5 mm diameter circle clear around each of the four M2.5 mounting axes, 3 mm from each edge.
+  The computer's four USB ports take the three adapters.
+
+  **Check the fit on the bench first.** The header rows are nine 2.54 mm pitches
+  apart. The modeled fuse holders reach the board edges, with just 0.12 mm to each header
+  pair. Treat this as an envelope study. Lay out the actual components, plugs, diode, wire bends and
+  pins on the perfboard grid before drilling or soldering. Confirm the real fuse holders can be
+  serviced and the screw heads and key clear all parts.
+
+  **Trial assembly with the battery disconnected.** With the shells off, bring the detached
+  switch contact block through the rear window and hold it in its pocket above the boards.
+  Feed the two upper boards in 11.5 mm below their final height. Lift them inside the bay
+  before seating them on their standoffs. Bring the lower boards straight in. Reach the two
+  upper inboard screws through the small holes in the switch bezel. Slide the switch base up
+  behind the panel through the rear window, then fit the switch head and latch the contact block.
+  Verify this sequence with the particular switch and connectors. The [CAD tests](../tests/test_torso_access.py)
+  cover the insertion paths of the loose envelopes and the screw paths through the frame.
+  They omit the latch travel, solder pads, wiring and the internals of the bought adapters.
 - **The upper bus's four chains** (each arm, the neck, the waist) start at four three-pin
   5267-type headers on the power board, wired in parallel: ground to the terminal strip's ground,
   V to the switched 12 V, and the data pins together to the upper adapter's data line. The
@@ -76,8 +92,9 @@ So each leg takes its 12 V and ground from the power board's terminal strip on i
 pair, which runs beside the chain's first lead down through the waist and is spliced into that
 lead at the hip roll servo's plug (cut the lead's V wire there and splice the feed onto the servo
 side; the ground stays common). The adapter then carries only the data line and the ground
-reference; feed its screw terminal from the switched 12 V with a thin pair, for its own logic. The arms, neck and waist stay on the upper
-adapter: their servos are STS3215s and the arms rarely load more than two at a time.
+reference. The upper chains take power at the four board headers as described above.
+Each shoulder pitch motor is an STS3250. The other upper body motors are STS3215s.
+Validate the distribution and connectors under load before operating the assembled robot.
 
 The first lead of each leg chain still carries the whole leg's current through its 5264-type
 contacts (about 3 A each). Check the lead's temperature after a few minutes of walking; if it

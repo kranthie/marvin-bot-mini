@@ -1,5 +1,5 @@
 # Marvin Bot Mini: single source of truth for joints, sizes, motors and servo buses.
-# v0.1 (2026-11-09). Lengths in m; joint ranges in degrees (anatomical, see below).
+# Reframe development branch. Lengths in m; joint ranges in degrees (anatomical, see below).
 # Entries containing "{side}" are expanded for left and right by tools/check_description.py.
 # Joint names follow Marvin Bot's (the full-size robot), so its motion pipeline carries over.
 #
@@ -11,16 +11,12 @@
 
 robot:
   name: marvin_bot_mini
-  version: "0.1"
-  height: 0.600           # sole to the top of the head, standing straight
+  version: "0.2-reframe"
+  height: 0.611           # sole to the top of the head, standing straight
   mass_target_kg: 3.6      # bare; 3.0 before the wrists, grippers and the stress check's frame
-  mass_limit_kg: 4.3      # the full robot as it runs, battery and shells included. The torque
-                          # checks pass at its 4.23 kg with the shells, the sit-up's shoulder at
-                          # 1.22 of its 1.57 N·m rated rms (check_torques.py --covers, which
-                          # decides; this figure is the requirement's)
+  mass_limit_kg: 4.3      # as it runs, with battery and shells. Also check servo loads.
 
-# v0 targets, from the design brief; phase 1's CAD sets the real values. Proportions follow
-# Marvin Bot's (hip axis at about half the height, shoulders at about 0.8 of it).
+# Dimensions of the printed design. The raised waist gives the thighs room to fold.
 dimensions:
   hip_axis_height: 0.290   # hip pitch axis to sole
   thigh: 0.120             # hip pitch axis to knee axis
@@ -28,14 +24,14 @@ dimensions:
   ankle_height: 0.050      # ankle axis to sole: the ankle pitch and roll servos sit above the foot
   hip_spacing: 0.090       # between left and right leg lines
   shoulder_width: 0.200    # outside of the shoulder servos
-  shoulder_height: 0.480   # shoulder pitch axis above the floor
+  shoulder_height: 0.494   # shoulder pitch axis above the floor
   upper_arm: 0.100         # shoulder pitch axis to elbow axis
   forearm: 0.080           # elbow axis to the wrist yaw servo's output face
   hand: 0.080              # wrist output face to the fingertips (a two-jaw pincer); with the
                            # forearm, 0.16 m, so the hands reach the floor sitting and push the
                            # robot up (sim/mujoco/check_torques.py), as on Marvin Bot
   foot_length: 0.100
-  foot_width: 0.055
+  foot_width: 0.060
 
 # Default stance (degrees, same values on both sides): the pose the walking policies act around.
 # A slight crouch keeps the knee servos off their end of travel and gives the policy room.
