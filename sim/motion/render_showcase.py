@@ -124,6 +124,7 @@ def compose(name, args):
     with np.load(args.scenes / f"{name}.npz") as scene:
         az, el = float(scene["view_azimuth"]), float(scene["view_elevation"])
         count, fps = len(scene["pos"]), float(scene["fps"])
+        replay_label = str(scene.get("replay_label", "Policy replay"))
         if len(scene["gpos"]) != count or abs(target_s * fps - count) > 1.001:
             raise ValueError(f"{name}: scene and retargeted motion have different durations")
 
@@ -142,7 +143,7 @@ def compose(name, args):
         strip = Image.new("RGB", (3 * w, pair.height - h), "#f0f5f5")
         draw = ImageDraw.Draw(strip)
         for i, (label, ink) in enumerate(
-            (("Human source", "#554a76"), ("Robot target", "#1c625d"), ("Policy replay", "#233943"))
+            (("Human source", "#554a76"), ("Robot target", "#1c625d"), (replay_label, "#233943"))
         ):
             draw.text(((i + 0.5) * w, 6), label, font=font, fill=ink, anchor="mt")
         last = -1

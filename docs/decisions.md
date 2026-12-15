@@ -2,17 +2,33 @@
 
 Settled decisions, newest first, with the reason and the alternatives considered.
 
+## 2026-12-15 — Keep the references and correct servo commands
+
+Use [assisted replay](../sim/motion/README.md#assisted-replay-on-reframe) for the
+Reframe gallery. Keep the original weights, fitted motions, hardware and geometry.
+The unassisted policy commanded too little knee flexion. The short retraining trial
+recovered about 1 mm of a roughly 110 mm miss. A two-foot stance controller with
+ankle feedback reaches both depth targets within 2 mm on the delayed servo model.
+Keep the unassisted replay available for comparing learned policies.
+
+Steer the arms only near a predicted collision. Blending the reference into every
+arm command improved local wrist tracking but increased peak horizontal pelvis error
+in carry walk from 69 to 191 mm. The local correction keeps the other 28 clips’
+mean horizontal error near 18 mm and clears the selected hand pairs. Check the
+result with the original CAD solids every 2 ms and review each deep motion’s full
+height trace and time at depth. [Results and limits](skills.md).
+
 ## 2026-12-15 — Compare full-rate motion on the current geometry
 
 Keep the v8b weights and original library as a reference when changing the frame.
 Use the current joint locations for both robot panels in the [gallery](skills.md).
 The offline CAD check now reads the target and replay independently at their original
-sample rates. Six replays touch the right hip bracket even though all 30 original
+sample rates. Six unassisted replays touch the right hip bracket even though all 30 original
 targets clear it. Passing the upright check alone cannot qualify a clip for hardware.
 
 The [short retraining trial](reframe.md#does-short-retraining-help) improved some
 tracking measures but still missed the depth targets. It also had more hand contact
-than the gallery baseline. Keep the new checkpoint experimental. Enable command
+than the unassisted baseline. Keep the new checkpoint experimental. Enable command
 limits explicitly for comparisons so earlier results can be reproduced.
 
 Generate previews in `outputs/renders/`. Publishing a still or clip requires an

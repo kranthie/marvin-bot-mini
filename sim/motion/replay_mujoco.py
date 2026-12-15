@@ -26,6 +26,12 @@ enforces the shoulder-roll floor plus the selected margin through the pitch swee
 Drive traces retain requested_rad before limiting and issued_rad after limiting.
 The previous action and delayed bus both use the issued command.
 
+With --covers --assist, protect hand clearance on all clips and switch to a planned
+stance controller for deep two-footed crouches. The learned policy is still logged
+for comparison. Also check the entire pelvis trajectory, depth and hold for those
+crouches. Send --physics-poses output to cad.check_rollout_clearance for an
+independent check of the printed parts through the actual delayed motion.
+
 Each clip starts on its reference's first frame and plays to its end. The rollout is written in
 ProtoMotions' motion-library format, so sim/motion/check_tracking.py scores it as it scores a
 Newton rollout, and sim/motion/render_tracking.py draws it. Per clip this prints whether the
@@ -73,7 +79,10 @@ from setup_protomotions import NAME, URDF, V_NOMINAL, joint_specs, mjcf  # noqa:
 
 from sim.motion.command_limits import CommandLimits  # noqa: E402
 from sim.motion.foot_odometry import FootOdometry  # noqa: E402
-from sim.motion.replay_telemetry import DriveTrace, file_sha256  # noqa: E402
+from sim.motion.frame_diagnostics import follows_depth, pelvis_depth  # noqa: E402
+from sim.motion.hand_clearance import HandClearance  # noqa: E402
+from sim.motion.replay_telemetry import DriveTrace, TorqueBursts, file_sha256  # noqa: E402
+from sim.mujoco.model import ROBOT  # noqa: E402
 from sim.servo_model import joint_servos, servo_torque  # noqa: E402
 
 FELL = 0.10  # m below the reference's pelvis height: fallen (ProtoMotions' 0.25 m, scaled)
@@ -144,7 +153,40 @@ def main() -> None:
         metavar="RATIO",
         help="fail above this joint RMS / rated torque",
     )
+    ap.add_argument(
+        "--hand-clearance-mm",
+        type=float,
+        help="steer arm commands away from the covered hip meshes",
+    )
+    ap.add_argument(
+        "--physics-poses",
+        type=Path,
+        help="new directory for one CAD joint trajectory per clip at the physics rate",
+    )
+    ap.add_argument(
+        "--assist",
+        action="store_true",
+        help="follow deep planted motions with stance control and protect hand clearance",
+    )
     args = ap.parse_args()
+    if args.assist:
+        if args.hand_clearance_mm is None:
+            args.hand_clearance_mm = 12.0
+        if args.max_rms_rated is None:
+            args.max_rms_rated = 1.0
+        from sim.motion.deep_tracking import DeepTracking
+    if (
+        args.delay_ms < 0
+        or not np.isfinite(args.delay_ms)
+        or not np.isfinite(args.voltage)
+        or args.voltage <= 0
+    ):
+        ap.error("expected a finite nonnegative delay and positive voltage")
+    if args.hand_clearance_mm is not None:
+        if not args.covers:
+            ap.error("--hand-clearance-mm requires --covers and the CAD meshes")
+        if args.command_margin_deg is None:
+            args.command_margin_deg = 0.0
     if args.max_rms_rated is not None and (
         not np.isfinite(args.max_rms_rated) or args.max_rms_rated <= 0
     ):
@@ -157,7 +199,13 @@ def main() -> None:
     future = meta["motion"]["future_step_indices"]
     to_key = meta["_runtime"]["onnx_name_to_in_key"]
     needs = get_tracker_input_requirements(to_key)
-    session = ort.InferenceSession(args.onnx, providers=["CPUExecutionProvider"])
+    options = ort.SessionOptions()
+    if args.assist:
+        # One observation per step. Avoid waking a whole CPU pool for each frame.
+        options.intra_op_num_threads = 1
+    session = ort.InferenceSession(
+        args.onnx, sess_options=options, providers=["CPUExecutionProvider"]
+    )
     in_names = [i.name for i in session.get_inputs()]
     out_names = [o.name for o in session.get_outputs()]
 
@@ -175,7 +223,17 @@ def main() -> None:
         [servos[n][2]["stall_torque"] * args.voltage / servos[n][2]["v_rated"] for n in names]
     )
     rated = np.array([specs[n]["rated"] for n in names])
+    rule = ROBOT["torque_rule"]
+    rule_voltage = ROBOT["power"]["pack"][rule["at"]]
+    threshold = effort * (rule_voltage / args.voltage) * rule["peak_share_of_stall"]
     lag = max(0, round(args.delay_ms / 1000 / model.opt.timestep))
+    avoid = None
+    if args.hand_clearance_mm is not None:
+        avoid = HandClearance(names, args.hand_clearance_mm, lag * model.opt.timestep)
+    if args.physics_poses:
+        args.physics_poses.mkdir(parents=True, exist_ok=False)
+        _, order = mjcf(specs, URDF)
+        cad_adr = [model.joint(n).qposadr[0] for n in order]
     qadr = np.array([model.jnt_qposadr[model.joint(n).id] for n in names])
     vadr = np.array([model.jnt_dofadr[model.joint(n).id] for n in names])
     aid = np.array([model.actuator(n).id for n in names])
@@ -196,7 +254,9 @@ def main() -> None:
     ref = torch.load(args.motions, weights_only=False, map_location="cpu")
     clips = [int(c) for c in args.clips] if args.clips else range(len(ref["motion_files"]))
     gts, grs, dps, starts, lengths, files, falls, strays = [], [], [], [], [], [], [], []
-    traces, overloads, rms_loads = [], [], []
+    traces, overloads, rms_loads, controllers = [], [], [], []
+    depth_failures = []
+    burst_stats, burst_failures = [], []
     print(
         f"{'clip':16} {'fell':>5} {'furthest body':>24} {'peak torque':>22} "
         f"{'hottest (RMS / rated)':>28}"
@@ -212,8 +272,24 @@ def main() -> None:
 
     for ci in clips:
         player = MotionPlayer(args.motions, motion_index=ci, control_dt=control_dt)
+        deep = None
+        if args.assist:
+            deep = DeepTracking(
+                model,
+                names,
+                player,
+                control_dt,
+                args.voltage,
+                lag * model.opt.timestep,
+                bodies=bodies,
+            )
+        controlled = deep is not None and deep.active
+        controllers.append("deep_stance" if controlled else "guarded_policy" if avoid else "policy")
         trace = DriveTrace(player.total_frames, params, substeps) if args.record_drives else None
+        bursts = TorqueBursts(threshold, model.opt.timestep) if args.assist else None
         if trace is not None and guard is not None:
+            if args.assist:
+                trace.fields["policy_rad"] = np.full_like(trace.fields["issued_rad"], np.nan)
             trace.fields["requested_rad"] = np.full_like(trace.fields["issued_rad"], np.nan)
         f0 = player.get_state_at_frame(0)
         mujoco.mj_resetData(model, data)
@@ -240,11 +316,14 @@ def main() -> None:
         pending = [data.qpos[qadr].copy()] * lag  # servo targets in flight on the bus
         peak, heat, fell = np.zeros(len(names)), np.zeros(len(names)), None
         off = np.zeros(len(bid))  # each body's largest distance from its reference
-        pos, rot, q = [], [], []
+        pos, rot, q, heights = [], [], [], []
+        if args.physics_poses:
+            poses = [data.qpos.copy()]
         for k in range(player.total_frames):
             # mj_step integrates qpos after updating xpos. Refresh both at time k * control_dt.
             mujoco.mj_kinematics(model, data)
             now = player.get_state_at_frame(k)
+            heights.append(now["body_pos"][0][2])
             if trace is not None:
                 trace.fields["reference_rad"][k] = now["dof_pos"]
             pos.append(data.xpos[bid].copy())
@@ -293,12 +372,18 @@ def main() -> None:
             target = session.run(out_names, inputs)[1][0]
             if joint_map:
                 target = joint_map(target)
+            if args.assist and trace is not None:
+                trace.fields["policy_rad"][k + 1] = target
+            if controlled:
+                target = deep.command(k, target, data.qpos[3:7], ang)
             if grippers:
                 target[grippers] = now["dof_pos"][grippers]
             if guard is not None:
                 if trace is not None:
                     trace.fields["requested_rad"][k + 1] = target
-                target = guard(target, data.qpos[qadr])
+                target = guard(target, dof_pos if args.assist else data.qpos[qadr])
+                if avoid is not None:
+                    target = guard(avoid(target, dof_pos, dof_vel), dof_pos)
             prev = target.copy()
             if trace is not None:
                 trace.fields["issued_rad"][k + 1] = target
@@ -312,13 +397,26 @@ def main() -> None:
                 ]
                 peak = np.maximum(peak, np.abs(data.ctrl[aid]) / effort)
                 heat += np.square(data.ctrl[aid] / rated) / substeps
+                if bursts is not None:
+                    bursts.step(data.ctrl[aid])
                 if trace is not None:
                     trace.step(k + 1, goal, qq, data.ctrl[aid])
                 mujoco.mj_step(model, data)
+                if args.physics_poses:
+                    poses.append(data.qpos.copy())
         heat = np.sqrt(heat / max(player.total_frames - 1, 1))
         hot, top = int(np.argmax(heat)), int(np.argmax(peak))
         label = Path(ref["motion_files"][ci]).name.split("__")[0]
         label = label.removeprefix("soma_").removeprefix("proto_").split("_keypoints")[0]
+        if args.physics_poses:
+            poses = np.asarray(poses)
+            np.savez(
+                args.physics_poses / f"{ci:03d}-{label}.npz",
+                joint_angles=poses[:, cad_adr],
+                base_frame_pos=poses[:, :3],
+                base_frame_wxyz=poses[:, 3:7],
+                fps=1 / model.opt.timestep,
+            )
         far = int(np.argmax(off))
         print(
             f"{label:16} {f'{fell:.1f}s' if fell is not None else 'no':>5} "
@@ -330,6 +428,31 @@ def main() -> None:
             print(
                 f"  odometry XY error: max {100 * max_xy_error:.1f} cm, end {100 * xy_error:.1f} cm"
             )
+        if controlled:
+            depth = pelvis_depth(
+                np.asarray(pos)[:, 0, 2] * 100, np.asarray(heights) * 100, control_dt
+            )
+            print(
+                f"  deep stance: {depth['actual_min_cm']:.2f} cm vs "
+                f"{depth['reference_min_cm']:.2f} cm, peak error {depth['peak_error_cm']:.2f} cm, "
+                f"hold {depth['simultaneous_hold_s']:.2f}/{depth['reference_hold_s']:.2f} s"
+            )
+            if not follows_depth(depth):
+                depth_failures.append(label)
+        if bursts is not None:
+            duration, fraction = bursts.summary()
+            burst_stats.append((duration, fraction))
+            if (
+                duration.max() > rule["moving"]["max_burst_s"]
+                or fraction.max() > rule["moving"]["max_share"]
+            ):
+                burst_failures.append(label)
+            if controlled or label in burst_failures:
+                print(
+                    f"  longest burst {1000 * duration.max():.0f} ms "
+                    f"({names[duration.argmax()]}), largest share {fraction.max():.2%} "
+                    f"({names[fraction.argmax()]})"
+                )
         rms_loads.append(heat)
         if args.max_rms_rated is not None and heat[hot] > args.max_rms_rated:
             overloads.append(f"{label} {names[hot]} {heat[hot]:.0%}")
@@ -357,8 +480,15 @@ def main() -> None:
         # Keep the player's original precision when rounding half-step clip lengths.
         "control_dt": control_dt,
         "command_margin_deg": args.command_margin_deg,
+        "hand_clearance_mm": args.hand_clearance_mm,
+        "clip_controllers": controllers,
         "rms_over_rated": torch.tensor(np.asarray(rms_loads), dtype=torch.float32),
     }
+    if burst_stats:
+        rollout["longest_burst_s"], rollout["above_limit_fraction"] = (
+            torch.tensor(np.asarray(values), dtype=torch.float32)
+            for values in zip(*burst_stats, strict=True)
+        )
     if traces:
         rollout["drive_trace"] = {
             key: torch.from_numpy(np.concatenate([t[key] for t in traces]).astype(np.float32))
@@ -378,16 +508,20 @@ def main() -> None:
             covers=args.covers,
             mirror_policy=args.mirror_policy,
             reference_grip=args.reference_grip,
+            assist=args.assist,
+            hand_clearance_mm=args.hand_clearance_mm,
         )
     torch.save(rollout, args.out)
     print(f"wrote {args.out}")
     if overloads:
         print(f"RMS above {args.max_rms_rated:.0%} of rated: {', '.join(overloads)}")
-    if falls or strays or overloads:
+    if falls or strays or overloads or depth_failures or burst_failures:
         sys.exit(
             f"FAIL of {len(lengths)} clips: fell in {len(falls)} ({', '.join(falls) or '-'}); a "
             f"body over {100 * OFF:.0f} cm off in {len(strays)} ({', '.join(strays) or '-'}), "
-            f"RMS failures in {len(overloads)}"
+            f"RMS failures in {len(overloads)}, "
+            f"depth failures: {', '.join(depth_failures) or '-'}, "
+            f"torque burst failures: {', '.join(burst_failures) or '-'}"
         )
     print(f"PASS: all {len(lengths)} clips upright and within {100 * OFF:.0f} cm")
 

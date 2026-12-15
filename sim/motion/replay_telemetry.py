@@ -14,6 +14,28 @@ def file_sha256(path):
     return digest.hexdigest()
 
 
+class TorqueBursts:
+    """Measure continuous and total time above the moving torque rule, per joint."""
+
+    def __init__(self, thresholds_nm, timestep):
+        self.limit = np.asarray(thresholds_nm)
+        self.timestep = timestep
+        self.current = np.zeros(len(self.limit), dtype=int)
+        self.longest = np.zeros_like(self.current)
+        self.above = np.zeros_like(self.current)
+        self.steps = 0
+
+    def step(self, torque):
+        over = np.abs(torque) > self.limit
+        self.current = (self.current + 1) * over
+        np.maximum(self.longest, self.current, out=self.longest)
+        self.above += over
+        self.steps += 1
+
+    def summary(self):
+        return self.longest * self.timestep, self.above / max(1, self.steps)
+
+
 class DriveTrace:
     """Store one clip in replay joint order. Frame zero has no incoming command interval."""
 

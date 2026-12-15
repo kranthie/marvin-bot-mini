@@ -61,6 +61,9 @@ def export(pred: str, ref: str, out: str, mujoco_rollout: str | None = None) -> 
     )
     for kind, path in runs:
         lib = torch.load(path, weights_only=False, map_location="cpu")
+        controllers = lib.get("clip_controllers")
+        if controllers is not None and len(controllers) != len(lib["motion_files"]):
+            raise ValueError(f"{kind}: expected one controller per clip")
         for i, f in enumerate(lib["motion_files"]):
             s, n = int(lib["length_starts"][i]), int(lib["motion_num_frames"][i])
             key = f"{kind}|{clip_name(f)}|"
@@ -68,6 +71,8 @@ def export(pred: str, ref: str, out: str, mujoco_rollout: str | None = None) -> 
             data[key + "quat"] = lib["grs"][s : s + n, 0].numpy()  # x, y, z, w
             data[key + "q"] = lib["dps"][s : s + n].numpy()
             data[key + "dt"] = np.array(float(lib["motion_dt"][i]))
+            if controllers is not None:
+                data[key + "controller"] = np.array(str(controllers[i]))
     np.savez(out, joints=np.array(joints), **data)
     print(f"wrote {out}: {sorted({k.split('|')[1] for k in data})}")
 
@@ -339,7 +344,8 @@ def scene(npz: str, out_dir: str, clips: list[str], *, two_colour: bool = False)
             pose(ghost, "ref", clip, k / FPS)
             rec.add(data, ghost)
         path = Path(out_dir) / f"{clip}.npz"
-        rec.save(path, label=clip.replace("_", " "))
+        controller = str(d.get(f"track|{clip}|controller", "policy"))
+        rec.save(path, label=clip.replace("_", " "), controller=controller)
         print(f"wrote {path} ({n} frames)", flush=True)
 
 

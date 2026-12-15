@@ -36,39 +36,45 @@ and [printing options](docs/assembly.md#printing).</sub>
 
 [Watch Reframe perform a deep squat](docs/media/deep-squat.webp) and
 [review the measurements](docs/reframe.md#motion-tests). Its slow balance test reaches
-136 mm pelvis height. The original tracking policy reaches 240 mm on the new model.
+136 mm pelvis height. The assisted replay of the human squat reaches 134 mm.
 
 ![Current Mini in the slow, balanced squat test](docs/media/deep-squat.webp)
 
 ### Skill library on Reframe
 
-The [30 skills](docs/skills.md) use the same targets and trained controller as the
-original Mini. Both robot panels use the current 4.213 kg model with the hips exposed.
-See the [motion tests](docs/reframe.md#will-the-existing-policies-work) for the limits
-of this comparison.
+The [30 skills](docs/skills.md) use the original Mini’s targets. Both robot panels
+use the current 4.213 kg model with the hips exposed. From left to right, each
+animation shows the Kimodo human motion, the robot target and the simulated replay.
 
-![Walking from the human source to the robot target and trained policy](docs/media/skills/walk.webp)
+![Walking from the human source to the robot target and assisted replay](docs/media/skills/walk.webp)
 
 <details>
-<summary>See the bow and kick</summary>
+<summary>See the squat, pick-up, bow and kick</summary>
+
+**Squat**
+
+![Squat from the human source to the robot target and assisted replay](docs/media/skills/squat.webp)
+
+**Pick-up**
+
+![Pick-up from the human source to the robot target and assisted replay](docs/media/skills/pick_up.webp)
 
 **Bowing**
 
-![Bowing from the human source to the robot target and trained policy](docs/media/skills/bow.webp)
+![Bowing from the human source to the robot target and assisted replay](docs/media/skills/bow.webp)
 
 **Kicking**
 
-![Kicking from the human source to the robot target and trained policy](docs/media/skills/kick.webp)
+![Kicking from the human source to the robot target and assisted replay](docs/media/skills/kick.webp)
 
 </details>
 
-The left panel shows the original Kimodo human motion. The teal robot follows the target
-joint angles. The white robot shows the v8b policy driving simulated servos in MuJoCo.
-Isaac Sim renders both robot panels at the same scale. All 30 replays stay upright,
-but the squat and pick-up stop about 11 cm above their targets. The two-hand wave has
-the largest average wrist error at 8.8 cm. The manipulation clips have no props or
-payloads. The [CAD replay check](docs/skills.md#hand-clearance-in-the-replay) finds
-hand-to-hip contact in six clips. See the [training and rendering pipeline](sim/motion/README.md).
+The white robot uses the v8b policy for 28 clips and a two-foot stance controller for
+the squat and pick-up. Both deep motions reach within 2 mm of the target pelvis height.
+All 30 stay upright. The [CAD replay check](docs/skills.md#hand-clearance-in-the-replay)
+found at least 6.35 mm between the selected hand and hip parts at nominal voltage.
+The manipulation clips use no objects or payloads. See the [motion tests](docs/reframe.md#will-the-existing-policies-work)
+and [training and rendering pipeline](sim/motion/README.md).
 
 ### Walking and strength checks
 

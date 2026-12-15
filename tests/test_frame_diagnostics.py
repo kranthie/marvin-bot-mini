@@ -7,10 +7,23 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 np = pytest.importorskip("numpy")
-from sim.motion.frame_diagnostics import Limits, analyze_clip  # noqa: E402
+from sim.motion.frame_diagnostics import Limits, analyze_clip, follows_depth, pelvis_depth  # noqa: E402
 
 BODIES = ["pelvis", "hand"]
 JOINTS = ["elbow", "wrist"]
+
+
+def test_depth_requires_correct_height_and_continuous_hold_at_the_right_time():
+    target = np.r_[28, 19, np.full(26, 13), 19, 28]
+    actual = target + 0.3
+    assert follows_depth(pelvis_depth(actual, target, 0.02))
+    assert not follows_depth(pelvis_depth(target + 1.1, target, 0.02))
+    assert not follows_depth(pelvis_depth(target - 1.1, target, 0.02))
+    actual[15] = 14.1  # The minimum still matches, but the hold is interrupted.
+    assert not follows_depth(pelvis_depth(actual, target, 0.02))
+    actual[15] = 13
+    actual[-2] = 21  # Miss the return, while the entire hold still passes.
+    assert not follows_depth(pelvis_depth(actual, target, 0.02))
 
 
 def poses(n):

@@ -1,8 +1,8 @@
 # Motion pipeline: human motion to a Marvin Bot Mini tracking policy
 
-> The [gallery](../../docs/skills.md) replays the original Mini’s v8b tracker and
-> target joint angles on the covered Reframe. New targets use the current skeleton.
-> The [motion tests](../../docs/reframe.md#motion-tests) compare the learned and scripted squats.
+> The [gallery](../../docs/skills.md) uses the original targets and the
+> [assisted replay](#assisted-replay-on-reframe) on the covered Reframe. The learned
+> v8b tracker drives 28 motions. A stance controller drives the squat and pick-up.
 
 Marvin Bot's motion pipeline ([its README](https://github.com/kranthie/marvin-bot/blob/main/sim/motion/README.md)
 explains every step and why), run on the mini. The same 25 human motions generated with Kimodo
@@ -10,7 +10,7 @@ explains every step and why), run on the mini. The same 25 human motions generat
 and arm gestures), and five of its own for the wrists and pincers (pouring, drinking, a door
 knob, a light bulb, handing over), are retargeted to the mini's size, and one BeyondMimic-style
 tracking policy learns to follow all of them in ProtoMotions. A new skill is then a new clip, not new reward code.
-The clips, with the human source, robot target and policy replay side by side, are on the [skills page](../../docs/skills.md).
+The [skills page](../../docs/skills.md) shows the human source, robot target and simulated replay side by side.
 
 | Step | Tool | Here |
 |---|---|---|
@@ -153,17 +153,21 @@ $P $M/sim/motion/check_tracking.py \
     results/mini_track/results/predicted_motion_lib_epoch_<N>.pt $W/mini_motions.pt
 ```
 
-Then the MuJoCo check and the clips (`pip install onnx onnxruntime` in the ProtoMotions
-environment first):
+Then run the MuJoCo check and render the clips. Install `onnx`, `onnxruntime` and
+`scipy` in the ProtoMotions environment. For the original unassisted policy comparison,
+omit `--assist` and save to a separate output directory.
 
 ```bash
 $P deployment/export_bm_tracker_onnx.py --checkpoint results/mini_track/last.ckpt --output $W/onnx
-$P $M/sim/motion/replay_mujoco.py $W/onnx/unified_pipeline.onnx $W/mini_motions.pt $W/mujoco.pt --covers
+(cd "$M" && .venv/bin/python -m cad.build)
+$P "$M/sim/motion/replay_mujoco.py" "$W/onnx/unified_pipeline.onnx" "$W/mini_motions.pt" "$W/mujoco.pt" \
+    --covers --assist --record-drives --physics-poses "$W/physics"
+$P "$M/sim/motion/diagnose_tracking.py" "$W/mujoco.pt" "$W/mini_motions.pt" "$W/review"
 $P $M/sim/motion/check_tracking.py $W/mujoco.pt $W/mini_motions.pt
 $P $M/sim/motion/render_tracking.py export $W/mujoco.pt $W/mini_motions.pt $W/v.npz   # the clips show the MuJoCo replay
 cd "$M"
-# Repo environment with sim and cad extras, from a clean checkout or after a design change.
-python -m cad.build
+# Repo environment with sim and cad extras. Check the actual physics poses before rendering.
+python -m cad.check_rollout_clearance --min-gap-mm 2 "$W"/physics/*.npz
 python sim/motion/render_tracking.py score "$W/v.npz"
 python sim/motion/render_tracking.py scene "$W/v.npz" "$W/scenes" --two-colour
 # In the Isaac Lab environment (sim/isaaclab/README.md), render both poses at the same scale.
@@ -181,6 +185,56 @@ targets, which can differ after a skeleton change. See [how to read the results]
 
 The human clips were checked before Marvin Bot was trained on them (`check_clips.py human`; all 25
 pass); `check_clips.py robot` reruns the skill checks on the mini's references.
+
+### Assisted replay on Reframe
+
+The gallery uses the original 30-clip motion library, v8b ONNX export, covered model,
+11.1 V, 10 ms delay, noise scale 0.5 and seed 0. Run the full library in its original
+order to reproduce the sensor noise sequence. Choose a fresh physics output directory
+for each run. The controller uses the reference at 50 Hz and the servos run at 500 Hz.
+
+- **Arm clearance.** A second MuJoCo model carries the covered print meshes. At each
+  control step it projects the measured joint positions through the bus delay and
+  partway toward the next goal. Within 12 mm of a selected surface, it uses the
+  closest points on the convex hulls to steer shoulder pitch, roll, yaw and elbow
+  away from the hip. The change is bounded to 0.15 rad per joint. Joint and coupled
+  shoulder limits apply before and after steering. Use `--hand-clearance-mm 12`
+  without `--assist` to test this correction alone.
+- **Deep stance.** Selection uses the reference’s pelvis drop, knee flexion and foot
+  motion. No clip names or frame numbers are required. For a deep bend that starts
+  and ends upright with both feet down, leg inverse kinematics fits flat feet to
+  their initial placement. Inverse dynamics estimates motor effort. The commands
+  compensate for the bus delay and servo response. Pelvis pitch and pitch rate feed
+  back to both ankles. The planner operates on a copy of the reference. Only servo
+  goals enter the live simulation, with the usual voltage, lag, noise and contacts.
+  The reference can slide relative to the floor, so world position still needs review.
+- **Pass checks.** Assisted replay checks the existing fall and body-error limits,
+  RMS torque against rated torque and burst duration and duty against
+  `description/robot.yaml`. For deep stance, require the minimum pelvis height
+  within 10 mm of target, at most 15 mm height error at any frame, and at least
+  90% of the longest target hold. A hold counts only while both pelvis heights are
+  within 10 mm of the target minimum. Other motions still need task-specific checks.
+- **Independent geometry check.** The 12 mm steering threshold is a prediction.
+  `cad.check_rollout_clearance` checks the resulting poses, including the initial pose
+  and every 2 ms step. It measures the printed hand and forearm pairs against their
+  own side of the robot and the installed thighs against the torso. It skips an exact
+  solid query only when bounding boxes or a bound on surface motion prove the answer.
+  The scan reports minima up to 10 mm and exits with an error for any gap below 2 mm
+  by default. The geometry check is separate because it needs the CAD environment.
+
+The [frame inspector](#inspecting-tracking-frame-by-frame) labels the controller for
+each clip. With `--record-drives`, compare the raw policy prediction, request before
+limiting, issued command, delayed command and measured angle. During deep stance the
+policy observes the assisted trajectory. For an independent learned baseline, rerun
+without assistance.
+
+To check both published deep clips against all six review channels, run this from
+the ProtoMotions checkout with the same files used in the replay.
+
+```bash
+"$P" "$M/sim/motion/diagnose_tracking.py" "$W/mujoco.pt" "$W/mini_motions.pt" "$W/depth" \
+    --clip squat --clip pick_up --fail-on-findings
+```
 
 ### Fitting and sampling deep poses on Reframe
 
@@ -338,7 +392,7 @@ $P "$M/sim/motion/diagnose_tracking.py" "$W/drive-replay.pt" "$REFERENCE" "$W/re
 ```
 
 Open the output directory's `index.html` in a browser. Each skill shows the fitted robot
-target beside the policy replay at the same scale and floor height. Drag either robot to
+target beside the simulated replay at the same scale and floor height. Drag either robot to
 rotate both, or use **View** for a preset angle or the front and side joint overlays. Each
 model follows its own pelvis horizontally so long walks stay in view. Use the travel error
 timeline to check drift.
@@ -379,7 +433,7 @@ the selected clip has missing, extra or incomplete coverage. Omit `--clip` and
 Recheck the whole library after changing a checkpoint or controller. Keep the reference
 feasibility, CAD clearance and torque checks alongside the tracking review.
 
-**Reading a discrepancy.** In the gallery squat at 7.76 s the reference right knee bends to
+**Reading a discrepancy.** In the unassisted squat at 7.76 s the reference right knee bends to
 135°. The v8b export issues 70.1°, the delayed target averages 70.0°, and the simulated joint
 reaches 72.3°. Its PWM stays below the cap throughout that control interval. At the same time
 the reference pelvis is 13.3 cm high and both the epoch-1200 training snapshot and exported
@@ -388,7 +442,9 @@ command. A particular reward term, action scale or training distribution needs i
 controlled experiment. When the issued command follows the target but the joint misses,
 inspect the applied command after delay, the joint range, torque and PWM at that interval.
 Servo position commands can lead the reference to produce force. Compare consecutive frames
-and test an intervention before assigning a cause.
+and test an intervention before assigning a cause. In the assisted gallery run at that
+same frame, the right knee command is 130.6°, the measured angle is 133.3° and pelvis
+height is 13.5 cm.
 
 New replay files label their timing convention. Older MuJoCo replays take `--alignment player`
 (the player's endpoint-inclusive sampling). Newton evaluation files take `--alignment newton`
@@ -461,8 +517,9 @@ encoder timing are the next checks.
 
 ## Results
 
-One tracker plays all 30 clips (the [skills page](../../docs/skills.md) has each one). The
-current one was trained on the 30 clips retargeted again after the description's changes, on the
+These historical results describe the original learned tracker. For the current
+assisted replay see the [skills page](../../docs/skills.md). The original tracker
+was trained on the 30 clips retargeted again after the description's changes, on the
 model with the shells (3.90 kg; `setup_protomotions.py --covers`): 3,000 epochs from scratch with
 the servo-load penalty at a weight of 0.5, then 1,000 more warm-started from it (`--checkpoint`,
 `--training-max-iterations 1000`; a warm start counts its epochs from zero, so that is the number

@@ -75,13 +75,14 @@ def drive_view(trace, span, frames, joints):
     drive = {}
     for key, label in (
         ("reference_rad", "reference"),
+        ("policy_rad", "policy"),
         ("requested_rad", "requested"),
         ("issued_rad", "issued"),
         ("applied_mean_rad", "applied"),
         ("peak_abs_torque_nm", "torque"),
         ("pwm_saturated_fraction", "pwm"),
     ):
-        if key == "requested_rad" and key not in trace:
+        if key in ("policy_rad", "requested_rad") and key not in trace:
             continue
         a = np.asarray(trace[key][span])
         if a.shape != shape or not np.isfinite(a[1:]).all():
@@ -180,6 +181,10 @@ def write_index(out, result):
         anchor = escape(s["skill"])
         if "page" in s:
             anchor = f'<a href="{s["page"]}">{anchor}</a>'
+        if s.get("controller") == "deep_stance":
+            anchor += "<small>Deep stance</small>"
+        elif s.get("controller") == "guarded_policy":
+            anchor += "<small>Guarded policy</small>"
         joint_event = max(
             (e for e in s["events"] if "drive" in e),
             key=lambda e: e["duration_s"],
@@ -224,6 +229,13 @@ def write_index(out, result):
             f"<p>Joint commands were limited to their ranges with a {float(margin):g}° "
             "margin above the coupled shoulder-roll limit. The issued command includes "
             "that correction.</p>"
+        )
+    if result.get("hand_clearance_mm") is not None:
+        guard += (
+            f"<p>Hand clearance steering starts at a predicted gap of "
+            f"{result['hand_clearance_mm']:g} mm. Check actual clearances separately "
+            "on the physics samples. In deep stance, a planned servo command with "
+            "ankle feedback replaces the policy output.</p>"
         )
     html = f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -279,6 +291,9 @@ def diagnose(args):
     if pred_names is None:
         raise ValueError("rollout has no motion_files identifiers; cannot pair clips reliably")
     matched = match_clips(refs, list(map(str, pred_names)))
+    controllers = rollout.get("clip_controllers", ["policy"] * len(pred_names))
+    if len(controllers) != len(pred_names):
+        raise ValueError("expected one controller per clip")
     selected = list(range(len(refs)))
     if args.clip:
         selected = []
@@ -310,6 +325,7 @@ def diagnose(args):
             s.update(status="missing", frame_count=0, complete=False, events=[], gate_failed=True)
         else:
             pred, pdt, span = clip_view(rollout, pi)
+            s["controller"] = controllers[pi]
             target, rdt, _ = clip_view(ref, i)
             if alignment == "player" and "control_dt" in rollout:
                 pdt = float(rollout["control_dt"])
@@ -345,6 +361,7 @@ def diagnose(args):
         gate_channels=gate_channels,
         recorded_drives=trace is not None,
         command_margin_deg=rollout.get("command_margin_deg"),
+        hand_clearance_mm=rollout.get("hand_clearance_mm"),
         frames=sum(s["frame_count"] for s in clips),
         clips=clips,
     )

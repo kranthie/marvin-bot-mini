@@ -57,7 +57,8 @@ class Robot:
             text = text.replace(
                 f'<robot name="{ROBOT["robot"]["name"]}">',
                 f'<robot name="{ROBOT["robot"]["name"]}"><mujoco>'
-                f'<compiler discardvisual="false" meshdir="{URDF.parent}"/></mujoco>',
+                f'<compiler discardvisual="false" strippath="false" meshdir="{URDF.parent}"/>'
+                "</mujoco>",
                 1,
             )
         spec = mujoco.MjSpec.from_string(text)

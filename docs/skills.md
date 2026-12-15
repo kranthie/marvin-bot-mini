@@ -1,26 +1,47 @@
 # Skills in simulation
 
-The original Mini’s v8b controller plays all 30 motions on **Reframe** in MuJoCo.
-The robot stays upright in every clip, but the squat and pick-up both stop about 11 cm high.
+All 30 skills stay upright on **Reframe** in MuJoCo. With assistance, the squat and
+pick-up reach within 2 mm of the target pelvis height. The selected hand and hip
+parts stay at least 6.35 mm apart in the nominal replay.
 
 Read the panels from left to right.
 
 1. **Human source** shows the original Kimodo motion on the SOMA human model.
 2. **Robot target** applies the original Mini’s fitted joint angles and pelvis motion to Reframe.
-3. **Policy replay** shows how the simulated 4.213 kg Reframe with covers actually moves.
-   The controller still uses its original weights and target library.
+3. **Assisted replay** shows the 4.213 kg covered robot driven by delayed simulated servos.
+   For 28 clips the original v8b policy supplies the commands. A two-foot stance controller
+   takes over for the squat and pick-up. All 30 clips use the hand clearance correction.
 
 The panels share a clock and viewing direction. The human has its own framing and holds the
 first pose during any standing lead-in. The robots share a scale and a camera that follows
 the midpoint between their pelvises.
+
+## Squat and pick-up depth
+
+The original controller kept the knees too straight. At the lowest squat frame the
+target calls for 135° of right knee bend. The unassisted joint reached 72.3° and
+the assisted joint reached 133.3°. Both runs used the same robot targets.
+
+| Motion | Target minimum | Unassisted | Assisted | Largest height error during assisted replay | Time at depth together / target |
+|---|---:|---:|---:|---:|---:|
+| Squat | 132.7 mm | 240.2 mm | 134.5 mm | 4.7 mm | 0.48 / 0.52 s |
+| Pick-up | 139.8 mm | 247.6 mm | 140.5 mm | 6.3 mm | 0.64 / 0.64 s |
+
+The minima use the entire 50 Hz trajectory. Time at depth measures the longest continuous
+span when **both** robots are within 10 mm of the target minimum. The reference feet
+slide forward, especially in the squat. The stance controller aims to hold both feet
+in place. The resulting horizontal pelvis difference peaks at 66 mm in squat and
+25 mm in pick-up. During the low part of the pick-up the left and right wrists
+average 19 and 29 mm from the fitted targets in world coordinates. The target
+keeps the grippers above the floor. These are unloaded motions with no grasp test.
 
 ## Reading the results
 
 **Hands** and **feet** give the mean distance between the two robot panels at the wrist yaw and
 ankle roll axes, averaged across both sides and all 50 Hz replay samples. Each sample uses the
 nearest 30 Hz target pose. We align pelvis position and heading first, so the numbers leave
-out overall drift and squat depth. Giving each clip equal weight, the mean error is 3.2 cm
-at the wrists and 2.2 cm at the feet.
+out overall drift and squat depth. Giving each clip equal weight, the mean error is 3.0 cm
+at the wrists and 2.0 cm at the feet.
 
 Both panels use Reframe’s joint locations. Running `check_tracking.py` against the original
 motion library compares the replay to wrist positions stored **before the waist pivot moved**.
@@ -29,40 +50,56 @@ differ by 3.5 cm. The feet agree in both comparisons.
 
 - **Walking and turning.** The walk, slow walk and left and right turns cover 98–100% of the
   target’s net horizontal displacement. The left sidestep reaches 88% and the right 95%.
-- **Squat and pick-up.** Both pass the replay’s 20 cm body-position check despite missing
-  the target depth. The [separate scripted squat](reframe.md#motion-tests) shows how low
-  the same model can go under a different command.
 - **Two-hand wave.** The shoulders reach 91° and 84° of pitch against targets of 145° and
   147° respectively. This clip has the largest mean wrist error at 8.8 cm.
 - **Gripping.** The right wrist can follow a motion while the pincer misses its opening angle.
   The knob turn has 34.8° of gripper error. These clips use no objects or payloads.
-- **Servo load.** The highest root mean square (RMS) torque in each clip ranges from
-  24% to 59% of the joint’s rated torque. The right hip pitch during the jog has the
-  highest RMS load. Peak torque at the right knee during the drink clip reaches about
-  100% of the model’s stall torque.
+- **Servo load.** The largest root mean square (RMS) torque per clip ranges from
+  24% to 80% of rated torque. The right hip pitch works hardest during the squat.
+  The right knee briefly reaches the model’s stall torque during the drink clip.
+  The longest burst above 60% of empty-pack stall torque is 32 ms, below the
+  50 ms limit for moving joints.
 
 ## Hand clearance in the replay
 
-**Six skills have modeled contact between the right hand and hip bracket.** The
-original target poses kept at least 3 mm between the selected printed pairs in
-all 8,460 frames. The policy moves differently. Of 14,070 replay frames, 436 fall
-below 2 mm, including 238 with more than 0.001 mm³ of overlap.
+The unassisted v8b policy brought the right hand into the hip bracket in six clips.
+Of 14,070 controller frames, 436 came within 2 mm and 238 had more than 0.001 mm³
+of overlap. The assisted replay has **zero** frames in either category. Repeating
+the comparison at 500 Hz, the number of physics samples below 2 mm fell from
+4,370 across 11 clips to **zero out of 140,430**. In the turn in place the largest
+original intersection was 64.64 mm³. The closest assisted approach in that clip
+is 9.01 mm.
 
-| Clip | Replay frames with overlap |
-|---|---:|
-| Bow | 7 |
-| Look around | 16 |
-| Point | 11 |
-| Start and stop | 52 |
-| Turn in place | 119 |
-| Slow walk | 33 |
+| Clip | Original frames with overlap | Assisted minimum hand gap |
+|---|---:|---:|
+| Bow | 7 | 9.60 mm |
+| Look around | 16 | 6.35 mm |
+| Point | 11 | ≥10 mm |
+| Start and stop | 52 | 8.53 mm |
+| Turn in place | 119 | 9.01 mm |
+| Slow walk | 33 | 8.80 mm |
 
-The largest intersection is 64.64 mm³ between the right palm and hip roll bracket
-at frame 468 of the turn in place. Jog, kick, reach forward, squat and walk back
-come within 2 mm without crossing the overlap threshold. The model uses simplified
-contact shapes during simulation. The separate CAD check samples 32 pairs of actual
-print shapes on the same side of the robot. It excludes hardware, leads and
-motion between samples. These are simulation demonstrations only.
+The CAD check covers **every 2 ms physics step**. It tests 32 pairs of actual
+printed shapes, including the palm, jaw and covers against the same side’s hip
+brackets, thigh cover and pelvis. A separate check includes the installed servos
+and hardware at the thigh-to-torso interface. The hand check excludes hardware,
+flexible leads, print tolerances and motion between samples.
+
+| Supply and applied delay | Seed | Samples | Closest hand gap | Closest installed thigh gap | Largest RMS / rated |
+|---|---:|---:|---:|---:|---:|
+| 11.1 V, 10 ms (gallery) | 0 | 140,430 | 6.35 mm | 4.50 mm | 80.2% |
+| 10.5 V, 20 ms | 1 | 140,430 | 7.25 mm | 4.21 mm | 81.2% |
+| 12.6 V, 4 ms | 2 | 140,430 | 5.43 mm | 4.86 mm | 75.3% |
+
+The high-voltage trial requested 5 ms, which rounds to two 2 ms physics steps.
+All three runs passed the 2 mm checks. The closest hand pair was the right jaw
+and right hip roll bracket in look around. The smallest thigh gap was between the
+right hip yaw servo and torso in the squat.
+
+Replaying the recorded servo commands independently confirmed that both feet
+carried load throughout both deep motions after the initial 26–34 ms touchdown.
+At the 2 ms physics step, the smallest normal force on either foot was 6.26 N.
+These checks used the simulated sole contacts on level ground.
 
 ## How to inspect a clip
 
@@ -89,12 +126,21 @@ python -m cad.check_thigh_clearance --installed --min-gap-mm 2 "$W"/cad-review/{
 python -m cad.check_hand_clearance --min-gap-mm 2 "$W"/cad-review/{ref,track}/*.npz
 ```
 
-The last command returns a failing status for the gallery replay because of the
-contacts reported above.
+To include the motion between 50 Hz controller frames, record the
+[assisted replay](../sim/motion/README.md#assisted-replay-on-reframe) with
+`--physics-poses "$W/physics"` and check the resulting 500 Hz samples.
+
+```bash
+python -m cad.check_rollout_clearance --min-gap-mm 2 "$W"/physics/*.npz
+```
 
 For this replay, `sim/motion/replay_mujoco.py` models the servos at nominal pack voltage
-with a 10 ms command delay and sensor noise. The controller has access to the simulated
-torso position. Hardware performance remains untested.
+with a 10 ms command delay and sensor noise. The policy uses simulated torso
+position in the gallery. Both nominal and low-voltage runs also passed with
+stance-foot odometry. Other joints still need inspection. In those odometry runs
+the right sidestep brought the printed feet within 1.55 mm of each other and
+briefly took the left ankle roll about 0.4° beyond its nominal range. Hardware
+performance remains untested.
 
 Isaac Sim path traces the two robot panels from `sim/motion/render_tracking.py scene` exports.
 The human panel uses Kimodo’s 77 joint positions and rotations and the
@@ -105,107 +151,107 @@ The human panel uses Kimodo’s 77 joint positions and rotations and the
 
 **Walk** · hands 3.5 cm, feet 2.2 cm
 
-![Walk. Human source, robot target and policy replay side by side](media/skills/walk.webp)
+![Walk. Human source, robot target and assisted replay side by side](media/skills/walk.webp)
 
 **Walk slow** · hands 3.5 cm, feet 2.0 cm
 
-![Walk slow. Human source, robot target and policy replay side by side](media/skills/walk_slow.webp)
+![Walk slow. Human source, robot target and assisted replay side by side](media/skills/walk_slow.webp)
 
-**Walk back** · hands 2.8 cm, feet 2.3 cm
+**Walk back** · hands 2.7 cm, feet 2.3 cm
 
-![Walk back. Human source, robot target and policy replay side by side](media/skills/walk_back.webp)
+![Walk back. Human source, robot target and assisted replay side by side](media/skills/walk_back.webp)
 
 **Jog** · hands 4.0 cm, feet 2.9 cm
 
-![Jog. Human source, robot target and policy replay side by side](media/skills/jog.webp)
+![Jog. Human source, robot target and assisted replay side by side](media/skills/jog.webp)
 
-**March** · hands 2.3 cm, feet 2.8 cm
+**March** · hands 2.2 cm, feet 2.8 cm
 
-![March. Human source, robot target and policy replay side by side](media/skills/march.webp)
+![March. Human source, robot target and assisted replay side by side](media/skills/march.webp)
 
 **Start stop** · hands 2.7 cm, feet 2.2 cm
 
-![Start stop. Human source, robot target and policy replay side by side](media/skills/start_stop.webp)
+![Start stop. Human source, robot target and assisted replay side by side](media/skills/start_stop.webp)
 
 **Carry walk** · hands 3.5 cm, feet 2.5 cm
 
-![Carry walk. Human source, robot target and policy replay side by side](media/skills/carry_walk.webp)
+![Carry walk. Human source, robot target and assisted replay side by side](media/skills/carry_walk.webp)
 
 **Side left** · hands 2.3 cm, feet 3.1 cm
 
-![Side left. Human source, robot target and policy replay side by side](media/skills/side_left.webp)
+![Side left. Human source, robot target and assisted replay side by side](media/skills/side_left.webp)
 
 **Side right** · hands 3.3 cm, feet 3.2 cm
 
-![Side right. Human source, robot target and policy replay side by side](media/skills/side_right.webp)
+![Side right. Human source, robot target and assisted replay side by side](media/skills/side_right.webp)
 
 **Turn left** · hands 3.5 cm, feet 2.4 cm
 
-![Turn left. Human source, robot target and policy replay side by side](media/skills/turn_left.webp)
+![Turn left. Human source, robot target and assisted replay side by side](media/skills/turn_left.webp)
 
 **Turn right** · hands 3.5 cm, feet 1.9 cm
 
-![Turn right. Human source, robot target and policy replay side by side](media/skills/turn_right.webp)
+![Turn right. Human source, robot target and assisted replay side by side](media/skills/turn_right.webp)
 
-**Turn in place** · hands 2.6 cm, feet 1.8 cm
+**Turn in place** · hands 2.4 cm, feet 1.8 cm
 
-![Turn in place. Human source, robot target and policy replay side by side](media/skills/turn_in_place.webp)
+![Turn in place. Human source, robot target and assisted replay side by side](media/skills/turn_in_place.webp)
 
 ## Whole body
 
 **Kick** · hands 2.8 cm, feet 2.5 cm
 
-![Kick. Human source, robot target and policy replay side by side](media/skills/kick.webp)
+![Kick. Human source, robot target and assisted replay side by side](media/skills/kick.webp)
 
-**Squat** · hands 5.0 cm, feet 4.8 cm · lowest pelvis 240 mm vs 133 mm target
+**Squat** · hands 0.9 cm, feet 1.3 cm · lowest pelvis 134 mm vs 133 mm target
 
-![Squat. Human source, robot target and policy replay side by side](media/skills/squat.webp)
+![Squat. Human source, robot target and assisted replay side by side](media/skills/squat.webp)
 
-**Pick up** · hands 3.2 cm, feet 3.6 cm · lowest pelvis 248 mm vs 140 mm target
+**Pick up** · hands 0.3 cm, feet 1.5 cm · lowest pelvis 141 mm vs 140 mm target
 
-![Pick up. Human source, robot target and policy replay side by side](media/skills/pick_up.webp)
+![Pick up. Human source, robot target and assisted replay side by side](media/skills/pick_up.webp)
 
-**Bow** · hands 4.2 cm, feet 1.2 cm
+**Bow** · hands 4.1 cm, feet 1.2 cm
 
-![Bow. Human source, robot target and policy replay side by side](media/skills/bow.webp)
+![Bow. Human source, robot target and assisted replay side by side](media/skills/bow.webp)
 
 **Dance sway** · hands 2.7 cm, feet 2.0 cm
 
-![Dance sway. Human source, robot target and policy replay side by side](media/skills/dance_sway.webp)
+![Dance sway. Human source, robot target and assisted replay side by side](media/skills/dance_sway.webp)
 
 **Idle** · hands 1.5 cm, feet 1.8 cm
 
-![Idle. Human source, robot target and policy replay side by side](media/skills/idle.webp)
+![Idle. Human source, robot target and assisted replay side by side](media/skills/idle.webp)
 
-**Look around** · hands 2.5 cm, feet 2.2 cm
+**Look around** · hands 2.4 cm, feet 2.2 cm
 
-![Look around. Human source, robot target and policy replay side by side](media/skills/look_around.webp)
+![Look around. Human source, robot target and assisted replay side by side](media/skills/look_around.webp)
 
 ## Arms and gestures
 
 **Clap** · hands 2.6 cm, feet 1.9 cm
 
-![Clap. Human source, robot target and policy replay side by side](media/skills/clap.webp)
+![Clap. Human source, robot target and assisted replay side by side](media/skills/clap.webp)
 
 **Wave** · hands 2.2 cm, feet 1.4 cm
 
-![Wave. Human source, robot target and policy replay side by side](media/skills/wave.webp)
+![Wave. Human source, robot target and assisted replay side by side](media/skills/wave.webp)
 
 **Wave both** · hands 8.8 cm, feet 1.6 cm
 
-![Wave both. Human source, robot target and policy replay side by side](media/skills/wave_both.webp)
+![Wave both. Human source, robot target and assisted replay side by side](media/skills/wave_both.webp)
 
-**Point** · hands 2.8 cm, feet 1.9 cm
+**Point** · hands 2.7 cm, feet 1.9 cm
 
-![Point. Human source, robot target and policy replay side by side](media/skills/point.webp)
+![Point. Human source, robot target and assisted replay side by side](media/skills/point.webp)
 
 **Reach forward** · hands 3.9 cm, feet 1.8 cm
 
-![Reach forward. Human source, robot target and policy replay side by side](media/skills/reach_forward.webp)
+![Reach forward. Human source, robot target and assisted replay side by side](media/skills/reach_forward.webp)
 
 **Arms raise** · hands 2.6 cm, feet 1.1 cm
 
-![Arms raise. Human source, robot target and policy replay side by side](media/skills/arms_raise.webp)
+![Arms raise. Human source, robot target and assisted replay side by side](media/skills/arms_raise.webp)
 
 ## Wrists and hands
 
@@ -215,20 +261,20 @@ and the programmed angle.
 
 **Pour** · hands 2.5 cm, feet 1.4 cm · gripper 1.9° RMS
 
-![Pour. Human source, robot target and policy replay side by side](media/skills/pour.webp)
+![Pour. Human source, robot target and assisted replay side by side](media/skills/pour.webp)
 
 **Drink** · hands 3.6 cm, feet 1.9 cm · gripper 4.1° RMS
 
-![Drink. Human source, robot target and policy replay side by side](media/skills/drink.webp)
+![Drink. Human source, robot target and assisted replay side by side](media/skills/drink.webp)
 
 **Turn knob** · hands 2.6 cm, feet 1.7 cm · gripper 34.8° RMS
 
-![Turn knob. Human source, robot target and policy replay side by side](media/skills/turn_knob.webp)
+![Turn knob. Human source, robot target and assisted replay side by side](media/skills/turn_knob.webp)
 
 **Screw bulb** · hands 3.5 cm, feet 2.3 cm · gripper 22.5° RMS
 
-![Screw bulb. Human source, robot target and policy replay side by side](media/skills/screw_bulb.webp)
+![Screw bulb. Human source, robot target and assisted replay side by side](media/skills/screw_bulb.webp)
 
 **Hand over** · hands 2.7 cm, feet 1.4 cm · gripper 24.6° RMS
 
-![Hand over. Human source, robot target and policy replay side by side](media/skills/hand_over.webp)
+![Hand over. Human source, robot target and assisted replay side by side](media/skills/hand_over.webp)

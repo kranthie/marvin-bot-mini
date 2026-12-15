@@ -124,12 +124,16 @@ class Recorder:
             self.gpos.append(ghost.xpos.copy())
             self.gquat.append(ghost.xquat.copy())
 
-    def save(self, path, label: str = "") -> None:
+    def save(self, path, label: str = "", *, controller: str | None = None) -> None:
         extra = {}
         if self.gpos:
             extra = {"gpos": np.array(self.gpos, np.float32), "gquat": np.array(self.gquat)}
         if self.captions:
             extra["captions"] = np.array(self.captions)
+        if controller is not None:
+            assisted = controller in {"deep_stance", "guarded_policy"}
+            extra["controller"] = np.array(controller)
+            extra["replay_label"] = np.array("Assisted replay" if assisted else "Policy replay")
         np.savez_compressed(
             path,
             pos=np.array(self.pos, np.float32),

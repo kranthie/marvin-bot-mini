@@ -2,8 +2,8 @@
 
 **Prototype for a first fit check.** The biggest geometric constraint in the original Mini was
 the space between the belly and the thighs during deep flexion. Moving the waist pivot gives
-the servo cases room too. The cost is a higher centre of mass. The main remaining motion
-problem is squat depth under the existing controller.
+the servo cases room too. The cost is a higher centre of mass. The assisted controller
+now reaches the target squat and pick-up depths in simulation.
 
 ![Reframe with the Max V2 style covers, front and rear](media/reframe.png)
 
@@ -158,10 +158,11 @@ in the regular checks. Dry-fit the heel caps and check the screw clearance on th
 
 The 8,460 original target poses leave at least 3 mm between the hand and forearm
 covers, palm and jaw and the same side’s pelvis, hip brackets and thigh cover.
-The [actual policy replay](skills.md#hand-clearance-in-the-replay) has 238 frames
-of overlap above 0.001 mm³ in six skills. Of 14,070 replay frames, none came within
-10 mm of the installed thigh-to-torso interface in the separate thigh check.
-The hand check covers the printed shapes only. It excludes flexible leads and hardware.
+The original v8b replay had 238 frames of overlap above 0.001 mm³ in six skills.
+With [arm corrections](skills.md#hand-clearance-in-the-replay), the closest approach
+at nominal voltage is 6.35 mm between the right jaw and hip roll bracket. The separate
+installed thigh check finds 4.50 mm in the squat and 6.15 mm in the pick-up.
+The hand check covers printed shapes only. It excludes flexible leads and hardware.
 
 The regression tests also check the rotating jaw at 1° increments from 120° to
 150° wrist yaw and the hand cover near the inward shoulder roll limit. The
@@ -178,11 +179,13 @@ Check the arm swing, gripper lead and hip travel on an unpowered fit-up.
 - **Strength in motion.** The standing, squat, push-up, sit-up and crouch-rise checks
   confirmed the intended floor contacts and passed the torque rule at 10.5 V in both
   configurations. The scripted squat here is separate from tracking a human reference.
-- **Skills.** In the covered v8b replay all 30 clips stayed upright and within the coarse
-  20 cm tracking bound. This masks a substantial depth error. The squat target reaches
-  133 mm pelvis height and the robot reaches 240 mm. Pick-up reaches 248 mm against a
-  140 mm target. Both frames come within 1 mm of each other at these minima using the same
-  weights and original target library.
+- **Skills.** The unassisted v8b replay stayed upright on all 30 clips but stopped
+  about 11 cm high on both deep bends. In the [gallery](skills.md), a stance
+  controller takes over for deep bends with both feet down. It plans the leg
+  angles and servo effort, then uses ankle feedback to balance. Pelvis height
+  reaches 134.5 mm against a 132.7 mm squat target and 140.5 mm against a 139.8 mm
+  pick-up target. The original v8b policy drives the other 28 clips. All 30 use
+  the same hand clearance correction, delayed servos and covered model.
 
 ### How deep can it squat under servo control?
 
@@ -229,23 +232,34 @@ The [40-update trial](../sim/motion/README.md#experimental-reframe-training-comp
 sustained error intervals from 721 to 570 on the rebuilt library. It improved squat
 and pick-up depth by about 1 mm each. Both still miss their targets by about 10 cm.
 
-The table counts full-rate replay samples where at least one of the 32 hand and
+The table counts 50 Hz controller samples where at least one of the 32 hand and
 forearm pairs falls below the requested gap or overlaps by more than 0.001 mm³.
-Each row has 14,070 samples. The optional guard bounds position requests and adds
-2° to the shoulder roll minimum across the commanded pitch motion.
+Each row has 14,070 samples. In rows marked “On” the optional guard bounds position
+requests and adds 2° to the shoulder roll minimum across the commanded pitch motion.
+The assisted controller uses the standard coupled limit and steers the whole arm
+away from nearby geometry.
 
 | Target set and controller | Command guard | Below 2 mm | Overlap | Clips with overlap |
 |---|---|---:|---:|---:|
-| Original targets, v8b (gallery) | Off | 436 | 238 | 6 |
+| Original targets, assisted replay (gallery) | Joint limits and hand clearance | 0 | 0 | 0 |
+| Original targets, v8b | Off | 436 | 238 | 6 |
 | Rebuilt targets, v8b | Off | 1,146 | 851 | 9 |
 | Rebuilt targets, v8b | On | 1,138 | 846 | 9 |
 | Rebuilt targets, 40 updates | Off | 1,083 | 683 | 9 |
 | Rebuilt targets, 40 updates | On | 1,083 | 682 | 9 |
 
-The guard kept simulated RMS torque below the rated value on all 30 clips. Without
+In the retraining trial the guard kept simulated RMS torque below the rated value on all 30 clips. Without
 it, shoulder yaw exceeded that value on drink, pour and carry walk. Increasing the
 roll margin to 6° or 8° left 847 overlapping frames with v8b on the rebuilt targets.
 Limiting pitch and roll alone cannot account for elbow bend, shoulder yaw or servo lag.
+
+As a separate check, the assisted controller also ran all 30 rebuilt targets at
+11.1 V and 10 ms. The minimum hand gap was 6.49 mm and the minimum installed thigh
+gap was 6.67 mm at 500 Hz. Squat reached 138.9 mm against 137.7 mm and pick-up
+reached 141.5 mm against 140.4 mm. The frame review still flagged left hip roll
+in that pick-up for 1.14 s, peaking at 30.4° error. The rebuilt target turns the
+left foot during descent while the stance planner holds its starting heading.
+The original squat and pick-up passed all six frame checks in the gallery run.
 
 Keep the new targets and checkpoint experimental. For the next training run, measure
 clearance on the moving robot as well as the target. Include the fingers and hip

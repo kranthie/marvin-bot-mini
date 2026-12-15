@@ -145,6 +145,10 @@ def test_trace_preserves_reset_gap_and_matches_pose_before_reporting(run_report,
     rollout["reference_sampling"] = "motion_player"
     rollout["dps"][1:, 0] = np.deg2rad(-40)
     trace = synthetic_trace(8)
+    trace["policy_rad"] = np.full((8, 1), np.deg2rad(-55))
+    trace["requested_rad"] = np.full((8, 1), np.deg2rad(-33))
+    rollout["clip_controllers"] = ["deep_stance"]
+    rollout["hand_clearance_mm"] = 12
     trace["issued_rad"][1:] = np.deg2rad(-30)
     trace["applied_mean_rad"][1:] = np.deg2rad(-32)
     trace["pwm_saturated_fraction"][1:] = 0.4
@@ -157,6 +161,10 @@ def test_trace_preserves_reset_gap_and_matches_pose_before_reporting(run_report,
     assert payload["parents"] == [-1, 0]
     assert payload["drive"]["applied"][0] == [None]
     assert payload["drive"]["applied"][1] == [-32]
+    assert payload["drive"]["policy"][1] == [-55]
+    assert payload["drive"]["requested"][1] == [-33]
+    assert payload["summary"]["controller"] == "deep_stance"
+    assert "predicted gap of 12 mm" in (folder / "index.html").read_text()
     evidence = payload["summary"]["events"][0]["drive"]
     assert evidence["largest_gap"] == "mean_abs_issued_minus_reference_deg"
     assert "issued command vs. target pose 30.0°" in (folder / "index.html").read_text()

@@ -106,3 +106,53 @@ def test_cad_export_preserves_both_sampling_rates_and_joint_order(poses, tmp_pat
         np.testing.assert_allclose(a["base_frame_wxyz"][0], [0, 0, 0, 1])
     with pytest.raises(FileExistsError):
         render_tracking.score(path, ["reach"], cad_dir=dest)
+
+
+def test_controller_labels_survive_export_and_scene(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from sim.mujoco import model
+
+    # Use the real joints without requiring generated meshes, GPU rendering or PyTorch.
+    robot = Robot(covers=True)
+    monkeypatch.setattr(model, "Robot", lambda **kwargs: robot)
+    monkeypatch.chdir(tmp_path)
+    xml = Path("protomotions/data/assets/mjcf/marvin_bot_mini.xml")
+    xml.parent.mkdir(parents=True)
+    xml.write_text("".join(f'<joint name="{name}"/>' for name in robot.names))
+
+    class Samples(np.ndarray):
+        def numpy(self):
+            return np.asarray(self)
+
+    controllers = ["policy", "deep_stance", "guarded_policy"]
+    names = ["walk", "squat", "turn"]
+    n = len(names)
+    library = {
+        "motion_files": names,
+        "length_starts": list(range(n)),
+        "motion_num_frames": [1] * n,
+        "motion_dt": [1 / 15] * n,
+        "gts": np.zeros((n, 1, 3)).view(Samples),
+        "grs": np.tile([0, 0, 0, 1], (n, 1, 1)).view(Samples),
+        "dps": np.zeros((n, len(robot.names))).view(Samples),
+    }
+    files = {"original": library, "new": dict(library, clip_controllers=controllers)}
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(load=lambda p, **kwargs: files[p]))
+    render_tracking.export("new", "original", "poses.npz")
+    render_tracking.scene("poses.npz", "scenes", [])
+    for name, controller in zip(names, controllers, strict=True):
+        with np.load(f"scenes/{name}.npz") as scene:
+            assert str(scene["controller"]) == controller
+            want = "Policy replay" if name == "walk" else "Assisted replay"
+            assert str(scene["replay_label"]) == want
+            assert str(scene["label"]) == name
+
+    render_tracking.export("original", "original", "legacy.npz")
+    render_tracking.scene("legacy.npz", "old", ["squat"])
+    with np.load("old/squat.npz") as scene:
+        assert str(scene["replay_label"]) == "Policy replay"
+
+    files["new"]["clip_controllers"] = ["policy"]
+    with pytest.raises(ValueError, match="one controller per clip"):
+        render_tracking.export("new", "original", "broken.npz")

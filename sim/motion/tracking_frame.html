@@ -235,7 +235,7 @@
       <div id="modelPair" class="model-pair" hidden>
         <div class="model-labels">
           <p><strong class="ref">Robot target</strong> <span id="refHeight"></span></p>
-          <p><strong class="actual">Policy replay</strong> <span id="actualHeight"></span></p>
+          <p><strong class="actual replayLabel">Policy replay</strong> <span id="actualHeight"></span></p>
         </div>
         <canvas
           id="models"
@@ -248,7 +248,7 @@
       <p id="overlayKey">
         <strong class="ref">● Robot target</strong>
         &nbsp;
-        <strong class="actual">○ Policy replay</strong>
+        <strong class="actual">○ <span class="replayLabel">Policy replay</span></strong>
       </p>
       <canvas
         role="img"
@@ -386,6 +386,10 @@
         }
 
         el("title").textContent = nice(summary.skill);
+        if (summary.controller === "deep_stance" || summary.controller === "guarded_policy") {
+          const label = summary.controller === "deep_stance" ? "Deep stance" : "Guarded policy";
+          for (const node of document.querySelectorAll(".replayLabel")) node.textContent = label;
+        }
         document.title = nice(summary.skill) + " · Frame inspection";
         const extra = summary.unscored_tail_frames;
         el("status").textContent =
@@ -428,6 +432,14 @@
             const issued = drive.issued[frameIndex][j],
               applied = drive.applied[frameIndex][j],
               [low, high] = drive.limits[j];
+            if (drive.policy) {
+              values.push([
+                summary.controller === "deep_stance" ? "Policy output (unused)" : "Policy output",
+                num(drive.policy[frameIndex][j], "°"),
+              ]);
+            }
+            if (drive.requested)
+              values.push(["Before limits and clearance", num(drive.requested[frameIndex][j], "°")]);
             values.push(
               [
                 "Issued at start of interval",

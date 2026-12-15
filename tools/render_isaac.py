@@ -352,6 +352,7 @@ def main() -> None:
         images = []
         captions = z["captions"] if "captions" in z else None
         label = str(z["label"])
+        replay_label = str(z.get("replay_label", "Policy replay"))
         for f in frames:
             for b, op in ops.items():
                 op.Set(pose(pos[f, b], quat[f, b]))
@@ -381,7 +382,7 @@ def main() -> None:
                 draw = ImageDraw.Draw(tile)
                 if args.compare:
                     for x, label, ink in (
-                        (w // 4, "Policy replay", "#233943"),
+                        (w // 4, replay_label, "#233943"),
                         (3 * w // 4, "Reference", "#1c625d"),
                     ):
                         draw.text((x, h + 6), label, font=font, fill=ink, anchor="mt")

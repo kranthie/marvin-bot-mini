@@ -143,7 +143,7 @@ def _score(channel, values, names, limit, unit, dt, min_duration):
     return metric, events
 
 
-def _pelvis_depth(actual_cm, reference_cm, dt):
+def pelvis_depth(actual_cm, reference_cm, dt):
     """Measure independent minima and continuous holds on the same sampled timeline."""
 
     def longest(mask):
@@ -166,6 +166,16 @@ def _pelvis_depth(actual_cm, reference_cm, dt):
         reference_hold_s=longest(near_target),
         actual_hold_s=longest(near_actual),
         simultaneous_hold_s=longest(near_target & near_actual),
+        peak_error_cm=float(np.max(np.abs(reference_cm - actual_cm))),
+    )
+
+
+def follows_depth(depth):
+    """Check the entire descent, bottom pose and timing of a deep stance."""
+    return (
+        abs(depth["actual_min_cm"] - depth["reference_min_cm"]) <= 1.0
+        and depth["peak_error_cm"] <= 1.5
+        and depth["simultaneous_hold_s"] >= 0.9 * depth["reference_hold_s"]
     )
 
 
@@ -257,6 +267,6 @@ def analyze_clip(pred, pred_dt, ref, ref_dt, bodies, joints, *, limits=None, ali
         coverage_fraction=n / expected,
         events=events,
         metrics=metrics,
-        pelvis_depth=_pelvis_depth(a_pos[:, 0, 2], pos[:, 0, 2], pred_dt),
+        pelvis_depth=pelvis_depth(a_pos[:, 0, 2], pos[:, 0, 2], pred_dt),
     )
     return summary, frames

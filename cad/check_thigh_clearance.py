@@ -31,10 +31,11 @@ THIGHS = ("left_thigh_link", "right_thigh_link")
 
 
 class ThighClearance(ClipClearance):
-    def __init__(self, installed=False):
+    def __init__(self, installed=False, *, parts=None):
         super().__init__()
         self.solids = {link: [] for link in (TORSO, *THIGHS)}
-        parts = all_parts()
+        if parts is None:
+            parts = all_parts()
         for part in parts:
             if part.link in self.solids:
                 self.solids[part.link].append((part.name, part.solid))

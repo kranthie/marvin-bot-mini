@@ -35,7 +35,8 @@ validation. The [plan](plan.md) describes each phase and its pass checks.
 - [ ] Inspect the shoulder screw tab and neck mount, test the printed joints under load, and verify neck and gripper limits on the bench.
 - [ ] Check cooling under the covers and verify the camera view.
 - [x] Rebuild 30 tracking targets for the new waist position, check hand and thigh clearance, and measure squat and pick-up depth and time near the target.
-- [ ] Reduce [hand-to-hip contacts](skills.md#hand-clearance-in-the-replay) and verify squat and pick-up depth without regressing the other clips. Recheck support labels on moving clips and inspect the [full library](../sim/motion/README.md#inspecting-tracking-frame-by-frame).
+- [x] Clear the [hand-to-hip contacts](skills.md#hand-clearance-in-the-replay) and check depth and hold time for both deep motions in assisted simulation. Recheck all 30 clips at three voltage and delay settings.
+- [ ] Recheck support labels on moving clips, verify the pick-up reach against a physical object and inspect the [full library](../sim/motion/README.md#inspecting-tracking-frame-by-frame) before hardware trials.
 
 ### Original Mini milestones and experiments
 

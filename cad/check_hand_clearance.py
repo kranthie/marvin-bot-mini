@@ -19,19 +19,9 @@ import numpy as np
 
 from cad.build import all_parts
 from cad.clip_clearance import ClipClearance
+from sim.motion.hand_clearance import PAIRS
 
 MIN_MM3 = 0.001
-PAIRS = tuple(
-    (f"{side}_{arm}", other)
-    for side in ("left", "right")
-    for arm in ("hand_cover", "forearm_cover", "palm", "jaw")
-    for other in (
-        f"{side}_thigh_cover",
-        f"{side}_hip_pitch_bracket",
-        f"{side}_hip_roll_bracket",
-        "pelvis",
-    )
-)
 
 
 class HandClearance(ClipClearance):
