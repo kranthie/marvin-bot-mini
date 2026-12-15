@@ -276,6 +276,11 @@ def main() -> int:
             return 1
         print("Print quantities, filament budgets and recorded changes match")
         return 0
+    print(
+        "HOLD full print run: 21 standard sleeves trap the modeled servo case. "
+        "See docs/fit-kit.md for the separate unpowered knee trial.",
+        file=sys.stderr,
+    )
     CHANGES.write_text(changes)
     STL_DIR.mkdir(parents=True, exist_ok=True)
     two_colour = OUTPUT / "two-colour"

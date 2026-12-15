@@ -10,7 +10,7 @@ np = pytest.importorskip("numpy")
 pytest.importorskip("manifold3d")
 pytest.importorskip("trimesh")
 
-from cad import hardware  # noqa: E402
+from cad import case_access, driver_trials, hardware, layout, servo  # noqa: E402
 from cad import tool_access_audit as audit  # noqa: E402
 from cad.lib import Part, box  # noqa: E402
 
@@ -65,3 +65,109 @@ def test_first_hit_omits_later_steps(monkeypatch, direction):
     host.extra["hardware"].clear()
     with pytest.raises(ValueError, match="missing"):
         list(audit.inspect(parts, 40, 3, 2.4))
+
+
+def test_staged_groups_keep_every_joined_obstacle(monkeypatch):
+    # Two separate sleeves each acquire their servo. Joining the second to
+    # the first horn brings all four objects into the final operation.
+    case = hardware.Item("M2 (servo case)", box([1] * 3))
+    plate = hardware.Item("M3 (drive horn)", box([1] * 3))
+    a = Part("a", "a", "pa_cf", box([1] * 3), "test")
+    b = Part("b", "b", "pa_cf", box([1] * 3), "test")
+    screws = [(a, case, "shoulder"), (b, case, "elbow"), (b, plate, "shoulder")]
+    order = [("shoulder", "case"), ("elbow", "case"), ("shoulder", "horn")]
+    monkeypatch.setattr(audit, "_order", lambda: order)
+    groups = audit.assemblies(screws)
+    assert groups[order[0]] == {"a", "shoulder servo"}
+    assert groups[order[1]] == {"b", "elbow servo"}
+    assert groups[order[2]] == {"a", "b", "shoulder servo", "elbow servo"}
+    order.append(order[0])
+    with pytest.raises(ValueError, match="exactly once"):
+        audit.assemblies(screws)
+
+
+def test_bench_operation_keeps_the_seat_and_servo_but_omits_the_frame(monkeypatch):
+    monkeypatch.setattr(audit.layout, "ORIGIN", {"torso_link": np.array([0, 0, 7])})
+    monkeypatch.setattr(audit, "_order", lambda: iter([("neck_yaw", "case")]))
+    name = "M2 x 5 pan head screw (servo case)"
+    screw = hardware.screw(2, 5, [0, 0, 0], [0, 0, -1], pan=True)
+    item = hardware.Item(name, screw, into="neck_yaw", link="torso_link", access=box([1] * 3))
+    head = audit.shaft(screw, 3, 40)[0]
+    fixed = box([3, 3, 1], [0, 0, 16])
+    host = Part(
+        "torso",
+        "torso_link",
+        "pa_cf",
+        fixed,
+        "test",
+        hardware={name: 1},
+        extra={"hardware": [item]},
+    )
+
+    def obstacles(parts, stages):
+        yield host.name, host.step, host.solid.translate(audit._origin(host.link))
+        yield "neck_yaw servo", 0, box([3, 3, 1], [0, 0, 12])
+
+    monkeypatch.setattr(audit, "_obstacles", obstacles)
+
+    def obstructions(staged):
+        (row,) = audit.inspect([host], 40, 3, 2.4, staged=staged)
+        return {h.obstacle: h.distance for h in row[-1]}
+
+    host.extra["bench_heads"] = [(head, box([3, 3, 1], [8, 0, 0]))]
+    assert obstructions(False) == pytest.approx({"neck_yaw servo": 2.9, "torso": 13.9})
+    assert obstructions(True) == pytest.approx({"neck_yaw servo": 2.9})
+    # A seat that itself blocks the driver still fails the staged check.
+    host.extra["bench_heads"] = [(head, box([3, 3, 1], [0, 0, 9]))]
+    assert obstructions(True) == pytest.approx({"neck_yaw servo": 2.9, "torso": 6.9})
+
+
+def _host(solid):
+    motor = layout.SERVOS["left_knee"]
+    shape = layout.to_link(servo.place(motor, solid), motor.link)
+    return Part("left_test", motor.link, "pa_cf", shape, "test")
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+@pytest.mark.parametrize("lips", [True, False])
+def test_opposing_tabs_trap_even_the_bare_case(side, lips):
+    joint = side + "_knee"
+    for capped in (True, False):
+        part = _host(servo.sleeve(top=capped, lips=lips)[0])
+        if side == "right":
+            part = part.mirrored()
+        assert case_access.trapped(part, joint) == capped
+        result = case_access.drive_sweep(part, joint, follower=True)
+        assert result.seated_mm3 == pytest.approx(0, abs=1e-6)
+        if capped:
+            assert result.extra_mm3 > 100
+        else:
+            assert result.swept_mm3 < 1e-6
+
+
+def test_sweep_includes_thin_remote_obstacle_and_seated_overlap_separately():
+    fixed = box([1, 1, 1], [0, 0, -10]) + box([2, 3, 0.1], [10, 0, 132.7])
+    result = case_access.drive_sweep(_host(fixed), "left_knee")
+    assert result.seated_mm3 == pytest.approx(1)
+    assert result.swept_mm3 == pytest.approx(1.6)
+    assert result.extra_mm3 == pytest.approx(0.6)
+
+
+def test_sweep_fills_space_between_rear_flange_and_case():
+    part = _host(box([1, 1, 0.5], [-7, 0, -29.7]))
+    assert case_access.drive_sweep(part, "left_knee").swept_mm3 == 0
+    result = case_access.drive_sweep(part, "left_knee", follower=True)
+    assert result.seated_mm3 == 0
+    assert result.extra_mm3 == pytest.approx(0.5)
+
+
+def test_key_trial_covers_indexing_sector_and_lateral_translation():
+    trial = driver_trials.Key(27, 7, 270)
+    turn, slide, screw = driver_trials.key_envelope(trial)
+    for angle in (240, 262.5, 300):
+        x, y = trial.arm * np.array([np.cos(np.deg2rad(angle)), np.sin(np.deg2rad(angle))])
+        for height in (trial.short - 1.65, trial.short + trial.lift):
+            assert (turn ^ box([0.1] * 3, [x, y, height])).volume() > 0
+    assert (turn ^ box([1] * 3, [0, 30, 27])).is_empty()
+    assert (slide ^ box([1] * 3, [0, -75, 12])).volume() > 0
+    assert (screw ^ box([1] * 3, [0, -75, 12])).volume() > 0

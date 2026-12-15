@@ -1,22 +1,21 @@
-"""Screen straight driver access to case and horn screws, in the nominal zero pose.
+"""Screen driver access to case and horn screws in the nominal zero pose.
 
-Run python -m cad.tool_access_audit --details. Lengths are mm. An intersection
-with the host print persists if this screw goes in first. Other hits suggest
-trying a different joint pose or assembly order. A clear shaft is necessary
-for this approach but doesn't test insertion, handles, wiring or other hardware.
+Run python -m cad.tool_access_audit --details. Add --staged for the off-robot
+order in docs/assembly.md. Measurements are in mm. These checks assume the
+servo has already been seated. Check that separately with cad.case_access.
 """
 
 import argparse
 import math
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import manifold3d as mf
 import numpy as np
 
 from . import layout, servo
 from .build import all_parts
-from .lib import Part, cyl
+from .lib import Part, cyl, union
 
 
 @dataclass(frozen=True)
@@ -78,15 +77,88 @@ def _obstacles(parts, stages):
             yield right + " servo", stages[right], body.mirror([0, 1, 0])
 
 
-def inspect(parts: list[Part], reach: float, pan: float, hex_diameter: float):
-    """Yield a head and all hits per screw, including every part in its own build step."""
+def _order():
+    """Each named joint connects to a sleeve (case) and a plate (horn)."""
+    yield "waist_yaw", "case"
+    for side in ("left_", "right_"):
+        yield side + "hip_roll", "case"
+        yield side + "hip_roll", "horn"
+        yield side + "hip_pitch", "case"
+        yield side + "hip_yaw", "case"
+        yield side + "knee", "case"
+        yield side + "hip_yaw", "horn"
+        yield side + "hip_pitch", "horn"
+        yield side + "ankle_pitch", "case"
+        yield side + "knee", "horn"
+        yield side + "ankle_roll", "case"
+        yield side + "ankle_roll", "horn"
+        yield side + "ankle_pitch", "horn"
+    yield "left_shoulder_pitch", "case"
+    yield "right_shoulder_pitch", "case"
+    yield "neck_yaw", "case"
+    yield "waist_yaw", "horn"
+    yield "neck_yaw", "horn"
+    yield "neck_pitch", "case"
+    yield "neck_pitch", "horn"
+    for side in ("left_", "right_"):
+        yield side + "shoulder_pitch", "horn"
+        yield side + "shoulder_roll", "case"
+        yield side + "shoulder_yaw", "case"
+        yield side + "elbow", "case"
+        yield side + "shoulder_yaw", "horn"
+        yield side + "wrist_yaw", "case"
+        yield side + "wrist_yaw", "horn"
+        yield side + "gripper", "case"
+        yield side + "gripper", "horn"
+        yield side + "elbow", "horn"
+        yield side + "shoulder_roll", "horn"
+
+
+def _connection(item, joint):
+    return joint, "case" if item.name.endswith("(servo case)") else "horn"
+
+
+def assemblies(screws):
+    """Map each connection to all prints and servos joined by then, including both sides.
+
+    An off-robot bracket stays separate until a fastener joins it to the parent.
+    Keep both subassemblies in the screen from that operation onward.
+    """
+    hosts = {}
+    for part, item, joint in screws:
+        key = _connection(item, joint)
+        if hosts.setdefault(key, part.name) != part.name:
+            raise ValueError(f"multiple hosts for {key}")
+    order = list(_order())
+    if set(order) != hosts.keys() or len(order) != len(hosts):
+        raise ValueError("staged order must cover each case and horn connection exactly once")
+    linked = {}
+    stages = {}
+    for key in order:
+        host, body = hosts[key], key[0] + " servo"
+        group = {host, body} | linked.get(host, set()) | linked.get(body, set())
+        stages[key] = group
+        for name in group:
+            linked[name] = group
+    return stages
+
+
+def inspect(parts: list[Part], reach: float, pan: float, hex_diameter: float, *, staged=False):
+    """Yield a head and all hits per screw, by build step or by connected subassembly."""
     screws = list(_fasteners(parts))
+    groups = assemblies(screws) if staged else None
     stages = {j: p.step for p, it, j in screws if it.name.endswith("(servo case)")}
     obstacles = list(_obstacles(parts, stages))
     bounds = np.array([solid.bounding_box() for _, _, solid in obstacles])
     for part, item, joint in screws:
         diameter = pan if item.name.endswith("(servo case)") else hex_diameter
         head, axis, sign, tool = shaft(item.solid, diameter, reach)
+        bench = None
+        if staged and item.name.endswith("(servo case)"):
+            for point, seats in part.extra.get("bench_heads", []):
+                if np.allclose(point, head):
+                    bench = seats.translate(_origin(item.link))
+                    break
         head += _origin(item.link)
         tool = tool.translate(_origin(item.link))
         box = np.array(tool.bounding_box())
@@ -94,7 +166,17 @@ def inspect(parts: list[Part], reach: float, pan: float, hex_diameter: float):
         hits = []
         for i in np.flatnonzero(nearby):
             name, step, solid = obstacles[i]
-            if step > part.step:
+            if bench is not None:
+                # This screw enters the loose seat and servo on the bench.
+                # The pre-fitted assembly must then pass cad.torso_fit.trial.
+                if name == part.name:
+                    solid = bench
+                elif name != joint + " servo":
+                    continue
+            elif groups is not None:
+                if name not in groups[_connection(item, joint)]:
+                    continue
+            elif step > part.step:
                 continue
             contact = tool ^ solid
             if contact.volume() > 0.001:
@@ -110,19 +192,41 @@ def _positive(value: str) -> float:
     return x
 
 
+def assembled_kit(parts):
+    """Keep all retainers in place except for the staged torso seat operation."""
+    from . import torso_fit
+    from .fit_kit import build_host, to_host, variants
+
+    changed = {}
+    for host, mounts, followers in variants(parts):
+        pieces, _ = build_host(host, mounts, followers)
+        extra = dict(host.extra)
+        if host.name == "torso":
+            matrices = {j: to_host(host.link, j) for j in mounts}
+            extra["bench_heads"] = torso_fit.bench_heads(host, pieces, matrices)
+        changed[host.name] = replace(host, solid=union(*pieces.values()), extra=extra)
+    return [changed.get(part.name, part) for part in parts]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reach-mm", type=_positive, default=40, help="shaft length from head top")
     parser.add_argument("--pan-mm", type=_positive, default=3, help="M2 driver outer diameter")
     parser.add_argument("--hex-mm", type=_positive, default=2.4, help="M3 driver outer diameter")
     parser.add_argument("--details", action="store_true", help="list obstructed heads in world mm")
+    parser.add_argument("--staged", action="store_true", help="test off-robot subassemblies")
+    parser.add_argument("--fit-kit", action="store_true", help="use the alternate dry-fit prints")
     parser.add_argument("--require-clear", action="store_true", help="exit 1 on any obstruction")
     args = parser.parse_args()
+    parts = all_parts()
+    if args.fit_kit:
+        parts = assembled_kit(parts)
+        print("Unpowered fit kit" + (" with six bench screws" if args.staged else ""))
     print(f"Straight shafts, mm: reach {args.reach_mm:g}, M2 Ø{args.pan_mm:g}, M3 Ø{args.hex_mm:g}")
     total = host = other = 0
     counts = Counter()
     for part, item, joint, head, direction, hits in inspect(
-        all_parts(), args.reach_mm, args.pan_mm, args.hex_mm
+        parts, args.reach_mm, args.pan_mm, args.hex_mm, staged=args.staged
     ):
         total += 1
         if not hits:
