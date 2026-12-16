@@ -7,6 +7,7 @@
 // CREASE, so cylinders and fillets look round and corners stay sharp.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { unzlibSync } from 'three/addons/libs/fflate.module.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const CREASE = (35 * Math.PI) / 180;
@@ -55,17 +56,43 @@ export function renderOnDemand(host, controls, resize, draw) {
 export function decodeBin(M) {
   const raw = atob(M.bin), buf = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) buf[i] = raw.charCodeAt(i);
-  return buf.buffer;
+  if (!M.encoding) return buf.buffer; // Also accept cached, uncompressed models.
+  if (M.encoding !== 'delta16-zlib') throw new Error('Unknown model encoding');
+  // Invert encode_mesh_data() in build_model.py. Rejoin the byte lanes,
+  // undo the zigzag transform and add the corresponding word one triple back.
+  const lanes = unzlibSync(buf), words = new Uint16Array(lanes.length / 2);
+  for (let i = 0; i < words.length; i++) {
+    const z = lanes[i] | (lanes[i + words.length] << 8);
+    const delta = (z >>> 1) ^ -(z & 1);
+    words[i] = delta + (i < 3 ? 0 : words[i - 3]);
+  }
+  return words.buffer;
 }
 
 export function partGeometry(p, AB) {
   if (p.kind === 'box') return new THREE.BoxGeometry(...p.size);
   if (p.kind !== 'mesh') { const g = new THREE.CylinderGeometry(p.r, p.r, p.len, 48); g.rotateX(Math.PI / 2); return g; }
   const nv = p.v[1], q = new Uint16Array(AB, p.v[0], nv * 3), pos = new Float32Array(nv * 3);
-  for (let i = 0; i < nv * 3; i++) pos[i] = (p.lo[i % 3] + (q[i] / 65535) * p.span[i % 3]) * NORMAL_SCALE;
+  for (let i = 0; i < nv * 3; i++) {
+    const axis = i % 3;
+    const value = p.mirrorY && axis === 1 ? 65535 - q[i] : q[i];
+    pos[i] = (p.lo[axis] + (value / 65535) * p.span[axis]) * NORMAL_SCALE;
+  }
+  const Index = p.i[2] === 4 ? Uint32Array : Uint16Array;
+  let indices = new Index(AB, p.i[0], p.i[1]);
+  if (p.mirrorY) {
+    // Reflection reverses winding. Keep outward normals and face order
+    // without changing the left part's shared index buffer.
+    indices = indices.slice();
+    for (let i = 1; i < indices.length; i += 3) {
+      const b = indices[i];
+      indices[i] = indices[i + 1];
+      indices[i + 1] = b;
+    }
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setIndex(new THREE.BufferAttribute(p.i[2] === 4 ? new Uint32Array(AB, p.i[0], p.i[1]) : new Uint16Array(AB, p.i[0], p.i[1]), 1));
+  g.setIndex(new THREE.BufferAttribute(indices, 1));
   const geometry = toCreasedNormals(g, CREASE);
   const xyz = geometry.attributes.position.array;
   for (let i = 0; i < xyz.length; i++) xyz[i] /= NORMAL_SCALE;

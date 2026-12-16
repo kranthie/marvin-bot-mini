@@ -33,6 +33,7 @@ Marvin Bot Mini is designed from scratch, but it learns from open projects, publ
 - **fTetWild** (https://github.com/wildmeshing/fTetWild, MPL-2.0, through **pytetwild**, MPL-2.0, and **PyVista**, MIT), **scikit-fem** (https://github.com/kinnala/scikit-fem, BSD-3-Clause), **PyPardiso** (https://github.com/haasad/PyPardisoProject, BSD-3-Clause; Intel oneMKL PARDISO), **Rtree** (MIT) and **SciPy** (BSD-3-Clause): the finite-element stress check in `cad/fea.py` (meshing, assembly, the sparse solver), Marvin Bot's adapted.
 - **openpyxl** (MIT): the BOM workbook. **NumPy**, **PyYAML**, **Pillow**, **ONNX Runtime**: used as libraries.
 - **Astro** and **Starlight** (https://github.com/withastro/astro, https://github.com/withastro/starlight, MIT): the documentation website in `site/`. **three.js** (https://github.com/mrdoob/three.js, MIT): the 3-D model on the website. The site, its 3-D viewers and the 3-D model page are Marvin Bot's, adapted.
+- **fflate** (https://github.com/101arrowz/fflate, MIT) ships with three.js and decompresses the website’s 3-D geometry.
 - The site uses [ultrahtml](https://github.com/natemoo-re/ultrahtml) (MIT) to check generated pages. [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) (BSD-2-Clause) provides the [FFmpeg](https://ffmpeg.org/) encoder used to make seekable previews of project animations. The encoder runs at build time.
 
 ## Parts

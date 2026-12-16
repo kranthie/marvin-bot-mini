@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
 import { Group, Mesh, Raycaster, Vector3 } from 'three';
 import { createWiring } from '../src/scripts/marvin-wiring.js';
 import { assembly, coupledMinimum } from '../src/model/design.js';
@@ -10,6 +11,36 @@ import { codeColour, decodeBin, partGeometry, partMaterial } from '../src/script
 const payload = readFileSync(new URL('../public/guide/model/marvin_model.js', import.meta.url), 'utf8');
 const model = JSON.parse(payload.split('window.MARVIN_MODEL=')[1].trim().slice(0, -1));
 const buffer = decodeBin(model);
+
+test('compressed triples decode signed deltas and wrap at the 16-bit limits', () => {
+  // The two triples of deltas are (0, -1, +32767) and (-1, +1, -32768).
+  const lanes = Uint8Array.of(0, 1, 254, 1, 2, 255, 0, 0, 255, 0, 0, 255);
+  const bin = deflateSync(lanes).toString('base64');
+  const expected = Uint16Array.of(0, 65535, 32767, 65535, 0, 65535);
+  assert.deepEqual(new Uint16Array(decodeBin({bin, encoding:'delta16-zlib'})), expected);
+  const legacy = Buffer.from(expected.buffer).toString('base64');
+  assert.deepEqual(new Uint16Array(decodeBin({bin:legacy})), expected);
+  assert.equal(model.encoding, 'delta16-zlib');
+  assert.ok(Buffer.from(model.bin, 'base64').length < buffer.byteLength);
+});
+
+test('mirrored parts share mesh data and keep outward winding without mutating the source', () => {
+  const mirrors = model.parts.filter(p => p.mirrorY);
+  assert.ok(mirrors.length > 0);
+  for (const p of mirrors) {
+    const left = model.parts.find(q => q.name === p.name.replace(/^right_/, 'left_'));
+    assert.deepEqual(p.v, left.v);
+    assert.deepEqual(p.i, left.i);
+  }
+  const data = Uint16Array.of(0, 0, 0, 65535, 0, 0, 0, 65535, 0, 0, 1, 2);
+  const part = {kind:'mesh', lo:[0, 0, 0], span:[1, 1, 1], v:[0, 3], i:[18, 3, 2]};
+  const right = partGeometry({...part, mirrorY:true}, data.buffer).attributes;
+  const left = partGeometry(part, data.buffer).attributes;
+  assert.deepEqual([...right.position.array], [0, 1, 0, 0, 0, 0, 1, 1, 0]);
+  assert.deepEqual([...left.position.array], [0, 0, 0, 1, 0, 0, 0, 1, 0]);
+  assert.equal(right.normal.getZ(0), 1);
+  assert.equal(left.normal.getZ(0), 1);
+});
 
 test('nearby disconnected surfaces keep their own normals, even below the crease angle', () => {
   // Two 3 mm triangles, one flat and one inclined by atan(1/3). The gap

@@ -5,8 +5,8 @@ description/cad_model.yaml (each part's process, material and mass), robot.yaml,
 actuators.yaml, harness_routes.yaml and the part meshes in
 description/meshes/, which `python -m cad.build` generates. Writes
 site/public/guide/model/marvin_model.js, which sets window.MARVIN_MODEL: the joints, link masses,
-every visual part with its category and assembly module, and the meshes, quantised and packed as
-base64. The meshes are kept exact and carry no normals: the viewers smooth them in the browser
+every visual part with its category and assembly module, and the quantised meshes, compressed
+losslessly with zlib and packed as base64. The viewers smooth them in the browser
 (site/src/scripts/marvin-render.js). A script file rather than JSON, so the pages also work when
 opened straight from disk. The servo case, horns and plugs come from cad/sts.py.
 
@@ -23,6 +23,7 @@ import json
 import math
 import sys
 import xml.etree.ElementTree as ET
+import zlib
 from pathlib import Path
 
 import manifold3d as mf
@@ -239,6 +240,20 @@ def main() -> None:
     build(ap.parse_args().out)
 
 
+def encode_mesh_data(blob: bytearray) -> str:
+    """Lossless prefilter for zlib. See decodeBin() in marvin-render.js."""
+    # Both XYZ coordinates and triangle indices arrive in triples. Differences
+    # between corresponding words of adjacent triples are usually small.
+    words = np.frombuffer(blob, dtype="<u2")
+    delta = words.copy()
+    delta[3:] -= words[:-3]  # Wrap modulo 65536, including across part boundaries.
+    # Zigzag maps 0, -1, 1, -2 and so on to 0, 1, 2, 3. Group the mostly
+    # zero high bytes together so DEFLATE can encode long runs of them.
+    zigzag = (delta << 1) ^ -(delta >> 15)
+    lanes = zigzag.astype("<u2", copy=False).view(np.uint8).reshape(-1, 2).T
+    return base64.b64encode(zlib.compress(lanes.tobytes(), level=9)).decode()
+
+
 def build(out: Path) -> None:
     desc = ROOT / "description"
     cad = yaml.safe_load((desc / "cad_model.yaml").read_text())
@@ -304,18 +319,28 @@ def build(out: Path) -> None:
         blob.extend(arr.tobytes())
         return off
 
-    def pack_mesh(verts, faces):
+    left_meshes = {}
+
+    def pack_mesh(verts, faces, name=""):
         lo = verts.min(0)
         span = np.maximum(verts.max(0) - lo, 1e-6)
-        q = np.round((verts - lo) / span * 65535).astype(np.uint16)
-        idx = faces.astype(np.uint16 if len(verts) < 65536 else np.uint32)
-        return dict(
-            kind="mesh",
-            lo=lo.round(6).tolist(),
-            span=span.round(6).tolist(),
-            v=[add(q), len(verts)],
-            i=[add(idx), len(faces) * 3, idx.itemsize],
-        )
+        q = np.round((verts - lo) / span * 65535).astype("<u2")
+        idx = faces.astype("<u2" if len(verts) < 65536 else "<u4")
+        mesh = dict(kind="mesh", lo=lo.round(6).tolist(), span=span.round(6).tolist())
+        # STL vertex numbers can differ across sides. Compare every triangle
+        # corner with the exact reflection the viewer will perform. Keep local
+        # bounds, colours and masses, even when the mesh buffers can be shared.
+        side, _, part = name.partition("_")
+        if side == "right" and part in left_meshes:
+            left, vertices, triangles = left_meshes[part]
+            reflected = vertices[triangles[:, [0, 2, 1]]]
+            reflected[:, :, 1] = 65535 - reflected[:, :, 1]
+            if np.array_equal(reflected, q[idx]):
+                return dict(mesh, v=left["v"], i=left["i"], mirrorY=True)
+        mesh.update(v=[add(q), len(verts)], i=[add(idx), idx.size, idx.itemsize])
+        if side == "left":
+            left_meshes[part] = mesh, q, idx
+        return mesh
 
     # Both Feetech models share a case. Keep one copy per handedness in the download.
     case = sts.servo().to_mesh()
@@ -355,7 +380,7 @@ def build(out: Path) -> None:
                         )
                         total += len(faces) - len(meshes[stem].faces)
                 p.update(
-                    **pack_mesh(verts, faces),
+                    **pack_mesh(verts, faces, stem),
                     name=stem,
                     cat="cover" if info.get("process") == "cover" else "print",
                     material=info.get("material", mat),
@@ -431,12 +456,17 @@ def build(out: Path) -> None:
         "sole": sole,
         "foot": [length, width],
         "source": SOURCE,
-        "bin": base64.b64encode(bytes(blob)).decode(),
+        "encoding": "delta16-zlib",
+        "bin": encode_mesh_data(blob),
     }
     out.parent.mkdir(parents=True, exist_ok=True)
     body = json.dumps(model, separators=(",", ":"))
     out.write_text(f"/* Marvin Bot Mini 3-D model data. {SOURCE} */\nwindow.MARVIN_MODEL={body};\n")
-    print(f"{len(parts)} parts, {total} triangles in, {len(blob) / 1e6:.2f} MB -> {out}")
+    reused = sum(p.get("mirrorY", False) for p in parts)
+    print(
+        f"{len(parts)} parts, {total} triangles, {reused} shared mirrors, "
+        f"{out.stat().st_size / 1e6:.2f} MB -> {out}"
+    )
 
 
 if __name__ == "__main__":
