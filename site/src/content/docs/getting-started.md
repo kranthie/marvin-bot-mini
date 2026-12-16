@@ -62,6 +62,7 @@ Trained policies and motion data are separate from the repository.
 | train or check the walking policies | [walking in Isaac Lab](/marvin-bot-mini/simulation/isaac-lab/) |
 | work on motion tracking | the [motion tracking pipeline](/marvin-bot-mini/simulation/motion-tracking/) |
 | price or buy parts | the [bill of materials](/marvin-bot-mini/build/bom/) |
+| track orders and deliveries | the [parts checklist](/marvin-bot-mini/build/checklist/) |
 | learn humanoid robotics from first principles | [Marvin Bot's interactive guide](https://kranthie.github.io/marvin-bot/guide/) |
 | contribute | [contributing](/marvin-bot-mini/project/contributing/) and the [code of conduct](/marvin-bot-mini/project/code-of-conduct/) |
 
@@ -75,6 +76,6 @@ model (URDF) that the simulators use, and the checks keep everything consistent.
 ## Building this site
 
 The site lives in `site/` and is built with [Astro Starlight](https://starlight.astro.build). Its
-pages are copied from the repository's Markdown at build time. Use **Edit page** to find
+pages are copied from the repository's Markdown at build time. Use **Edit source on GitHub** to find
 each source file. The [site README](https://github.com/kranthie/marvin-bot-mini/blob/main/site/README.md)
 explains how to preview it locally.

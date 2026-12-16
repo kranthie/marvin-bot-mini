@@ -41,7 +41,7 @@ export default defineConfig({
         },
         { label: 'Design', items: ['reframe', 'requirements', 'decisions'] },
         { label: 'Simulation', items: ['simulation/skills', 'simulation/precision', 'simulation/motion-tracking', 'simulation/assist-training', 'simulation/isaac-lab'] },
-        { label: 'Build', items: ['build/readiness', 'build/safety', 'build/bom', 'build/fit-kit', 'build/assembly', 'build/power'] },
+        { label: 'Build', items: ['build/readiness', 'build/safety', 'build/bom', 'build/checklist', 'build/fit-kit', 'build/assembly', 'build/power'] },
         { label: 'Learn', items: ['tutorials', 'glossary'] },
         {
           label: 'Project',

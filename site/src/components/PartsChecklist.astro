@@ -1,0 +1,141 @@
+---
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+
+// Only the public catalog is rendered. Never copy the local progress JSON or workbook.
+const venv = process.platform === 'win32' ? '../.venv/Scripts/python.exe' : '../.venv/bin/python';
+const python = process.env.PYTHON || (existsSync(venv) ? venv : 'python');
+interface Item {
+  key: string; name: string; group: string; detail: string;
+  qty: number; spares: number; lineUsd?: number;
+}
+const items: Item[] = JSON.parse(execFileSync(python, ['../tools/bom/checklist.py', '--catalog'], {
+  encoding:'utf8', stdio:['ignore', 'pipe', 'inherit'],
+}));
+const types = [['buy', 'Purchases'], ['make', 'Printed parts']];
+const title = (name: string) => name.length <= 45 ? name : name.split(/[,;]|: /)[0];
+---
+<section id="parts" class="not-content" aria-label="Parts checklist">
+  <noscript>Enable JavaScript to save progress or use the <a href="/marvin-bot-mini/build/bom/#track-your-build">local checklist</a>. All parts are listed below.</noscript>
+  <div class="tools" hidden data-js>
+    <div class="topline">
+      <div role="group" aria-label="Item type" class="switch">
+        {types.map(([type, label]) => <button data-type={type} aria-pressed={type === 'buy' ? 'true' : 'false'}>{label} <span>{items.filter(i => i.key.startsWith(type+'/')).length}</span></button>)}
+      </div>
+      <div class="actions">
+        <button id="parts-export">Back up</button>
+        <button id="parts-import">Restore</button>
+        <input type="file" accept=".json,application/json" id="parts-file" aria-label="Choose a progress backup" hidden/>
+      </div>
+    </div>
+    <div class="totals" aria-live="polite" aria-atomic="true">
+      <div><strong id="parts-received"></strong> in hand</div>
+      <div><strong id="parts-waiting"></strong> on order</div>
+      <div><strong id="parts-needed"></strong> needed</div>
+      <div id="parts-estimate"><strong id="parts-cost"></strong> left to buy</div>
+    </div>
+    <div class="bar" aria-hidden="true"><i></i><i></i></div>
+    <div class="save" id="parts-save" role="status">Progress saves in this browser only.</div>
+    <details class="help">
+      <summary>How to track and transfer progress</summary>
+      <p>Check <b>Ordered</b> when you place an order and <b>In hand</b> when you have all the units. Expand a part to see its details. Use notes for partial deliveries.</p>
+      <p>Totals count entire lines, including spares. The estimate uses listed prices for unordered items and excludes shipping and taxes. Filters only change the list.</p>
+      <p>Use <b>Back up</b> before clearing browser data. Restore the JSON here or in the <a href="/marvin-bot-mini/build/bom/#track-your-build">local checklist</a>. Each browser and checkout saves separately. Progress stays on your device.</p>
+    </details>
+  </div>
+  <div class="filters" data-js hidden>
+    <input type="search" id="parts-search" placeholder="Search parts or notes" aria-label="Search parts or notes"/>
+    <select aria-label="Filter by group" id="parts-group"></select>
+    <select aria-label="Filter by status" id="parts-status">
+      <option value="">All statuses</option><option value="needed">Still needed</option>
+      <option value="waiting">On order</option><option value="received">In hand</option>
+    </select>
+    <div class="results"><span id="parts-count" role="status"></span><button id="parts-clear">Clear filters</button></div>
+  </div>
+  <ul class="rows" role="list">
+    {items.map(item => (
+      <li data-part={item.key} data-usd={item.lineUsd}>
+        <details>
+          <summary><span class="name">{title(item.name)}</span><span class="meta"><span class="group">{item.group}</span> · Qty {item.qty}{item.spares ? ' + '+item.spares+' spare'+(item.spares === 1 ? '' : 's') : ''}</span></summary>
+          {title(item.name) !== item.name && <p>{item.name}</p>}
+          {item.detail && <p>{item.detail}</p>}
+          <p class="meta">{item.key.split('/')[1]}{item.lineUsd != null && ' · $'+item.lineUsd.toFixed(2)+' total'}</p>
+        </details>
+        <div class="edit" data-js hidden>
+          <label><input type="checkbox" name="ordered" aria-label={'Ordered — '+title(item.name)}/> Ordered</label>
+          <label><input type="checkbox" name="inHand" aria-label={'In hand — '+title(item.name)}/> In hand</label>
+          <input type="text" name="note" aria-label={'Notes — '+title(item.name)} placeholder="Add note…" autocomplete="off"/>
+        </div>
+      </li>
+    ))}
+  </ul>
+  <p id="parts-empty" hidden>No parts match these filters.</p>
+  <dialog id="parts-confirm" aria-labelledby="parts-question">
+    <form method="dialog">
+      <strong id="parts-question">Restore progress?</strong>
+      <p id="parts-preview"></p>
+      <div class="actions"><button value="cancel" autofocus>Cancel</button><button value="restore">Apply backup</button></div>
+    </form>
+  </dialog>
+</section>
+<script>
+  import '../scripts/checklist.js';
+</script>
+<style>
+  #parts { --line: var(--sl-color-hairline-light); --muted: var(--sl-color-gray-2); font-size:var(--sl-text-sm); line-height:1.45; color:var(--sl-color-white); margin-top:1.25rem; }
+  #parts [hidden] { display:none; }
+  .tools, dialog { padding:1rem; background:var(--sl-color-gray-6); border:1px solid var(--line); border-radius:.7rem; }
+  .topline,.actions,.switch,.totals,.results,.edit,label { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; }
+  .topline,.results { justify-content:space-between; }
+  .switch { gap:.2rem; padding:.2rem; background:var(--sl-color-black); border-radius:.5rem; }
+  .switch span { font-size:.8em; margin-left:.2rem; font-variant-numeric:tabular-nums; }
+  button,select,input { font:inherit; background:var(--sl-color-black); color:inherit; border-radius:.4rem; border:1px solid var(--sl-color-gray-5); padding:.42rem .65rem; min-width:0; }
+  button,select,summary,label,input[type=checkbox] { cursor:pointer; }
+  button:hover, input:hover, select:hover { border-color:var(--sl-color-text-accent); }
+  button[aria-pressed] { border:0; font-weight:600; }
+  button[aria-pressed=true],button[value=restore] { color:var(--sl-color-accent-high); background:var(--sl-color-accent-low); }
+  #parts :focus-visible { outline:2px solid var(--sl-color-text-accent); outline-offset:2px; }
+  .totals { margin:1rem 0 .65rem; gap:.6rem 1.65rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .totals strong { display:block; font-size:1.25rem; color:var(--sl-color-white); }
+  #parts-estimate { margin-inline-start:auto; text-align:end; }
+  .bar { height:.38rem; border-radius:1rem; overflow:hidden; display:flex; background:var(--sl-color-gray-5); }
+  .bar i:first-child { background:var(--sl-color-green); }
+  .bar i:last-child { background:var(--sl-color-accent); }
+  .save,.help,.results,.meta,li p { color:var(--muted); font-size:.84rem; }
+  .save { margin:.7rem 0 .2rem; }
+  .save[data-warning] { color:var(--sl-color-text-accent); font-weight:600; }
+  details p,form p { margin:.5rem 0; }
+  .filters { display:grid; grid-template-columns:1.3fr 1fr .85fr; gap:.5rem; padding:.85rem 0 .4rem; position:sticky; top:var(--sl-nav-height); z-index:1; background:var(--sl-color-bg); }
+  .results { grid-column:1/-1; }
+  #parts-clear { color:var(--sl-color-text-accent); background:none; border:0; padding:0 .2rem; text-decoration:underline; text-underline-offset:.18em; }
+  .rows { list-style:none; padding:0; margin:0; }
+  li { display:grid; grid-template-columns:minmax(0,1fr) minmax(13rem,40%); gap:.7rem; align-items:start; padding:.8rem .35rem; border-top:1px solid var(--line); overflow-wrap:anywhere; scroll-margin-top:calc(var(--sl-nav-height) + 8rem); }
+  li:has([name=inHand]:checked) { background:color-mix(in srgb,var(--sl-color-green) 8%,transparent); }
+  .name { font-weight:600; }
+  summary::marker { color:var(--sl-color-text-accent); }
+  .meta { display:block; margin-top:.2rem; }
+  .edit { display:grid; grid-template-columns:1fr 1fr; }
+  label { gap:.35rem; padding:.1rem 0; font-size:.88rem; white-space:nowrap; }
+  input[type=checkbox] { margin:0; width:1.1rem; height:1.1rem; accent-color:var(--sl-color-accent); }
+  input[type=text] { grid-column:1/-1; padding:.3rem .5rem; }
+  dialog { margin:auto; max-width:min(26rem,90vw); color:inherit; }
+  dialog::backdrop { background:rgb(0 0 0 / 65%); }
+  form .actions { justify-content:end; margin-top:1rem; }
+  @media (max-width:42rem) {
+    li { grid-template-columns:1fr; gap:.4rem; }
+    .edit { grid-template-columns:auto auto minmax(0,1fr); }
+    input[type=text] { grid-column:auto; }
+    .filters { grid-template-columns:1fr 1fr; }
+    input[type=search] { grid-column:1/-1; }
+    .totals { justify-content:space-between; gap:.35rem; font-size:.78rem; }
+    .totals strong { font-size:1rem; }
+    #parts-estimate { margin:0; }
+    .tools { padding:.7rem; }
+    .switch { flex-wrap:nowrap; }
+    .switch button { padding:.45rem; }
+  }
+  @media (max-width:24rem) {
+    .edit { grid-template-columns:1fr 1fr; }
+    input[type=text] { grid-column:1/-1; }
+  }
+</style>

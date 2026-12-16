@@ -1,8 +1,9 @@
 # Bill of materials
 
-The purchase workbook [bom.xlsx](bom.xlsx) lists quantities, prices and sources. Use the
-[local checklist](#track-your-build) to record orders and deliveries without changing
-the shared workbook.
+The purchase workbook [bom.xlsx](bom.xlsx) lists quantities, prices and sources.
+[Open the parts checklist](https://kranthie.github.io/marvin-bot-mini/build/checklist/)
+to track orders, deliveries and printed parts in this browser. Its backups also work with
+the [local checklist](#track-your-build).
 
 > [!WARNING]
 > **Hold the standard frame print run and powered assembly.** The
@@ -43,6 +44,12 @@ of those three designs into `outputs/reframe/retired/`. The [print comparison](.
 marks them with quantity zero. The load-bearing pelvis and hip brackets remain in the build.
 
 ## Track your build
+
+The website saves progress in your browser. Use **Back up** to download a JSON file
+before clearing site data or moving to another device. Use **Restore** to load it.
+The website and the local checklist exchange backups manually. Neither changes the workbook.
+
+### Save progress in a checkout
 
 From the repository root, with the project's Python environment active, run
 `python tools/bom/checklist.py` and open the loopback address it prints. Leave the process

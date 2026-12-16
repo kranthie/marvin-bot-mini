@@ -1,5 +1,6 @@
-"""Serve the shared BOM checklist locally. Only bom/checklist.local.json is written."""
+"""Serve the shared BOM checklist locally or print its public catalog with --catalog."""
 
+import argparse
 import csv
 import json
 import os
@@ -9,7 +10,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from book import BOOK, GROUPS, read_book
+from book import BOOK, GROUPS, line_value, read_book
 
 PAGE = BOOK.with_name("checklist.html")
 STATE = BOOK.with_name("checklist.local.json")
@@ -27,6 +28,7 @@ def catalog():
             name=r["item"],
             qty=r["qty"],
             spares=r["spares"],
+            lineUsd=line_value(r),
             detail=r.get("notes") or "",
         )
         for r in data["lines"]
@@ -160,6 +162,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--catalog", action="store_true", help="Print the parts without progress")
+    if parser.parse_args().catalog:
+        # GitHub Pages builds must never load the checkout's private progress file.
+        print(json.dumps(catalog()))
+        raise SystemExit
     with ThreadingHTTPServer(("127.0.0.1", 8765), Handler) as server:
         print("Open http://127.0.0.1:8765/ in your browser. Press Ctrl+C to stop.", flush=True)
         try:
