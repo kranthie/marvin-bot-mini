@@ -42,4 +42,4 @@
 | R40 | Run time | 25 minutes of mixed standing and walking per pack | should |
 | R41 | Cost | about $1.5k in parts including the computer. The [listed total](../bom/README.md#cost) is $1,786. | should |
 | R42 | Fabrication | a desktop 3D printer and hand tools; no machining | must |
-| R43 | Servo loads | peak torque within 60% of stall at the pack's empty voltage, RMS within rated (`robot.yaml` `torque_rule`) | must |
+| R43 | Servo loads | Held poses must stay within 60% of stall torque at empty-pack voltage. During motion each joint may exceed that threshold for at most 50 ms at a time and 5% of each segment. RMS torque must stay within the rated value throughout. See [the torque rule](../description/robot.yaml). | must |

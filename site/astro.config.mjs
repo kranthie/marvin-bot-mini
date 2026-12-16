@@ -33,6 +33,7 @@ export default defineConfig({
         { tag: 'meta', attrs: { property: 'og:image:alt', content: 'Marvin Bot Mini with the white Reframe shells and black frame' } },
       ],
       customCss: ['./src/styles/theme.css', './src/styles/guide.css'],
+      components: { MarkdownContent: './src/components/DocsContent.astro' },
       sidebar: [
         {
           label: 'Start here',

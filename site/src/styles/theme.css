@@ -57,6 +57,70 @@
 /* Every preview links to the full-size file. In reduced motion mode the
    picture is static, so show the action that opens the original animation. */
 .sl-markdown-content .doc-figure { display: block; width: fit-content; max-width: 100%; }
+.doc-clip { display: block; max-width: 100%; width: fit-content; }
+.doc-clip video {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+  background: #0b0f15;
+}
+.doc-clip .clip-links {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
+  font-size: var(--sl-text-sm);
+}
+.clip-links a { padding-block: 0.45rem; color:var(--sl-color-text-accent); text-underline-offset: 0.2em; }
+.clip-links a:hover { color: var(--sl-color-white); }
+.doc-clip:has(.clip-bar) video { border-radius: 0.5rem 0.5rem 0 0; cursor: pointer; }
+.clip-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 0 0 0.5rem 0.5rem;
+  padding: 0.35rem;
+  font-size: var(--sl-text-sm);
+  color: #eef3f8;
+  background: #161e29;
+}
+.clip-bar button {
+  cursor: pointer;
+  font: inherit;
+  font-size: 1.25rem;
+  border: 1px solid #435064;
+  background: #242f3d;
+  color: inherit;
+  border-radius: 0.35rem;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0;
+  line-height: 1;
+}
+.clip-bar .play { font-size: 0.875rem; min-width: 3.6rem; }
+.clip-bar button:hover { color: #ffb454; border-color: currentColor; }
+.clip-bar input { min-width: 0; flex: 1; cursor: pointer; accent-color: #ffb454; }
+.clip-bar .counter { font-variant-numeric: tabular-nums; font-size: 0.8rem; min-width: 4rem; text-align: center; }
+body:has(.clip-dialog[open]) { overflow: hidden; }
+.clip-dialog { padding: 0; margin: auto; border: 0; background: #07090c; border-radius: 0.5rem; }
+.clip-dialog::backdrop { background: rgb(0 0 0 / 85%); }
+.clip-dialog .doc-clip {
+  display: grid;
+  width: min(95vw, 1800px);
+  height: min(93dvh, calc(42vw + 6rem));
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.clip-dialog .doc-clip video { width: 100%; height: 100%; object-fit: contain; }
+.clip-dialog .clip-links { display: none; }
+@media (max-width: 30rem) {
+  .clip-bar { display:grid; grid-template-columns:auto auto 1fr auto auto; }
+  .clip-bar input { grid-area: 1 / 1 / 2 / -1; width: 100%; min-height: 1.5rem; }
+  .clip-bar .counter { grid-column: 3; grid-row: 2; }
+}
+.table-hint:not([hidden]) { display:block; color:var(--sl-color-gray-3); font-size:var(--sl-text-sm); }
+.sl-markdown-content .table-hint + table { margin-top:0.4rem; }
+.sl-markdown-content table[tabindex]:focus-visible { outline: 2px solid var(--sl-color-accent); }
 .doc-figure img { border-radius: 0.375rem; }
 .doc-figure:hover img { outline: 2px solid var(--sl-color-accent); }
 .doc-figure > span { display: none; }
@@ -86,7 +150,7 @@
   overflow-wrap: anywhere;
   border-inline-end: 1px solid var(--sl-color-hairline-light);
 }
-.sl-markdown-content table:has(.doc-figure) {
+.sl-markdown-content table:has(.doc-figure, .doc-clip) {
   display: table;
   table-layout: fixed;
   width: 100%;

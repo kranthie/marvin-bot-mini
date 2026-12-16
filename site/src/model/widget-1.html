@@ -1,9 +1,9 @@
 <div class="pg" id="view=wiring">
 <div class="controls">
-<div class="tabs" role="tablist">
-<button class="on" data-tab="layers">Layers</button><button data-tab="assembly">Assembly</button><button data-tab="skills">Skills</button><button data-tab="joints">Joints</button>
+<div class="tabs" role="tablist" aria-label="Model tools">
+<button class="on" data-tab="layers" role="tab" id="tool-layers" aria-controls="tab-layers" aria-selected="true" tabindex="0">Layers</button><button data-tab="assembly" role="tab" id="tool-assembly" aria-controls="tab-assembly" aria-selected="false" tabindex="-1">Assembly</button><button data-tab="skills" role="tab" id="tool-skills" aria-controls="tab-skills" aria-selected="false" tabindex="-1">Skills</button><button data-tab="joints" role="tab" id="tool-joints" aria-controls="tab-joints" aria-selected="false" tabindex="-1">Joints</button>
 </div>
-<div class="tabpane on" id="tab-layers">
+<div class="tabpane on" id="tab-layers" role="tabpanel" aria-labelledby="tool-layers">
 <h4>Views</h4>
 <div class="presets">
 <button data-view="bare">Bare robot</button><button data-view="shells">With shells</button>
@@ -13,33 +13,34 @@
 </div>
 <h4>Layers <span style="text-transform:none;letter-spacing:0">(tick to show, click a name to X-ray it)</span></h4>
 <div id="cats"></div>
-<div class="ctl"><label>X-ray strength <output id="o_xray"></output></label><input id="xray" max="1" min="0" step="0.05" type="range" value="0"/>
+<div class="ctl"><label for="xray">X-ray strength <output id="o_xray"></output></label><input id="xray" max="1" min="0" step="0.05" type="range" value="0"/>
 <div class="hint">0 = everything solid. Higher values fade every layer except the ones whose names you clicked (highlighted in amber), so you can see inside.</div></div>
-<div class="ctl"><label>Colours</label><select id="colour"><option value="real">Finish colours (as built)</option><option value="cat">By layer (motors by model)</option><option value="module">By module (how it comes apart)</option></select></div>
-<div class="ctl"><label>Exploded view <output id="o_explode"></output></label><input id="explode" max="1" min="0" step="0.02" type="range" value="0"/>
+<div class="ctl"><label for="colour">Colours</label><select id="colour"><option value="real">Finish colours (as built)</option><option value="cat">By layer (motors by model)</option><option value="module">By module (how it comes apart)</option></select></div>
+<div class="ctl"><label for="explode">Exploded view <output id="o_explode"></output></label><input id="explode" max="1" min="0" step="0.02" type="range" value="0"/>
 <div class="hint">Pulls every joint apart along its own offset, so you can see which body each part rides on.</div></div>
 <div class="ctl"><label><span><input id="axes" type="checkbox"/> Show joint axes</span></label>
 <div class="hint">Arrows at each joint: <span style="color:#ff6b6b">red</span> = roll (tilting sideways), <span style="color:#4cc38a">green</span> = pitch (nodding forwards and back), <span style="color:#4fb3ff">blue</span> = yaw (turning). The arrow is the axis the joint turns about.</div></div>
 <div class="ctl"><label><span><input checked="" id="com" type="checkbox"/> Show centre of mass and feet outline</span></label></div>
 </div>
-<div class="tabpane" id="tab-assembly">
+<div class="tabpane" id="tab-assembly" role="tabpanel" aria-labelledby="tool-assembly">
 <h4>Assembly order</h4>
+<p class="assembly-warning"><strong>Hold the full print run and powered assembly.</strong> The <a href="/marvin-bot-mini/build/readiness/">assembly audit</a> found 21 servo cases that cannot enter their mounts. Start with the <a href="/marvin-bot-mini/build/fit-kit/">unpowered knee fit trial</a>.</p>
 <p class="hint" style="font-size:12.5px;color:var(--muted);margin:0 0 6px">These steps group parts by module. See the <a href="/marvin-bot-mini/build/assembly/#build-order">assembly guide</a> for the full sequence and fasteners.</p>
 <ol class="steps" id="steps"></ol>
 <div class="presets" style="margin-top:8px"><button id="asmPrev">◀ Back</button><button id="asmNext">Next ▶</button><button id="asmReplay">Replay step</button></div>
 </div>
-<div class="tabpane" id="tab-skills">
+<div class="tabpane" id="tab-skills" role="tabpanel" aria-labelledby="tool-skills">
 <h4>Scripted movements</h4>
 <p class="hint">These poses illustrate joint motion without a payload. See the <a href="/marvin-bot-mini/reframe/#motion-tests">MuJoCo tests</a> for simulated performance.</p>
 <div class="skills" id="skills"></div>
-<div class="timeline"><button aria-label="Play or pause" id="playbtn">❚❚</button><input aria-label="Time in the movement" id="time" max="1" min="0" step="0.001" type="range" value="0"/><output class="mono" id="o_time" style="font-size:12px;color:var(--muted)"></output></div>
-<div class="ctl"><label>Speed <output id="o_speed"></output></label><input id="speed" max="1.5" min="0.25" step="0.05" type="range" value="1"/></div>
-<div class="ctl"><label>Colour the motors by</label><select id="motorcol">
+<div class="timeline"><button aria-label="Pause movement" id="playbtn">❚❚</button><input aria-label="Time in the movement" id="time" max="1" min="0" step="0.001" type="range" value="0"/><output class="mono" id="o_time" aria-live="off" style="font-size:12px;color:var(--muted)"></output></div>
+<div class="ctl"><label for="speed">Speed <output id="o_speed"></output></label><input id="speed" max="1.5" min="0.25" step="0.05" type="range" value="1"/></div>
+<div class="ctl"><label for="motorcol">Colour the motors by</label><select id="motorcol">
 <option value="both">Load, and glow while moving</option><option value="load">Load only</option><option value="move">Movement only</option><option value="off">Their real colours</option></select>
 <div class="hint"><b>Load:</b> <span style="color:#4cc38a">green</span> below 70% of the servo's rated torque, <span style="color:#ffb454">amber</span> at 70–100%, <span style="color:#ff6b6b">red</span> above rated. The display is a gravity estimate. It does not establish safe operating time. <b>Movement:</b> a servo glows brighter the faster it turns (fully bright from about 90° per second); a servo that is holding still is drawn dark. The table below gives each joint's speed. Everything else fades so the servos stand out.</div></div>
 <div id="skillflag"></div>
 </div>
-<div class="tabpane" id="tab-joints">
+<div class="tabpane" id="tab-joints" role="tabpanel" aria-labelledby="tool-joints">
 <h4>Pose by hand (robot hung on a gantry)</h4>
 <p class="hint" style="font-size:12.5px;color:var(--muted);margin:0 0 6px">Check clearance when combining joint angles. Each slider spans one modeled range from <code>robot.yaml</code>, in degrees. The pelvis is held still, as on a test stand, so the loads shown are what each servo needs to hold its limb up against gravity.</p>
 <div class="presets"><button id="jStance">Stance</button><button id="jZero">Zero within limits</button><button id="jArms">Arms forward</button><button id="jClap">Clap pose</button></div>
@@ -48,6 +49,7 @@
 </div>
 </div>
 <div class="preview">
+<div class="stage">
 <div class="wirebar">
 <label for="wire-filter">Wiring</label>
 <select id="wire-filter" aria-label="Wiring filter">
@@ -59,9 +61,12 @@
 <div class="viewer" id="viewer">
 <div class="vbar"><button id="vFront">Front</button><button id="vSide">Side</button><button id="vBack">Back</button><button id="vRear">Rear ¾</button><button id="vIso">Front ¾</button></div>
 <div class="vmsg" id="vmsg">Loading the 3-D model…</div>
-<div class="vinfo" hidden="" id="vinfo"></div>
+<div class="vinfo" role="status" hidden id="vinfo"></div>
 </div>
 <div class="legend" id="wire-legend"></div>
+<div class="wirebar"><label for="inspect-part">Inspect</label><select id="inspect-part"><option value="">Choose a part or cable</option></select></div>
+</div>
+<div class="feedback">
 <div class="readouts" id="readouts">
 <div class="ro" id="r_mass"><div class="k">Parts shown</div><div class="v">–</div></div>
 <div class="ro" id="r_com"><div class="k">Centre of mass height</div><div class="v">–</div></div>
@@ -69,7 +74,15 @@
 <div class="ro" id="r_worst"><div class="k">Hardest-working motor</div><div class="v">–</div></div>
 </div>
 <div class="legend" id="legend"></div>
-<p class="hint">Drag to orbit, right-drag to pan, scroll or pinch to zoom. Select a part or cable to inspect it. Wiring follows the joints approximately.</p>
-<div class="tablewrap" id="loadwrap"></div>
+<p class="hint" id="viewer-help">Drag to orbit, right-drag to pan, scroll or pinch to zoom. With the model focused, use the arrow keys to orbit and + or − to zoom. Select a part or cable on the model or from Inspect. Cable motion is approximate.</p>
+</div>
+</div>
+<div class="preview loadpanel" id="loadpanel" hidden>
+<button id="allrows" aria-controls="loadwrap">Show all joints</button>
+<div class="tablewrap" id="loadwrap" tabindex="0" role="region" aria-label="Joint loads">
+<table class="loadtab"><thead><tr><th>Joint</th><th>Motor</th><th class="num">Angle</th><th class="num">Torque now</th><th>vs rated</th><th class="num">Peak observed</th><th class="num">Speed</th></tr></thead>
+<tbody id="loadrows"></tbody></table>
+</div>
+<p class="hint">The white line marks rated torque. The bar ends at twice that torque. The speed percentage compares joint speed to the modeled limit. Peaks cover the frames viewed since choosing a skill.</p>
 </div>
 </div>

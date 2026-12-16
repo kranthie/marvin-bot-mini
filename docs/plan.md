@@ -7,7 +7,7 @@ and resolve the [assembly blockers](build-readiness.md) before progressing.
 
 ## Principles
 
-1. **Simulation before hardware.** The servo assignment must pass the torque checks in simulation (standing, squatting, getting up) before the kit is ordered.
+1. **Simulation before hardware.** Before ordering the kit, the chosen servos must pass load checks in standing, squatting, supported push-up and sit-up poses, and a rise from a crouch. Full recovery from a fall is a separate phase 4 goal.
 2. **Model the servos, don't guess them.** The servos are position-controlled with no torque mode, so the simulation copies their firmware loop, and the model is fitted from bench measurements before training for the real robot.
 3. **One order, after the check.** One priced order list once phase 1's torque checks pass; nothing is bought without the owner's OK.
 4. **Measure, then update the model.** Every hardware stage measures the real thing (servo response, heat, bus timing, mass) and feeds it back into `description/` and the simulation.
@@ -17,7 +17,7 @@ and resolve the [assembly blockers](build-readiness.md) before progressing.
 | # | Phase | Work | Pass check | Indicative time (part-time) |
 |---|---|---|---|---|
 | 0 | Foundations | Repo, licences, plan, decisions, requirements, safety; description v0.1; mass budget; draft BOM; licence check of the open-source references | Layout and v0 numbers agreed | days |
-| 1 | Robot in simulation | code-CAD of the frame (computer and battery bays), arms, wrists and pincers, head and clip-on shells for a first fit check; URDF from the CAD masses; MuJoCo standing, squat and get-up torque checks under the torque rule; the servo model (datasheet-derived) in Isaac Lab and MuJoCo; first walking policy and its MuJoCo cross-check | **Order gate:** torque checks pass with the chosen servos, then a priced order list for the owner's OK. **Phase pass:** walks, turns and stops in MuJoCo with the provisional servo model | 2–3 weeks |
+| 1 | Robot in simulation | Model the frame, electronics bays, arms, wrists, pincers, head and clip-on shells in code. Generate the URDF from CAD masses. Check [servo loads](../sim/mujoco/check_torques.py) in MuJoCo. Train a walking policy in Isaac Lab and cross-check it in MuJoCo. | The **order gate** requires passing torque checks and a priced order list for the owner's approval. To **pass the phase**, walk, turn and stop in MuJoCo with the provisional servo model. | 2–3 weeks |
 | 2 | Servo bench | Fit the servo model from pendulum tests (BAM method) on an STS3250 and an STS3215; bus timing with three buses and 27 servos on the Orin Nano; knee servo heating at its walking RMS torque; retrain walking with the fitted model | Model matches logged motion; 50 Hz loop with under 5 ms jitter; no thermal cutoff at walking load | 1–2 weeks after delivery |
 | 3 | Print and build | Print and assemble, zero calibration, harness, power and e-stop; hang the robot on a stand and replay simulated trajectories in the air | Every joint tracks its simulated trajectory in the air; mass within 10% of the budget | 2–3 weeks |
 | 4 | Walking | Stand, walk on a tether, walk free, push recovery; train and test get-up face up and face down | Walks at about 0.3 m/s, turns, stops, recovers from light pushes; gets up 8 of 10 times each way | 2–4 weeks |

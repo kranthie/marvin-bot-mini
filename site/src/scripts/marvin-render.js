@@ -10,6 +10,10 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const CREASE = (35 * Math.PI) / 180;
+// toCreasedNormals groups positions in 0.01-unit cells. At metre scale this
+// blends unrelated features and makes each corner scan thousands of faces.
+// A power of two shrinks the cells below 10 nm and scales back exactly.
+const NORMAL_SCALE = 2 ** 20;
 
 // Redraw on camera changes (including damping), resize or a UI change. Only
 // request consecutive frames while draw returns true and the model is in view.
@@ -58,11 +62,13 @@ export function partGeometry(p, AB) {
   if (p.kind === 'box') return new THREE.BoxGeometry(...p.size);
   if (p.kind !== 'mesh') { const g = new THREE.CylinderGeometry(p.r, p.r, p.len, 48); g.rotateX(Math.PI / 2); return g; }
   const nv = p.v[1], q = new Uint16Array(AB, p.v[0], nv * 3), pos = new Float32Array(nv * 3);
-  for (let i = 0; i < nv * 3; i++) pos[i] = p.lo[i % 3] + (q[i] / 65535) * p.span[i % 3];
+  for (let i = 0; i < nv * 3; i++) pos[i] = (p.lo[i % 3] + (q[i] / 65535) * p.span[i % 3]) * NORMAL_SCALE;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setIndex(new THREE.BufferAttribute(p.i[2] === 4 ? new Uint32Array(AB, p.i[0], p.i[1]) : new Uint16Array(AB, p.i[0], p.i[1]), 1));
   const geometry = toCreasedNormals(g, CREASE);
+  const xyz = geometry.attributes.position.array;
+  for (let i = 0; i < xyz.length; i++) xyz[i] /= NORMAL_SCALE;
   // The creased geometry has one vertex per triangle corner in the original face order.
   if (p.whiteFaces) {
     const colour = new Float32Array(geometry.attributes.position.count * 3);

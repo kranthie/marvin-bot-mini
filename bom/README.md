@@ -1,7 +1,18 @@
 # Bill of materials
 
-`bom.xlsx` is the bill of materials and its single source of truth. Copy it to track your own
-build. It has these sheets:
+The purchase workbook [bom.xlsx](bom.xlsx) lists quantities, prices and sources. Use the
+[local checklist](#track-your-build) to record orders and deliveries without changing
+the shared workbook.
+
+> [!WARNING]
+> **Hold the standard frame print run and powered assembly.** The
+> [assembly audit](../docs/build-readiness.md#servo-insertion) found that 21 servo
+> cases cannot enter their standard mounts. Measure the servos before trying the
+> separate [unpowered knee fit kit](../docs/fit-kit.md).
+
+## Workbook sheets
+
+If you prefer tracking purchases in a spreadsheet, save a personal copy of the workbook.
 
 - **Summary**: totals per group, each split into owned, ordered and still to buy. All are
   formulas, so they follow your edits.
@@ -16,14 +27,14 @@ build. It has these sheets:
 - **Made parts (CAD)** in `bom.xlsx` records the original Mini for comparison. Use the
   generated workbook below for the current print list.
 
-## Print the current design
+## Export the standard design for review
 
 Run `python -m cad.build` and `python -m cad.export` from the repository root with the CAD
 dependencies installed. The export keeps the purchase workbook intact and writes
 `outputs/reframe/reframe.xlsx` with the current **Made parts (CAD)** sheet. Each export
 replaces this generated workbook. Keep progress in the local checklist.
 
-The 60 STL designs are in `outputs/reframe/stl/`. Print four copies of the finger pad.
+The 60 STL designs are in `outputs/reframe/stl/`. The parts list calls for four copies of the finger pad.
 The four optional two-colour 3MFs in `outputs/reframe/two-colour/` replace the matching
 STLs. See the [printing guide](../docs/assembly.md#printing) for materials and quantities.
 

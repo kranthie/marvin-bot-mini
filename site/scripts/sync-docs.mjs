@@ -8,6 +8,7 @@
 // - turns GitHub alert blocks (> [!WARNING]) into Starlight asides;
 // - sets the page's "Edit page" link to the source file on GitHub.
 // Generated files are listed in .gitignore files next to them and are never committed.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +59,8 @@ function rewriteLink(target, fromFile) {
   const anchor = hash ? `#${hash}` : '';
   const rel = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), p));
   if (PAGES[rel]) return pageUrl(PAGES[rel].slug, anchor);
+  // Only offer the published workbook, never a local copy with personal progress.
+  if (rel === 'bom/bom.xlsx') return `${GITHUB}/raw/main/${rel}`;
   if (MEDIA_EXT.test(rel) && fs.existsSync(path.join(REPO, rel))) {
     const dest = path.join(MEDIA, rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -71,8 +74,8 @@ function rewriteLink(target, fromFile) {
 const escape = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 const previews = new Map();
 
-// The source image stays available at full resolution. Animated WebPs get a
-// still preview for readers who prefer reduced motion, with no client script.
+// Prefer a seekable clip with a static poster. The source animation remains
+// accessible at full resolution, even without a compatible video decoder.
 async function preview(src) {
   const file = path.join(SITE, 'public', src.slice(BASE.length));
   const { width, height, pages = 1 } = await sharp(file).metadata();
@@ -81,13 +84,31 @@ async function preview(src) {
     .resize({ width: 1600, withoutEnlargement: true })
     .webp({ quality: 90 })
     .toFile(file + suffix);
-  return { width, height, animated: pages > 1, still: src + suffix };
+  let video;
+  if (pages > 1) {
+    const digest = createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+    const clip = path.join(SITE, '.clips', digest + '.mp4');
+    if (fs.existsSync(clip)) {
+      fs.copyFileSync(clip, file + '.mp4');
+      video = src + '.mp4';
+    } else if (process.env.GITHUB_ACTIONS) {
+      throw new Error(`Missing video for ${src}. Run python site/scripts/build_clips.py first.`);
+    }
+  }
+  return { width, height, animated: pages > 1, still: src + suffix, video, pages };
 }
 
-async function docImage(src, alt, title) {
+async function docImage(src, alt, title, gallery) {
   if (!previews.has(src)) previews.set(src, preview(src));
-  const { width, height, animated, still } = await previews.get(src);
+  const { width, height, animated, still, video, pages } = await previews.get(src);
   const tooltip = title ? ` title="${escape(title.trim().slice(1, -1))}"` : '';
+  if (video) {
+    const back = gallery ? '<a href="#skill-index">Back to skill index ↑</a>' : '';
+    const frames = src.includes('/media/skills/') ? ` data-frames="${pages}"` : '';
+    const player = `<video aria-label="${escape(alt)}" width="${width}" height="${height}"${frames} controls playsinline loop muted preload="none" poster="${escape(still)}" src="${escape(video)}"></video>`;
+    const original = `<a href="${escape(src)}" aria-label="Original animation · ${escape(alt)}">Original WebP</a>`;
+    return `<span class="doc-clip not-content">${player}<span class="clip-links" data-pagefind-ignore>${original}${back}</span></span>`;
+  }
   const img = `<img src="${escape(animated ? src : still)}" alt="${escape(alt)}"${tooltip} width="${width}" height="${height}" loading="lazy" decoding="async">`;
   const content = animated
     ? `<picture><source media="(prefers-reduced-motion: reduce)" srcset="${escape(still)}">${img}</picture><span>Open animation</span>`
@@ -108,7 +129,7 @@ async function rewriteMarkdown(md, src) {
       const target = rewriteLink(url, src);
       out.push(chunk.slice(start, match.index));
       if (bang && target.startsWith(`${BASE}/repo-media/`) && /\.(png|webp)$/i.test(target)) {
-        out.push(docImage(target, text, title));
+        out.push(docImage(target, text, title, src === 'docs/skills.md' && target.includes('/media/skills/')));
       } else {
         out.push(`${bang}[${text}](${target}${title})`);
       }
@@ -135,7 +156,7 @@ function indexSkills(md) {
     });
     if (links.length) groups.push(`<div><b>${escape(heading)}</b><div>${links.join(' ')}</div></div>`);
   }
-  sections[0] += `## Skill index\n\n<nav aria-label="Jump to a skill" class="skill-index not-content">${groups.join('')}</nav>\n\n`;
+  sections[0] += `## Skill index\n\nChoose a motion below. The hand and foot measurements beside each clip are [average tracking errors](#reading-the-results).\n\n<nav aria-label="Jump to a skill" class="skill-index not-content">${groups.join('')}</nav>\n\n`;
   return sections.join('');
 }
 
@@ -151,7 +172,9 @@ function plain(s) {
   return s
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[*_`>#]/g, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/^[-+]\s+/gm, '')
+    .replace(/[*`>#]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -164,8 +187,7 @@ async function sync() {
   for (const [src, { slug, title }] of Object.entries(PAGES)) {
     const file = path.join(REPO, src);
     if (!fs.existsSync(file)) {
-      console.warn(`skipped (missing): ${src}`);
-      continue;
+      throw new Error(`Missing source for ${slug}: ${src}`);
     }
     let md = fs.readFileSync(file, 'utf8');
     const h1 = md.match(/^# (.+)$/m);
@@ -179,7 +201,7 @@ async function sync() {
     const wiring = `[Trace the cable routes in the 3-D model](${pageUrl('model', '#view=wiring')}).`;
     if (slug === 'build/assembly') md = md.replace(/^## Wiring$/m, `$&\n\n${wiring}`);
     if (slug === 'build/power') md = md.replace(/^```text/m, `${wiring}\n\n$&`);
-    const firstPara = md.split(/\n\s*\n/).map(plain).find((p) => p.length > 40 && !p.startsWith('|')) || pageTitle;
+    const firstPara = md.split(/\n\s*\n/).map(plain).find((p) => p.length > 30 && !p.startsWith('|')) || pageTitle;
     const description = firstPara.length > 200 ? `${firstPara.slice(0, 197).replace(/\s+\S*$/, '')}…` : firstPara;
     const front = [
       '---',

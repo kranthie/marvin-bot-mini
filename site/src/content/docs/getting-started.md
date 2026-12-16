@@ -31,19 +31,24 @@ pip install -e ".[dev,cad,sim]"
 tools/check_all.sh          # every check CI runs, in CI's order
 ```
 
-`check_all.sh` lints the code, runs the unit tests, checks the code-CAD, the description, the bill
-of materials and the URDF against each other, and holds the robot through standing, squatting and
-getting up in MuJoCo with its servos modelled.
+`check_all.sh` lints the code, runs the tests and checks that the CAD, robot description,
+bill of materials and URDF agree. MuJoCo checks servo loads during standing, squatting,
+supported push-up and sit-up poses, and a rise from a crouch. The robot still needs to
+learn [how to get up from the floor](/marvin-bot-mini/simulation/isaac-lab/#getting-up).
 
 ## 2. Render the robot locally
 
 ```bash
-python -m cad.build                          # part meshes and masses (git-ignored outputs)
+python -m cad.build                          # local meshes and tracked description/cad_model.yaml
 MUJOCO_GL=egl python tools/render_robot.py   # MuJoCo renders in outputs/renders/
 ```
 
 Reframe is the default model. The [design review](/marvin-bot-mini/reframe/) includes
 the studio renders, material choices, simulation results and first fit checks.
+You can run the checks and preview the robot without training a policy. To reproduce
+the learned motions, follow the [walking](/marvin-bot-mini/simulation/isaac-lab/)
+or [motion tracking](/marvin-bot-mini/simulation/motion-tracking/) instructions.
+Trained policies and motion data are separate from the repository.
 
 ## 3. Find your way around
 

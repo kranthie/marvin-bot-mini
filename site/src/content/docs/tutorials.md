@@ -3,11 +3,11 @@ title: Learn
 description: "Learning humanoid robotics: Marvin Bot's interactive guide covers the ideas behind this robot too."
 ---
 
-Marvin Bot Mini is the miniature of [Marvin Bot](https://kranthie.github.io/marvin-bot/), and the
-ideas behind both are the same. **Marvin Bot's interactive guide** teaches humanoid robotics from
-first principles in 23 playgrounds with sliders and live pictures, from degrees of freedom and
-balance to reinforcement learning, motion tracking and sim-to-real. Its numbers are Marvin Bot's
-(1.41 m, 40 kg, quasi-direct-drive actuators); what changes at the mini's scale is below.
+Explore the [Mini's 3-D model](/marvin-bot-mini/model/) to see its joints, wiring and
+scripted movements. For the theory, [Marvin Bot](https://kranthie.github.io/marvin-bot/)
+has 23 interactive lessons on topics ranging from balance to reinforcement learning
+and motion tracking. The lessons use the larger robot, about 1.42 m tall and 40 kg.
+The table below compares those examples with the Mini.
 
 [Open Marvin Bot's guide →](https://kranthie.github.io/marvin-bot/guide/)
 

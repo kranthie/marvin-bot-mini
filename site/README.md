@@ -33,6 +33,12 @@ run `npm test`, the build and the link check after updating the lockfile.
   no simulated mass. The Pages workflow regenerates the model on every deploy.
 - **Wiring links** open the model at `/marvin-bot-mini/model/#view=wiring`.
   Use `&wire=servo`, `&wire=power`, `&wire=signal` or `&wire=ribbon` to isolate a group.
+- **Motion clips** are encoded from the original WebPs. Run `python site/scripts/build_clips.py`
+  after changing them. The script checks source timing and caches MP4s by content hash in
+  `site/.clips/`. The site shows a still until playback is requested. The frame controls
+  step through rendered frames, which can differ from the simulator's sampling rate.
+  The original WebPs are always linked. Without the cache, local previews fall back to
+  the original animations. The Pages build requires all clip conversions to succeed.
 - **Home animation** loops seven scripted skills over 35 seconds. Select a skill to jump
   to it. Dragging or clicking the robot keeps playback running. The loop starts paused
   for reduced motion, and selecting a skill while paused shows its middle pose.
@@ -51,13 +57,15 @@ run `npm test`, the build and the link check after updating the lockfile.
 You need Node.js 22.22 or later and the repository's Python environment (for the 3-D model).
 
 ```bash
-pip install -e ".[cad]" && python -m cad.build && python site/scripts/build_model.py
+pip install -e ".[cad]" imageio-ffmpeg==0.6.0
+python -m cad.build && python site/scripts/build_model.py
+python site/scripts/build_clips.py
 cd site
 npm ci
 npm test               # viewer data, contact geometry, limits and assembly order
 npm run dev            # http://localhost:4321/marvin-bot-mini/
 npm run build          # the static site in dist/
-npm run check-links    # every internal link, image and #anchor in dist/ resolves
+npm run check-links    # internal links, assets, metadata, headings and skill index
 ```
 
 `.github/workflows/pages.yml` does the same on every push to `main` that touches the site, the docs

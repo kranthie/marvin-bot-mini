@@ -3,10 +3,11 @@
 Marvin Bot Mini weighs about 4.2 kg and runs on a 3S lithium battery. It is far less dangerous than a full-size humanoid, but its servos can pinch fingers, it can fall onto things or off a table, and a damaged or mischarged lithium pack can start a fire. These rules apply from the first servo bench test onward and will grow with each phase.
 
 > [!WARNING]
-> Nothing described below has been built or tested yet. These notes are a starting point, not a
-> complete safety procedure, and do not replace your own risk assessment or the component makers'
-> instructions. You build and run the robot at your own risk; see the licences' warranty
-> disclaimers.
+> **Hold powered assembly.** The [build audit](build-readiness.md#hold-points-before-power-and-motion)
+> lists open electrical and mechanical checks. The [onboard controller](../README.md#build-status)
+> and its safety features are still planned. Nothing below has been validated on hardware.
+> These notes cannot replace the component makers' instructions or your own risk assessment.
+> You build and run the robot at your own risk. See the licences' warranty disclaimers.
 
 ## Servos
 
@@ -19,7 +20,7 @@ Marvin Bot Mini weighs about 4.2 kg and runs on a 3S lithium battery. It is far 
 
 - The e-stop cuts power to every servo; the computer stays powered so logs and state survive.
 - The servo rail has its own fuse.
-- A watchdog in the control loop holds the pose if commands stop arriving, and disables servo torque if the control loop itself stops.
+- The planned watchdog must handle stale commands and controller failure as described in [Software safety layers](#software-safety-layers).
 - On a bench supply, set a current limit.
 
 ## Battery
@@ -27,7 +28,7 @@ Marvin Bot Mini weighs about 4.2 kg and runs on a 3S lithium battery. It is far 
 - Charge only with a balance charger, attended, on a non-flammable surface, in a charging bag.
 - Store packs at about 50% charge in a fire-resistant container.
 - Never use a pack that is swollen, punctured or has been in a hard fall until it has been inspected.
-- The control loop reads the pack voltage and sits the robot down below the empty voltage in `description/robot.yaml`.
+- The planned control loop must monitor pack voltage and sit the robot down below the empty voltage in `description/robot.yaml`.
 
 ## Walking tests
 
@@ -37,7 +38,9 @@ Marvin Bot Mini weighs about 4.2 kg and runs on a 3S lithium battery. It is far 
 
 ## Software safety layers
 
-- Commands from any high-level source (policies, teleoperation) are clamped to joint and speed limits.
-- If no new command arrives within a timeout, the robot holds its pose; if the controller itself stops, servo torque is disabled.
-- Fall detection relaxes the joints to a low-torque mode.
-- Servo faults (over-temperature, overload, voltage) are logged and stop the robot.
+These are requirements for the [phase 2 controller](plan.md#repository-growth). Implementation and verification are pending.
+
+- Clamp commands from policies and teleoperation to joint and speed limits.
+- Hold the pose if no new command arrives within the timeout. Disable servo torque if the controller itself stops.
+- Switch to a low-torque mode when a fall is detected.
+- Log servo temperature, overload and voltage faults and stop the robot on a fault.

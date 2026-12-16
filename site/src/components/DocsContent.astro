@@ -1,0 +1,33 @@
+---
+import MarkdownContent from '@astrojs/starlight/components/MarkdownContent.astro';
+---
+<MarkdownContent><slot /></MarkdownContent>
+
+<script>
+  import '../scripts/clip-player.js';
+
+  // Keep the table's semantics. Only add a tab stop when it scrolls.
+  const observeTable = new ResizeObserver(entries => {
+    for (const {target: table} of entries) {
+      const wide = table.scrollWidth > table.clientWidth + 1;
+      const hint = table.previousElementSibling as HTMLElement;
+      hint.hidden = !wide;
+      if (wide) {
+        table.setAttribute('tabindex', '0');
+        table.setAttribute('aria-describedby', hint.id);
+      } else {
+        table.removeAttribute('tabindex');
+        table.removeAttribute('aria-describedby');
+      }
+    }
+  });
+  document.querySelectorAll('.sl-markdown-content table:not(.not-content *)').forEach((table, i) => {
+    const hint = document.createElement('small');
+    hint.className = 'table-hint';
+    hint.id = 'scroll-table-' + i;
+    hint.hidden = true;
+    hint.textContent = 'Scroll sideways for more columns →';
+    table.before(hint);
+    observeTable.observe(table);
+  });
+</script>

@@ -31,6 +31,8 @@ const phases = [
 <title>Marvin Bot Mini · an open humanoid in simulation</title>
 <meta name="description" content="Marvin Bot Mini is an open-source 0.62 m servo humanoid, designed in code and trained in simulation before it is built: the miniature of Marvin Bot.">
 <link rel="icon" href={u('favicon.svg')} type="image/svg+xml">
+<link rel="canonical" href={new URL(base, Astro.site)}>
+<link rel="sitemap" href={u('sitemap-index.xml')}>
 <meta property="og:title" content="Marvin Bot Mini · an open humanoid in simulation">
 <meta property="og:description" content="An open-source 0.62 m servo humanoid, designed in code and trained in simulation.">
 <meta property="og:type" content="website">
@@ -44,6 +46,7 @@ const phases = [
 <link rel="preload" as="script" href={u('guide/model/marvin_model.js')}>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <nav class="top" aria-label="Main">
   <a class="brand" href={base}><img src={u('favicon.svg')} alt="" width="22" height="22"> Marvin Bot Mini</a>
   <span class="sp"></span>
@@ -79,7 +82,7 @@ const phases = [
   </dl>
 </header>
 
-<main>
+<main id="main" tabindex="-1">
   <section>
     <h2>Built in the open, one stage at a time</h2>
     <p class="lead">The robot has only run in simulation. The <a href={u('build/readiness/')}>assembly audit</a> found that 21 servo cases cannot enter their standard mounts. Hold the full print run and powered assembly. Start with the <a href={u('build/fit-kit/')}>unpowered knee fit trial</a>.</p>
@@ -107,6 +110,12 @@ const phases = [
   const host = document.getElementById('viewer')!;
   const model = document.createElement('script');
   model.src = host.dataset.model!;
+  model.onerror = () => {
+    const note = document.createElement('p');
+    note.className = 'vmsg';
+    note.textContent = 'Showing a still image because the interactive model could not load.';
+    host.appendChild(note);
+  };
   model.onload = () => {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const play = document.getElementById('playMotion')!;
@@ -157,6 +166,11 @@ const phases = [
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif; }
   a { color:inherit; }
+  .skip { position:fixed; z-index:10; left:1rem; top:0; transform:translateY(-110%); padding:10px 16px; background:var(--accent); color:#07090c; }
+  .skip:focus { transform:translateY(0); }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+  #main { scroll-margin-top:4rem; }
+  #main:focus { outline:none; }
   nav.top { position:fixed; top:0; left:0; right:0; z-index:5; display:flex; align-items:center; gap:22px; padding:14px 28px; font-size:14px; background:linear-gradient(#07090cdd,#07090c00); }
   nav.top .brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:16px; text-decoration:none; color:var(--text); }
   nav.top .sp { flex:1; } nav.top a { text-decoration:none; color:var(--muted); } nav.top a:hover { color:var(--text); }
@@ -209,6 +223,7 @@ const phases = [
   footer { max-width:1120px; margin:0 auto; padding:24px 24px 48px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; }
   footer a { color:var(--accent); }
   @media (max-width:860px) {
+    .viewer canvas { touch-action:pan-y !important; }
     .stats { grid-template-columns:repeat(3,1fr); } .cards { grid-template-columns:1fr; } .built { grid-template-columns:1fr 1fr; }
     .phases { grid-template-columns:repeat(4,1fr); } .copy { top:11vh; left:20px; right:20px; } nav.top { gap:14px; padding:12px 16px; overflow-x:auto; }
     .hero { height:auto; min-height:0; padding-top:64px; display:flex; flex-direction:column; }

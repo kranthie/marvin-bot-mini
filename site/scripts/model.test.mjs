@@ -11,6 +11,24 @@ const payload = readFileSync(new URL('../public/guide/model/marvin_model.js', im
 const model = JSON.parse(payload.split('window.MARVIN_MODEL=')[1].trim().slice(0, -1));
 const buffer = decodeBin(model);
 
+test('nearby disconnected surfaces keep their own normals, even below the crease angle', () => {
+  // Two 3 mm triangles, one flat and one inclined by atan(1/3). The gap
+  // between them rules out smoothing even though their normals are similar.
+  const data = new Uint16Array([
+    0, 0, 0,     65535, 0, 0,     0, 65535, 0,
+    0, 0, 21845, 65535, 0, 21845, 0, 65535, 43690,
+    0, 1, 2, 3, 4, 5,
+  ]);
+  const part = {kind:'mesh', lo:[0, 0, 0], span:[0.003, 0.003, 0.003], v:[0, 6], i:[36, 6, 2]};
+  const {position, normal} = partGeometry(part, data.buffer).attributes;
+  assert.equal(position.getZ(5), Math.fround(0.002));
+  const flat = new Vector3(0, 0, 1), inclined = new Vector3(0, -1, 3).normalize();
+  for (let i = 0; i < 6; i++) {
+    const n = new Vector3().fromBufferAttribute(normal, i);
+    assert.ok(n.distanceTo(i < 3 ? flat : inclined) < 1e-6);
+  }
+});
+
 test('wiring filters share the fitted routes and stay attached through a pose change', () => {
   const links = Object.fromEntries([model.root, ...model.joints.map(j => j.child)].map(n => [n, new Group()]));
   for (const joint of model.joints) {

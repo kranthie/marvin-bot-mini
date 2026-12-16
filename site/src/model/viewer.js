@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { assembly as ASM, coupledMinimum } from './design.js';
+import { activeLayers, parseViewerLink, skillTime, updateSupportOutline } from './viewer-state.js';
+import { clap } from '../scripts/marvin-gestures.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createWiring, wireTypes } from '../scripts/marvin-wiring.js';
 import { codeColour, decodeBin, partGeometry as buildGeometry, partMaterial, renderOnDemand, setOpacity, setupLighting } from '../scripts/marvin-render.js';
@@ -30,6 +32,7 @@ const AB = decodeBin(M);
 
 // ---------- three.js scene (Z up, metres, like the URDF)
 const host = $('viewer');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({antialias:true}); }
 catch (e) {
@@ -41,7 +44,25 @@ host.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#0c1015');
 const camera = new THREE.PerspectiveCamera(32, 1, 0.02, 50); camera.up.set(0, 0, 1);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 0, 0.30); controls.enableDamping = true;
+controls.target.set(0, 0, 0.30); controls.enableDamping = !reduced.matches;
+controls.minDistance = 0.08;
+controls.maxDistance = 4;
+renderer.domElement.tabIndex = 0;
+renderer.domElement.setAttribute('aria-label', 'Interactive 3-D model of Marvin Bot Mini');
+renderer.domElement.setAttribute('aria-describedby', 'viewer-help');
+renderer.domElement.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  switch (e.key) {
+    case 'ArrowLeft': controls.rotateLeft(0.15); break;
+    case 'ArrowRight': controls.rotateLeft(-0.15); break;
+    case 'ArrowUp': controls.rotateUp(0.15); break;
+    case 'ArrowDown': controls.rotateUp(-0.15); break;
+    case '+': case '=': controls.dollyIn(0.85); break;
+    case '-': controls.dollyOut(0.85); break;
+    default: return;
+  }
+  e.preventDefault();
+});
 setupLighting(renderer, scene);
 const grid = new THREE.GridHelper(2, 20, 0x2a3340, 0x1b222b); grid.rotation.x = Math.PI / 2; scene.add(grid);
 const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 48), new THREE.MeshStandardMaterial({color:0x10151b, roughness:1})); floor.position.z = -0.001; floor.receiveShadow = true; scene.add(floor);
@@ -49,7 +70,7 @@ function resize() { const w = host.clientWidth, h = host.clientHeight; renderer.
 function view(dir) {
   const t = controls.target, d = 1.3;
   const v = {front:[1,0,0.12], side:[0,1,0.12], back:[-1,0,0.12], rear:[-0.8,-0.75,0.3], iso:[0.8,-0.75,0.35]}[dir];
-  if (!v) return;
+  if (!Array.isArray(v)) return;
   t.set(0, 0, 0.30);
   camera.position.set(t.x + v[0]*d, t.y + v[1]*d, t.z + v[2]*d); controls.update();
 }
@@ -109,11 +130,12 @@ comBall.renderOrder = 10; scene.add(comBall);
 const comLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineDashedMaterial({color:0xffb454, dashSize:0.01, gapSize:0.008, depthTest:false}));
 comLine.renderOrder = 10; scene.add(comLine);
 const supportLine = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({color:0x4cc38a})); scene.add(supportLine);
+supportLine.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3));
 const stair = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.05), new THREE.MeshStandardMaterial({color:0x3a4656, roughness:0.9})); stair.visible = false; scene.add(stair);
 
 // ---------- state
 const DEF = {tab:'layers', colour:'real', xray:0, explode:0, axes:false, com:true, focus:[], show:Object.fromEntries(Object.keys(CATS).map(c => [c, true])),
-             step:0, skill:'stand', speed:1, playing:true, motorcol:'both', couple:true};
+             step:0, skill:'stand', speed:1, playing:!reduced.matches, motorcol:'both', couple:true};
 const state = {...structuredClone(DEF), wire:'all'};
 let selected = null;
 
@@ -235,11 +257,8 @@ const SKILLS = {
     const up = seg(t, 0, 1) * (1 - seg(t, 5, 6)), w = 30 * Math.sin(2 * Math.PI * 1.4 * t) * up;
     return {pel:[0, 0, PELVIS_Z, 0, 0, 0], q:{...restArms(), ...arms(20 * up, 8 + 95 * up, -20 * up, 20 + 70 * up + w, 'right'), neck_yaw:-20 * up, waist_yaw:-8 * up}};
   }},
-  clap:{label:'Clap', T:4, about:'Both arms forward with the shoulders rolled inwards below 0°.', fn:t => {
-    const up = seg(t, 0, 0.8) * (1 - seg(t, 3.3, 4)), c = (1 - Math.cos(2 * Math.PI * 2.5 * t)) / 2 * up;
-    const pitch = 85 * up, roll = -14 * c * up + 6 * (1 - up);
-    return {pel:[0, 0, PELVIS_Z, 0, 0, 0], q:{...arms(pitch, roll, 25 * up, 25 + 20 * up, 'left'), ...arms(pitch, roll, 25 * up, 25 + 20 * up, 'right'), neck_pitch:15 * up}};
-  }},
+  clap:{label:'Clap', T:5, about:'Three claps. The pincers stop just short of contact.',
+    fn:t => ({pel:[0, 0, PELVIS_Z, 0, 0, 0], q:clap(t, M).q})},
   pick:{label:'Reach low', T:6, about:'Squat and reach both hands forward and down towards the floor, as for picking up a box.', fn:t => {
     const s = seg(t, 0, 2) * (1 - seg(t, 4, 6));
     return {pel:[-0.11 * K * s, 0, PELVIS_Z - 0.25 * K * s, 0, 32 * s * D2R, 0], q:{...arms(55 * s, 10, 0, 15, 'left'), ...arms(55 * s, 10, 0, 15, 'right'), neck_pitch:20 * s}};
@@ -297,23 +316,26 @@ function statics(contacts) {
 function moduleVisible(p) { if (state.tab !== 'assembly') return true; return ASM[state.step].show.includes(p.module); }
 function loadColour(f) { return f < 0.7 ? new THREE.Color('#4cc38a') : f < 1 ? new THREE.Color('#ffb454') : new THREE.Color('#ff6b6b'); }
 let lastStat = null;
+function hasPhysicalPose() {
+  return state.tab !== 'assembly' && !activeLayers(state).explode;
+}
 function applyLook() {
+  const layers = activeLayers(state);
   const skillLoads = state.tab === 'skills' && state.motorcol !== 'off' && lastStat;
   for (const m of meshes) {
     const p = m.userData.p, mat = m.material;
-    m.visible = state.tab === 'assembly' ? moduleVisible(p) : state.show[p.cat];
-    if (state.tab === 'skills' && p.cat === 'cover') m.visible = state.show.cover;
-    if (p.whiteFaces && mat.vertexColors !== (state.colour === 'real')) {
-      mat.vertexColors = state.colour === 'real';
+    m.visible = layers.show ? layers.show[p.cat] : moduleVisible(p);
+    if (p.whiteFaces && mat.vertexColors !== (layers.colour === 'real')) {
+      mat.vertexColors = layers.colour === 'real';
       mat.needsUpdate = true;
     }
     let col = m.userData.real.clone();
-    if (state.colour === 'cat') col = new THREE.Color(p.cat === 'actuator' ? m.userData.code : CATS[p.cat].col);
-    if (state.colour === 'module') col = new THREE.Color(MODS[p.module].col);
+    if (layers.colour === 'cat') col = new THREE.Color(p.cat === 'actuator' ? m.userData.code : CATS[p.cat].col);
+    if (layers.colour === 'module') col = new THREE.Color(MODS[p.module].col);
     let op = 1, emis = 0x000000;
-    const focus = state.focus.length ? state.focus.includes(p.cat) : false;
-    if (state.xray > 0 && state.focus.length && !focus) op = Math.max(0.04, 1 - state.xray * 0.97);
-    if (focus && state.xray > 0) emis = 0x3a2a08;
+    const focus = layers.focus.length ? layers.focus.includes(p.cat) : false;
+    if (layers.xray > 0 && layers.focus.length && !focus) op = Math.max(0.04, 1 - layers.xray * 0.97);
+    if (focus && layers.xray > 0) emis = 0x3a2a08;
     if (state.tab === 'assembly') { const st = ASM[state.step]; if (st.hi.includes(p.module)) emis = 0x40300a; }
     if (skillLoads) {
       if (p.cat === 'actuator') {
@@ -333,17 +355,19 @@ function applyLook() {
     if (selected === m) emis = 0x1d4f7a;
     mat.color.copy(col); setOpacity(mat, op); mat.emissive.setHex(emis);
   }
-  const wiringFocus = state.focus.includes('wiring') && state.xray > 0;
+  const wiringFocus = layers.focus.includes('wiring') && layers.xray > 0;
   const installing = state.tab === 'assembly' && !ASM[state.step].show.includes('arm');
-  const fade = state.xray && state.focus.length && !wiringFocus;
+  const fade = layers.xray && layers.focus.length && !wiringFocus;
   wiring.show({
     visible: state.show.wiring && !installing, kind: state.wire, selected,
     highlight: wiringFocus || state.wire !== 'all',
-    opacity: skillLoads ? 0.15 : fade ? Math.max(0.04, 1 - state.xray * 0.97) : 1,
+    opacity: skillLoads ? 0.15 : fade ? Math.max(0.04, 1 - layers.xray * 0.97) : 1,
   });
   if (selected && !selected.visible) { selected = null; showInfo(); }
-  for (const a of axisArrows) a.visible = state.axes;
-  comBall.visible = comLine.visible = supportLine.visible = state.com && meshes.some(m => m.visible);
+  const partsVisible = meshes.some(m => m.visible);
+  for (const a of axisArrows) a.visible = state.axes && partsVisible;
+  comBall.visible = comLine.visible = state.com && partsVisible && hasPhysicalPose();
+  supportLine.visible = comBall.visible && lastStat?.hull.length > 2;
 }
 function updateWireControls() {
   const installing = state.tab === 'assembly' && !ASM[state.step].show.includes('arm');
@@ -361,7 +385,7 @@ function loadFrac(p) { return (lastStat.tau[p.joint] || 0) / rating(p.joint).rat
 // ---------- assembly steps
 let asmT0 = 0;
 function asmOffsets(now) {
-  const s = ASM[state.step], k = 1 - ease((now - asmT0) / 1400), a = s.anim;
+  const s = ASM[state.step], k = 1 - ease((now - asmT0) / stepDuration), a = s.anim;
   for (const n of JN) J[n].lift.set(0, 0, 0);
   for (const sd of ['left', 'right']) {
     if (a.legs) J[`${sd}_hip_roll`].lift.set(0, 0, -0.1 * k);
@@ -378,39 +402,80 @@ function asmOffsets(now) {
     if (a.covers && m.userData.p.cat === 'cover') { const d = m.userData.home.clone(); m.position.addScaledVector(d.lengthSq() > 1e-6 ? d.normalize() : d, 0.05 * k); }
   }
 }
-function placeJoints() { for (const n of JN) { const j = J[n]; j.frame.position.copy(j.home).multiplyScalar(1 + state.explode * 0.9).add(j.lift); } }
+function placeJoints(explode = activeLayers(state).explode) {
+  const scale = 1 + explode * 0.9;
+  for (const n of JN) { const j = J[n]; j.frame.position.copy(j.home).multiplyScalar(scale).add(j.lift); }
+}
 
 // ---------- UI: tabs
-document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+const tabs = [...document.querySelectorAll('[data-tab]')];
+tabs.forEach((button, index) => {
+  button.addEventListener('click', () => setTab(button.dataset.tab));
+  button.addEventListener('keydown', e => {
+    const next = {ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1}[e.key];
+    if (!Number.isInteger(next)) return;
+    e.preventDefault();
+    const tab = tabs[(next + tabs.length) % tabs.length];
+    tab.focus();
+    setTab(tab.dataset.tab);
+  });
+});
 function setTab(t) {
-  state.tab = t; document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-  document.querySelectorAll('.tabpane').forEach(p => p.classList.toggle('on', p.id === 'tab-' + t));
-  for (const n of JN) J[n].lift.set(0, 0, 0); for (const m of meshes) m.position.copy(m.userData.home);
-  stair.visible = false; grid.position.x = 0;
-  if (t === 'layers' || t === 'joints') { if (t === 'layers') { zeroAll(); applyDeg(stanceMap()); } placePelvis(0, 0, PELVIS_Z); syncSliders(); }
-  if (t === 'assembly') { zeroAll(); applyDeg(stanceMap()); placePelvis(0, 0, PELVIS_Z); setStep(state.step); }
-  if (t === 'skills') { setSkill(state.skill); }
-  if (t !== 'skills') $('loadwrap').innerHTML = '';
-  if (t === 'joints') updateStatics([]);
-  else if (t !== 'skills') updateStatics(['left', 'right']);
+  state.tab = t;
+  for (const button of tabs) {
+    const on = button.dataset.tab === t;
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-selected', String(on));
+    button.tabIndex = on ? 0 : -1;
+    $('tab-' + button.dataset.tab).classList.toggle('on', on);
+  }
+  for (const n of JN) J[n].lift.set(0, 0, 0);
+  for (const m of meshes) m.position.copy(m.userData.home);
+  for (const key in toeOnly) delete toeOnly[key];
+  // Recompute statics for the assembled pose before restoring an exploded view.
+  placeJoints(0);
+  stair.visible = false;
+  grid.position.x = 0;
+  if (t === 'skills') return setSkill(state.skill);
+  if (t !== 'joints') { zeroAll(); applyDeg(stanceMap()); }
+  placePelvis(0, 0, PELVIS_Z);
+  syncSliders();
+  updateStatics(t === 'joints' ? [] : ['left', 'right']);
+  if (t === 'assembly') return setStep(state.step);
   updateAll();
 }
 
-// layers list
-function renderCats() {
-  $('cats').innerHTML = Object.entries(CATS).map(([c, v]) => {
-    const n = c === 'wiring' ? wiring.meshes.length : M.parts.filter(p => p.cat === c).length, kg = catMass(c);
-    return `<div class="catrow ${state.focus.includes(c) ? 'focus' : ''}" data-c="${c}"><input type="checkbox" ${state.show[c] ? 'checked' : ''} aria-label="Show ${v.label}"><i style="background:${v.col}"></i><span>${v.label}</span><span class="m">${kg ? kg.toFixed(2) + ' kg' : n}</span></div>`;
-  }).join('');
-  $('cats').querySelectorAll('.catrow').forEach(r => {
-    const c = r.dataset.c;
-    r.querySelector('input').addEventListener('click', e => {
-      e.stopPropagation();
-      if (c === 'wiring') setWireFilter(e.target.checked ? 'all' : 'off');
-      else { state.show[c] = e.target.checked; updateAll(); }
-    });
-    r.addEventListener('click', () => { const i = state.focus.indexOf(c); i < 0 ? state.focus.push(c) : state.focus.splice(i, 1); if (state.focus.length && state.xray === 0) setVal('xray', 0.85); renderCats(); updateAll(); });
+// Keep these buttons mounted so a layer change preserves keyboard focus.
+const categories = $('cats');
+for (const [c, v] of Object.entries(CATS)) {
+  const count = c === 'wiring' ? wiring.meshes.length : M.parts.filter(p => p.cat === c).length;
+  const kg = catMass(c), row = document.createElement('div');
+  row.className = 'catrow';
+  row.dataset.c = c;
+  row.innerHTML = `<input type="checkbox" aria-label="Show ${v.label}"><button aria-label="X-ray ${v.label}"><i style="background:${v.col}"></i><span>${v.label}</span><span class="m">${kg ? kg.toFixed(2) + ' kg' : count}</span></button>`;
+  row.querySelector('input').addEventListener('change', e => {
+    if (c === 'wiring') return setWireFilter(e.target.checked ? 'all' : 'off');
+    state.show[c] = e.target.checked;
+    if (!state.show[c]) state.focus = state.focus.filter(x => x !== c);
+    updateAll();
   });
+  row.querySelector('button').addEventListener('click', () => {
+    state.show[c] = true;
+    const i = state.focus.indexOf(c);
+    if (i < 0) state.focus.push(c);
+    else state.focus.splice(i, 1);
+    if (state.focus.length && state.xray === 0) setVal('xray', 0.85);
+    updateAll();
+  });
+  categories.appendChild(row);
+}
+function renderCats() {
+  for (const row of categories.children) {
+    const key = row.dataset.c, focus = state.focus.includes(key);
+    row.classList.toggle('focus', focus);
+    row.querySelector('input').checked = state.show[key];
+    row.querySelector('button').setAttribute('aria-pressed', String(focus));
+  }
 }
 const VIEWS = {
   bare:{show:{cover:false}, focus:[], xray:0, colour:'real'},
@@ -431,11 +496,11 @@ function setView(name) {
 }
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
   setView(b.dataset.view);
-  renderCats(); updateAll();
+  updateAll();
 }));
 function setWireFilter(kind) {
   if (kind === 'off') {
-    if (!meshes.some(m => m.visible)) setView('bare');
+    if (!Object.keys(CATS).some(c => c !== 'wiring' && state.show[c])) setView('bare');
     state.focus = state.focus.filter(c => c !== 'wiring');
     if (!state.focus.length) setVal('xray', 0);
   } else if (state.tab === 'layers' && kind !== 'all' && !state.focus.includes('wiring')) {
@@ -443,7 +508,7 @@ function setWireFilter(kind) {
   }
   state.show.wiring = kind !== 'off';
   state.wire = state.show.wiring ? kind : 'all';
-  renderCats(); updateAll();
+  updateAll();
 }
 wireFilter.addEventListener('change', () => setWireFilter(wireFilter.value));
 function setVal(id, v) { state[id] = v; $(id).value = v; const o = $('o_' + id); if (o) o.textContent = fmt[id] ? fmt[id](v) : v; }
@@ -456,27 +521,65 @@ $('motorcol').addEventListener('change', e => { state.motorcol = e.target.value;
 ['Front', 'Side', 'Back', 'Rear', 'Iso'].forEach(v => $('v' + v).addEventListener('click', () => view(v.toLowerCase())));
 
 // assembly list
-$('steps').innerHTML = ASM.map((s, i) => `<li data-i="${i}"><b>${i + 1}.</b> ${s.t}<div class="hint" style="color:var(--muted);font-size:12px">${s.d}</div></li>`).join('');
-$('steps').querySelectorAll('li').forEach(li => li.addEventListener('click', () => setStep(+li.dataset.i)));
-function setStep(i) { state.step = Math.max(0, Math.min(ASM.length - 1, i)); asmT0 = performance.now(); $('steps').querySelectorAll('li').forEach((li, k) => li.classList.toggle('on', k === state.step)); updateAll(); }
-$('asmPrev').addEventListener('click', () => setStep(state.step - 1)); $('asmNext').addEventListener('click', () => setStep(state.step + 1)); $('asmReplay').addEventListener('click', () => setStep(state.step));
+$('steps').innerHTML = ASM.map((s, i) => `<li><button data-i="${i}"><b>${i + 1}.</b> ${s.t}<span class="hint">${s.d}</span></button></li>`).join('');
+const stepButtons = $('steps').querySelectorAll('button');
+stepButtons.forEach((b, i) => b.addEventListener('click', () => setStep(i)));
+const stepDuration = 1400;
+function setStep(i, replay = false) {
+  state.step = Math.max(0, Math.min(ASM.length - 1, i));
+  asmT0 = performance.now() - (reduced.matches && !replay ? stepDuration : 0);
+  stepButtons.forEach((b, k) => b.setAttribute('aria-current', k === state.step ? 'step' : 'false'));
+  $('asmPrev').disabled = state.step === 0;
+  $('asmNext').disabled = state.step === ASM.length - 1;
+  updateAll();
+}
+$('asmPrev').addEventListener('click', () => setStep(state.step - 1));
+$('asmNext').addEventListener('click', () => setStep(state.step + 1));
+$('asmReplay').addEventListener('click', () => setStep(state.step, true));
 
 // skills list
 $('skills').innerHTML = Object.entries(SKILLS).map(([k, s]) => `<button data-skill="${k}">${s.label}</button>`).join('');
 $('skills').querySelectorAll('button').forEach(b => b.addEventListener('click', () => setSkill(b.dataset.skill)));
 let simT = 0, peaks = {}, prevQ = {}, worstFlag = '';
 function setSkill(k) {
-  state.skill = k; simT = 0; peaks = {}; prevQ = {}; worstFlag = '';
-  $('skills').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.skill === k));
-  zeroAll(); applyDeg(stanceMap()); placePelvis(0, 0, PELVIS_Z); scene.updateMatrixWorld(true);
-  stair.visible = !!SKILLS[k].stair; if (stair.visible) stair.position.set(STAIR.x + 0.15, 0, STAIR.h / 2);
+  state.skill = k;
+  simT = state.playing ? 0 : SKILLS[k].T / 2;
+  peaks = {}; prevQ = {}; worstFlag = '';
+  $('skills').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.skill === k)));
+  zeroAll(); applyDeg(stanceMap()); placePelvis(0, 0, PELVIS_Z);
+  grid.position.x = 0;
+  stair.visible = !!SKILLS[k].stair;
+  if (stair.visible) stair.position.set(STAIR.x + 0.15, 0, STAIR.h / 2);
+  runSkill(0);
   updateAll();
 }
-$('playbtn').addEventListener('click', () => { state.playing = !state.playing; $('playbtn').textContent = state.playing ? '❚❚' : '▶'; loop.request(); });
-$('time').addEventListener('input', e => { state.playing = false; $('playbtn').textContent = '▶'; simT = parseFloat(e.target.value) * SKILLS[state.skill].T; loop.request(); });
+function setPlaying(active) {
+  state.playing = active;
+  $('playbtn').textContent = active ? '❚❚' : '▶';
+  $('playbtn').setAttribute('aria-label', active ? 'Pause movement' : 'Play movement');
+  loop.request();
+}
+$('playbtn').addEventListener('click', () => setPlaying(!state.playing));
+$('time').addEventListener('input', e => {
+  simT = parseFloat(e.target.value) * SKILLS[state.skill].T;
+  setPlaying(false);
+  // On narrow screens the timeline can be visible while the canvas is offscreen.
+  runSkill(0);
+  updateAll();
+});
+reduced.addEventListener('change', () => {
+  controls.enableDamping = !reduced.matches;
+  if (reduced.matches) {
+    asmT0 = performance.now() - stepDuration;
+    setPlaying(false);
+  }
+});
 
 function runSkill(dt) {
-  const S = SKILLS[state.skill]; simT = (simT + dt * state.speed) % S.T;
+  const S = SKILLS[state.skill];
+  const previousTime = simT;
+  simT = skillTime(simT, dt * state.speed, S.T);
+  if (simT < previousTime) prevQ = {};
   const P = S.fn(simT);
   placePelvis(P.pel[0], P.pel[1], P.pel[2], P.pel[3], P.pel[4], P.pel[5]);
   for (const n of JN) if (!/hip|knee|ankle/.test(n)) setQ(n, 0);
@@ -498,7 +601,7 @@ function runSkill(dt) {
   if (S.walk) grid.position.x = -((simT * P.v) % 0.1);
   const st = updateStatics(contacts);
   const dtq = Math.max(dt * state.speed, 1e-3);
-  for (const n of JN) { const r = rating(n), sp = prevQ[n] === undefined || dt === 0 ? (J[n].speed || 0) : Math.abs(J[n].q - prevQ[n]) / dtq;
+  for (const n of JN) { const sp = prevQ[n] === undefined || dt === 0 ? 0 : Math.abs(J[n].q - prevQ[n]) / dtq;
     const pk = peaks[n] ||= {tau:0, sp:0}; pk.tau = Math.max(pk.tau, st.tau[n]); pk.sp = Math.max(pk.sp, sp); J[n].speed = sp; prevQ[n] = J[n].q; }
   worstFlag = maxErr > 0.01 ? `A foot target was out of reach by ${(maxErr * 100).toFixed(1)} cm (a joint hit its limit).` : '';
   $('time').value = simT / S.T; $('o_time').textContent = simT.toFixed(1) + ' s';
@@ -536,38 +639,42 @@ $('couple').addEventListener('change', e => { state.couple = e.target.checked; s
 const JPRE = {
   jStance:() => { zeroAll(); applyDeg(stanceMap()); }, jZero:() => zeroAll(),
   jArms:() => { zeroAll(); applyDeg(stanceMap()); applyDeg({left_shoulder_pitch:90, right_shoulder_pitch:90, left_shoulder_roll:-10, right_shoulder_roll:-10, left_elbow:10, right_elbow:10}); },
-  jClap:() => { zeroAll(); applyDeg(stanceMap()); applyDeg({left_shoulder_pitch:90, right_shoulder_pitch:90, left_shoulder_roll:-15, right_shoulder_roll:-15, left_shoulder_yaw:30, right_shoulder_yaw:30, left_elbow:40, right_elbow:40}); }};
+  jClap:() => { zeroAll(); applyDeg(stanceMap()); applyDeg(clap(2.5, M).q); }};
 for (const [id, f] of Object.entries(JPRE)) $(id).addEventListener('click', () => { f(); state.jpreset = id; placePelvis(0, 0, PELVIS_Z); syncSliders(); updateStatics([]); updateAll(); });
 
 // ---------- statics readouts
 function updateStatics(contacts) {
   const st = statics(contacts); lastStat = st;
   comBall.position.copy(st.C); comLine.geometry.setFromPoints([st.C, new THREE.Vector3(st.C.x, st.C.y, 0.002)]); comLine.computeLineDistances();
-  supportLine.geometry.setFromPoints(st.hull.map(([x, y]) => new THREE.Vector3(x, y, 0.003 + (state.tab === 'skills' && SKILLS[state.skill].stair && x > STAIR.x ? STAIR.h : 0))));
-  supportLine.visible = state.com && st.hull.length > 2;
+  updateSupportOutline(supportLine.geometry, st.hull, state.tab === 'skills' && SKILLS[state.skill].stair ? STAIR : null);
+  supportLine.visible = comBall.visible && st.hull.length > 2;
   return st;
 }
 function loadRows() {
   if (!lastStat) return [];
   return JN.map(n => { const r = rating(n), t = lastStat.tau[n]; return {n, t, r, f:t / r.rated, pk:(peaks[n] || {}).tau || t, sp:J[n].speed || 0}; }).sort((a, b) => b.f - a.f);
 }
+$('allrows').addEventListener('click', () => { state.allRows = !state.allRows; renderLoads(); });
 function renderLoads() {
+  $('loadpanel').hidden = state.tab !== 'skills' && state.tab !== 'joints';
+  if ($('loadpanel').hidden) return;
   const rows = loadRows();
-  if (state.tab === 'skills' || state.tab === 'joints') {
-    $('loadwrap').innerHTML = `<table class="loadtab"><tr><th>Joint</th><th>Motor</th><th class="num">Angle</th><th class="num">Torque now</th><th>vs rated (line = rated)</th><th class="num">Peak in loop</th><th class="num">Speed</th></tr>` +
+  $('allrows').textContent = state.allRows ? 'Show the top 10' : `Show all ${rows.length} joints`;
+  $('allrows').setAttribute('aria-expanded', String(!!state.allRows));
+  $('loadrows').innerHTML =
       rows.slice(0, state.allRows ? rows.length : 10).map(o => {
         const w = Math.min(100, o.f * 50), c = o.f < 0.7 ? 'var(--good)' : o.f < 1 ? 'var(--warn)' : 'var(--bad)';
         const spPct = o.r.speed ? ` (${Math.round(o.sp / o.r.speed * 100)}%)` : '';
         return `<tr><td>${o.n.replace(/_/g, ' ')}</td><td>${o.r.model}</td><td class="num">${(J[o.n].q * R2D).toFixed(0)}°</td><td class="num">${o.t.toFixed(1)} N·m</td><td><div class="bar"><i style="width:${w}%;background:${c}"></i><s></s></div></td><td class="num">${state.tab === 'skills' ? o.pk.toFixed(1) + ' N·m' : '–'}</td><td class="num">${state.tab === 'skills' ? o.sp.toFixed(1) + ' rad/s' + spPct : '–'}</td></tr>`;
-      }).join('') + `</table><button id="allrows">${state.allRows ? 'Show the top 10' : `Show all ${rows.length} joints`}</button> <span style="font-size:12px;color:var(--muted)">Bar: torque as a share of the servo's rated torque; the white line is 100%, the bar's end 200%. Speed in brackets is relative to the modeled joint speed limit.</span>`;
-    $('allrows').addEventListener('click', () => { state.allRows = !state.allRows; renderLoads(); });
-  }
+      }).join('');
 }
 function setRO(id, v, cls) { const e = $(id); e.querySelector('.v').textContent = v; e.className = 'ro' + (cls ? ' ' + cls : ''); }
 function readouts() {
-  const shown = meshes.filter(m => m.visible);
+  const shown = meshes.filter(m => m.visible), layers = activeLayers(state);
   setRO('r_mass', `${shown.length} parts`);
-  if (lastStat) {
+  if (!hasPhysicalPose()) {
+    for (const id of ['r_com', 'r_support', 'r_worst']) setRO(id, '–');
+  } else if (lastStat) {
     setRO('r_com', `${lastStat.C.z.toFixed(3)} m`);
     if (state.tab === 'joints') setRO('r_support', 'on gantry');
     else setRO('r_support', lastStat.stable === null ? '–' : lastStat.stable ? 'CoM over feet' : 'would tip', lastStat.stable ? 'ok' : 'bad');
@@ -576,7 +683,7 @@ function readouts() {
     else setRO('r_worst', 'see Skills');
   }
   $('legend').innerHTML = state.tab === 'skills' && state.motorcol !== 'off' ? (state.motorcol === 'move' ? '<span><i style="background:#2c333d"></i>motor holding still</span><span><i style="background:#4fb3ff"></i>motor turning (brighter = faster)</span>' : '<span><i style="background:#4cc38a"></i>motor below 70% of rated</span><span><i style="background:#ffb454"></i>70–100%</span><span><i style="background:#ff6b6b"></i>above rated</span>' + (state.motorcol === 'both' ? '<span>dark = holding still, glowing = turning</span>' : '')) + '<span><i style="background:#ffb454;border-radius:50%"></i>centre of mass</span><span><i style="background:#4cc38a"></i>outline of the feet on the ground</span>'
-    : (state.colour === 'module' ? Object.values(MODS) : state.colour === 'cat' ? layerLegend : []).map(v => `<span><i style="background:${v.col}"></i>${v.label}</span>`).join('');
+    : (layers.colour === 'module' ? Object.values(MODS) : layers.colour === 'cat' ? layerLegend : []).map(v => `<span><i style="background:${v.col}"></i>${v.label}</span>`).join('');
   const sf = $('skillflag');
   if (state.tab === 'skills') {
     const S = SKILLS[state.skill];
@@ -586,28 +693,70 @@ function readouts() {
 }
 
 // ---------- picking
-const ray = new THREE.Raycaster(); let downAt = null;
-renderer.domElement.addEventListener('pointerdown', e => downAt = [e.clientX, e.clientY]);
+const items = [...meshes, ...wiring.meshes];
+const inspector = $('inspect-part');
+const groups = {};
+for (const [i, m] of items.entries()) {
+  const {p, route} = m.userData;
+  const category = p?.cat ?? 'wiring';
+  if (!groups[category]) {
+    const group = document.createElement('optgroup');
+    group.label = CATS[category].label;
+    inspector.appendChild(group);
+    groups[category] = group;
+  }
+  let name = route ? route.name : p.name.replaceAll('_', ' ');
+  if (p?.joint) name += ' · ' + p.joint.replaceAll('_', ' ');
+  if (p?.component === 'eye_bolts') name += p.xyz[1] > 0 ? ' · left' : ' · right';
+  const option = new Option(name, String(i));
+  groups[category].appendChild(option);
+  m.userData.option = option;
+}
+function updateInspector() {
+  for (const m of items) m.userData.option.disabled = m.userData.option.hidden = !m.visible;
+  for (const group of Object.values(groups)) group.hidden = !group.querySelector('option:not([hidden])');
+  inspector.value = selected?.userData.option.value ?? '';
+}
+function selectItem(item) {
+  selected = item;
+  showInfo();
+  updateAll();
+}
+inspector.addEventListener('change', () => selectItem(items[inspector.value] ?? null));
+const ray = new THREE.Raycaster();
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', e => {
+  downAt = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY] : null;
+});
+renderer.domElement.addEventListener('pointercancel', () => { downAt = null; });
 renderer.domElement.addEventListener('pointerup', e => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  downAt = null;
   const r = renderer.domElement.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
-  const hit = ray.intersectObjects([...meshes, ...wiring.meshes].filter(m => m.visible && m.material.opacity > 0.3), false)[0];
-  selected = hit ? hit.object : null; showInfo(); updateAll();
+  const hit = ray.intersectObjects(items.filter(m => m.visible && m.material.opacity > 0.3), false)[0];
+  selectItem(hit?.object ?? null);
+});
+$('vinfo').addEventListener('click', e => {
+  if (e.target.closest('button')) {
+    selectItem(null);
+    inspector.focus({preventScroll:true});
+  }
 });
 function showInfo() {
-  const box = $('vinfo'); if (!selected) { box.hidden = true; return; }
+  const box = $('vinfo');
+  box.hidden = !selected;
+  if (!selected) return;
+  const closeButton = '<button class="x" aria-label="Close details">✕</button>';
   if (selected.userData.route) {
     const {name, kind, points} = selected.userData.route;
     const links = [...new Set(points.map(p => p.link.replace(/_link$/, '').replace(/_/g, ' ')))];
-    box.innerHTML = '<button class="x" aria-label="Close details">✕</button><b></b><span></span>';
+    box.innerHTML = closeButton + '<b></b><span></span>';
     box.querySelector('b').textContent = name;
     box.querySelector('span').textContent = wireTypes[kind].label + ' · ' + links.join(' → ');
-    box.querySelector('button').onclick = () => { selected = null; showInfo(); updateAll(); };
-    box.hidden = false;
     return;
   }
-  const p = selected.userData.p; let html = `<span class="x" id="vx">✕</span><b>${p.name.replace(/_/g, ' ')}</b>${CATS[p.cat].label} · module: ${MODS[p.module].label}<br>`;
+  const p = selected.userData.p; let html = closeButton + `<b>${p.name.replace(/_/g, ' ')}</b>${CATS[p.cat].label} · module: ${MODS[p.module].label}<br>`;
   if (p.cat === 'actuator') {
     const a = M.actuators[p.model], jn = p.joint;
     html += `Drives <b style="display:inline">${jn.replace(/_/g, ' ')}</b>.<br>`;
@@ -620,7 +769,7 @@ function showInfo() {
     html += `Rides on: ${p.link.replace(/_/g, ' ')}`;
     if (p.kind === 'box') html += '<br>Shown as a simplified outline.';
   }
-  box.innerHTML = html; box.hidden = false; $('vx').addEventListener('click', () => { selected = null; showInfo(); updateAll(); });
+  box.innerHTML = html;
 }
 
 // ---------- decision note
@@ -638,18 +787,46 @@ function updateNote() {
   if ((state.tab === 'skills' || state.tab === 'joints') && lastStat) {
     const rows = JN.map(n => ({n, pk:state.tab === 'skills' ? (peaks[n] || {}).tau || 0 : lastStat.tau[n], r:rating(n)})).map(o => ({...o, f:o.pk / o.r.rated})).sort((a, b) => b.f - a.f).slice(0, 3);
     const what = state.tab === 'skills' ? `playing the scripted "${SKILLS[state.skill].label}" skill` : 'posing the robot by hand on the gantry';
-    parts.push(`${what}; the highest quasi-static loads ${state.tab === 'skills' ? 'over the loop' : 'in this pose'} were ` + rows.map(o => `${o.n.replace(/_/g, ' ')} ${o.pk.toFixed(1)} N·m (${Math.round(o.f * 100)}% of its ${o.r.model}'s continuous rating)`).join(', '));
+    parts.push(`${what}; the highest quasi-static loads ${state.tab === 'skills' ? 'observed so far' : 'in this pose'} were ` + rows.map(o => `${o.n.replace(/_/g, ' ')} ${o.pk.toFixed(1)} N·m (${Math.round(o.f * 100)}% of its ${o.r.model}'s continuous rating)`).join(', '));
   }
-  $('note').textContent = parts.length
+  const text = parts.length
     ? `In the Marvin Bot Mini 3-D page (the 0.62 m open servo humanoid, ${MASS.toFixed(2)} kg with covers, model generated from its code-CAD) I was ${parts.join('; ')}. These loads are quasi-static estimates (gravity only, no accelerations or impacts). Questions I want to explore next: which of these joints needs more margin, and what would moving mass or changing a servo do to it?`
     : 'Change something in the playground to build a note.';
+  if ($('note').textContent !== text) {
+    $('note').textContent = text;
+    $('copy-status').textContent = '';
+  }
 }
-$('copy').addEventListener('click', () => navigator.clipboard.writeText($('note').textContent).then(() => { $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy', 1200); }));
+$('copy').addEventListener('click', async () => {
+  const note = $('note');
+  try {
+    await navigator.clipboard.writeText(note.textContent);
+    $('copy-status').textContent = 'Note copied.';
+  } catch {
+    if (state.tab === 'skills') {
+      setPlaying(false);
+      updateNote();
+    }
+    note.focus();
+    window.getSelection()?.selectAllChildren(note);
+    $('copy-status').textContent = 'Clipboard access is unavailable. Copy the selected note with Ctrl+C, ⌘C or the Copy menu.';
+  }
+});
 
 // ---------- main loop
 let lastUI = 0;
 const loop = renderOnDemand(host, controls, resize, frame);
-function updateAll() { placeJoints(); applyLook(); updateWireControls(); readouts(); renderLoads(); updateNote(); loop.request(); }
+function updateAll() {
+  placeJoints();
+  applyLook();
+  renderCats();
+  updateWireControls();
+  updateInspector();
+  readouts();
+  renderLoads();
+  updateNote();
+  loop.request();
+}
 function frame(now, dt) {
   if (state.tab === 'assembly') { asmOffsets(now); placeJoints(); }
   if (state.tab === 'skills') {
@@ -657,26 +834,39 @@ function frame(now, dt) {
     if (now - lastUI > 120 || !state.playing) { lastUI = now; applyLook(); readouts(); renderLoads(); updateNote(); }
   }
   wiring.update(); renderer.render(scene, camera);
-  return (state.tab === 'skills' && state.playing) || (state.tab === 'assembly' && now - asmT0 < 1400);
+  return (state.tab === 'skills' && state.playing) || (state.tab === 'assembly' && now - asmT0 < stepDuration);
 }
-renderCats(); syncSliders(); updateStatics(['left', 'right']); updateAll();
-// deep links: #view=xact, #tab=assembly&step=3, #tab=skills&skill=stair&t=4.2&pause=1
+setPlaying(state.playing);
+syncSliders();
+updateStatics(['left', 'right']);
+updateAll();
+// Examples: #view=wiring&wire=power, #tab=assembly&step=3, #skill=stair&t=4.2&pause=1
 function fromHash() {
-  const h = new URLSearchParams(location.hash.slice(1)); if (![...h.keys()].length) return;
-  if (h.get('tab')) setTab(h.get('tab'));
-  if (Object.hasOwn(VIEWS, h.get('view'))) {
-    setTab('layers');
-    setView(h.get('view'));
-    setWireFilter(Object.hasOwn(wireTypes, h.get('wire')) ? h.get('wire') : 'all');
-    host.closest('.pg').scrollIntoView({block:'start'});
+  const link = parseViewerLink(location.hash, {views:VIEWS, wireTypes, skills:SKILLS, stepCount:ASM.length});
+  if (link.tab === 'skills') {
+    if (link.pause) setPlaying(false);
+    if (link.skill) state.skill = link.skill;
   }
-  if (h.get('step')) setStep(parseInt(h.get('step'), 10) - 1);
-  if (h.get('skill') && SKILLS[h.get('skill')]) { setTab('skills'); setSkill(h.get('skill')); }
-  if (h.get('t')) { simT = parseFloat(h.get('t')); runSkill(0); }
-  if (h.get('pause')) { state.playing = false; $('playbtn').textContent = '▶'; }
-  if (h.get('cam')) view(h.get('cam'));
-  loop.request();
+  if (link.tab) setTab(link.tab);
+  if (link.view) {
+    setView(link.view);
+    setWireFilter(link.wire);
+  }
+  if (link.step !== null) setStep(link.step);
+  if (link.time !== null) {
+    simT = link.time;
+    peaks = {};
+    runSkill(0);
+    updateAll();
+  }
+  if (link.camera) view(link.camera);
+  if (link.tab) host.closest('.pg').scrollIntoView({block:'start'});
 }
-fromHash(); addEventListener('hashchange', fromHash);
+fromHash();
 $('vmsg').remove();
+addEventListener('hashchange', fromHash);
+// Reopening the same deep link after changing presets fires no hashchange.
+document.querySelector('a[href="#view=wiring"]')?.addEventListener('click', () => {
+  if (location.hash === '#view=wiring') fromHash();
+});
 window.__marvin = {state, J, statics, SKILLS, setSkill, setTab, runSkill, PELVIS_Z, MASS, catMass, meshes, peaks:() => peaks};

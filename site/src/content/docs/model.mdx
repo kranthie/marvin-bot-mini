@@ -10,7 +10,7 @@ import widget1 from '../../model/widget-1.html?raw';
 import widget2 from '../../model/widget-2.html?raw';
 import '../../model/style.css';
 
-Choose **[X-ray wiring](#view=wiring)** to trace cables, or **Rear ¾** to inspect the two steel eye bolts. Drag to turn the robot and select a part for details.
+Choose **[X-ray wiring](#view=wiring)** to trace cables, or **Rear ¾** to see the two steel eye bolts. Drag to turn the robot. Select a part on the model or choose it from **Inspect**.
 
 <RawHtml html={widget1} />
 
@@ -22,9 +22,9 @@ The routes follow their supporting links as the joints move. Cable shape between
 
 ## Explore the motion
 
-- **Layers** shows the printed frame, shells, electronics and servos. In the servo X-ray, gold marks STS3250 motors and blue marks STS3215 motors.
+- **Layers** shows the printed frame, shells, electronics and servos. In the servo X-ray, gold marks STS3250 motors and blue marks STS3215 motors. Your filters and exploded view return when you come back to Layers.
 - **Assembly** groups the parts by module. Check the [assembly blockers](/marvin-bot-mini/build/readiness/) before printing.
-- **Skills** plays scripted motions. Try *Step up 5 cm* and watch the load on the supporting knee.
+- **Skills** plays scripted motions. Try *Step up 5 cm* and watch the load on the supporting knee. Playback starts paused if you prefer reduced motion.
 - **Joints** lets you adjust each joint by hand. Try *Arms forward* to see how reach affects shoulder load.
 
 The viewer estimates gravity loads and support forces. It excludes acceleration, impacts and payloads. The [skills gallery](/marvin-bot-mini/simulation/skills/) compares 30 references with assisted simulation. See the [motion tests](/marvin-bot-mini/reframe/#motion-tests) for measured squat depth and tracking accuracy.

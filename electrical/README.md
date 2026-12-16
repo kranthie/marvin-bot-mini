@@ -5,6 +5,12 @@ is on and how the computer reaches the servos, the IMU and the camera. Not yet b
 tested: every rating here is from a datasheet or a listing, and the currents are estimates from
 the simulation, to measure on the bench (phase 2) and in the first powered build (phase 3).
 
+> [!WARNING]
+> **Hold powered assembly.** This is a proposed layout. Review the
+> [hold points before power and motion](../docs/build-readiness.md#hold-points-before-power-and-motion)
+> and [safety notes](../docs/safety.md). The onboard controller and fault responses
+> are [planned for phase 2](../docs/plan.md#repository-growth).
+
 ```text
 pack (3S, 10.5-12.6 V), in the chest ── BMS (in its negative) ── XT60
   │   (the lead back over the computer's top into the board bay, to the power board)
@@ -97,8 +103,8 @@ Each shoulder pitch motor is an STS3250. The other upper body motors are STS3215
 Validate the distribution and connectors under load before operating the assembled robot.
 
 The first lead of each leg chain still carries the whole leg's current through its 5264-type
-contacts (about 3 A each). Check the lead's temperature after a few minutes of walking; if it
-warms, add a second tap at the knee servo.
+contacts (estimated at about 3 A each). Their suitability for the estimated peaks is
+an [open electrical review item](../docs/build-readiness.md#hold-points-before-power-and-motion).
 
 ## The computer's rail
 
@@ -128,11 +134,11 @@ warms, add a second tap at the knee servo.
 - The pack (3S1P, 3.3 Ah, about 37 Wh, 10 A continuous) comes with an XT60 and a JST-XH 4-pin
   balance lead (black, then three red), and an LED charge-indicator board that plugs into the
   balance lead. It stays off the robot and goes on the balance lead only to read the charge.
-- Protection: the pack is taken here to have no protection board of its own, which has not been
-  checked against a real pack. Look under the shrink wrap or on the maker's page. Without one, a
+- The pack's internal protection is [unverified](../docs/build-readiness.md#hold-points-before-power-and-motion).
+  The design assumes the pack has no protection board of its own. In that case, a
   3S BMS (15-20 A continuous) goes in the pack's negative lead: the pack's − to the BMS's B-, the
   BMS's P- to the XT60's −. Its over-current trip must sit above the servo peaks (most 20 A
-  boards trip at 30-40 A); check the board's figure. With one, the external BMS is optional.
+  boards trip at 30-40 A). The need for an external BMS remains subject to review.
 - The BMS senses the cells by tapping its B-, B1, B2 and B+ off the balance lead's wires, not by
   taking its plug, so the plug stays free for the LED board or the charger. Find each wire by its
   voltage from the black one (about 0, 4, 8 and 12 V up the stack) and solder B- first. A
@@ -141,8 +147,8 @@ warms, add a second tap at the knee servo.
 - Charging: a balance charger in Li-ion (or LiPo) balance mode at 4.2 V a cell (12.6 V), never
   LiHV, at about 1.5 A, attended (`docs/safety.md`), through the XT60 and the balance lead. The
   pack comes out of the front: take the chest shell off, undo the two straps, unplug the XT60.
-- The control loop reads the pack voltage from the servos (each reports its supply voltage) and
-  sits the robot down below the empty voltage.
+- The planned control loop would read pack voltage from the servos (each reports its supply
+  voltage) and sit the robot down below the empty voltage.
 
 ## The buses and their servos
 
@@ -194,6 +200,10 @@ along the top. Each cable is bought or cut with about 100 mm to spare.
   side to the axis, so the yaw rolls it rather than twisting it.
 
 ## Bench and first power-up
+
+These are proposed tests for a future build. The
+[electrical review and bench checks](../docs/build-readiness.md#hold-points-before-power-and-motion)
+are still outstanding.
 
 1. On a bench supply at 12 V with a 2 A current limit, no servos: check the relay pulls in, the
    e-stop drops it, and the boost regulator gives 19 V. Then connect the computer.

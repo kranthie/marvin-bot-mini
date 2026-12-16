@@ -47,12 +47,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e ".[cad]"
+      - run: pip install -e ".[cad]" imageio-ffmpeg==0.6.0
       - name: Part meshes and the 3-D model data
         run: |
           python -m cad.build > /dev/null
           python tools/build_urdf.py --check
           python site/scripts/build_model.py
+      - name: Encode seekable gallery clips
+        run: python site/scripts/build_clips.py
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
