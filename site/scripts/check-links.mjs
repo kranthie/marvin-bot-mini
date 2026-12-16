@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ELEMENT_NODE, parse, walkSync } from 'ultrahtml';
+import { assembly } from '../src/model/design.js';
+import { parseViewerLink } from '../src/model/viewer-state.js';
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const SITE = new URL('https://kranthie.github.io/marvin-bot-mini/');
@@ -19,6 +21,8 @@ const decode = value => value.replaceAll('&amp;', '&');
 const skillIndex = [];
 const originals = new Set();
 const models = new Set();
+const assemblyStages = new Set();
+const parts = new Set();
 
 function inspect(file) {
   const ids = new Set(), refs = [], canonical = [], pageTitles = [];
@@ -27,6 +31,15 @@ function inspect(file) {
   walkSync(parse(fs.readFileSync(path.join(DIST, file), 'utf8')), (node, parent) => {
     if (node.type !== ELEMENT_NODE) return;
     const {name, attributes:a} = node;
+    if (file === 'build/checklist/index.html' && name === 'input' &&
+        ['note', 'ordered', 'inHand'].includes(a.name) && (a.value || 'checked' in a)) {
+      fail(file, 'checklist must ship without saved progress');
+    }
+    if (file === 'build/checklist/index.html' && a['data-part']) {
+      const key = a['data-part'];
+      if (parts.has(key)) fail(file, 'duplicate part ' + key);
+      parts.add(key);
+    }
     if (a.id) {
       const id = decode(a.id);
       if (ids.has(id)) fail(file, `duplicate id "${id}"`);
@@ -96,18 +109,33 @@ function checkLink(file, from, attribute, value) {
   if (!target || target.endsWith('/')) target += 'index.html';
   else if (!outputs.has(target) && outputs.has(target + '/index.html')) target += '/index.html';
   if (!outputs.has(target)) return bad('missing file');
+  if (target === 'model/index.html' && id.startsWith('tab=assembly&step=')) {
+    const {step} = parseViewerLink(id, {views:{}, skills:{}, wireTypes:{}, stepCount:assembly.length});
+    if (step === null) return bad('unknown assembly stage');
+    if (file === 'build/assembly/index.html') assemblyStages.add(step);
+    return;
+  }
   if (id && pages.has(target) && !pages.get(target).ids.has(id)) return bad(`missing #${id}`);
   if (file === GALLERY && attribute === 'a[href]') originals.add(target);
   const viewerAsset = file === 'index.html' ? attribute.endsWith('[data-model]') : attribute === 'script[src]';
   if (viewerAsset && target === 'guide/model/marvin_model.js') models.add(file);
 }
 
-for (const file of outputs) if (file.endsWith('.html')) inspect(file);
+for (const file of outputs) {
+  if (/^(?:checklist\.local\.json|marvin-mini-progress-|marvin-mini-personal-checklist|bom\.xlsx$)/i.test(path.basename(file))) {
+    fail(file, 'unexpected local checklist or purchase workbook in Pages output');
+  }
+  if (file.endsWith('.html')) inspect(file);
+}
 for (const [file, {refs, url}] of pages) {
   for (const [attribute, value] of refs) checkLink(file, url, attribute, value);
 }
 for (const file of ['index.html', 'model/index.html']) {
   if (!models.has(file)) fail(file, 'missing 3-D model reference');
+}
+if (assemblyStages.size !== assembly.length) fail('assembly', 'missing links to 3-D assembly stages');
+for (const prefix of ['buy/', 'make/']) {
+  if (![...parts].some(key => key.startsWith(prefix))) fail('checklist', 'missing ' + prefix + ' entries');
 }
 
 // Derive the expected clips from the source, so a skipped caption or a missing
@@ -124,5 +152,5 @@ for (const clip of clips) {
 }
 
 for (const error of errors) console.error(error);
-console.log(`${pages.size} pages, ${checked} local references and ${clips.length} skills checked, ${errors.length} issues`);
+console.log(`${pages.size} pages, ${checked} local references, ${parts.size} parts, ${assemblyStages.size} assembly stages and ${clips.length} skills checked, ${errors.length} issues`);
 if (errors.length) process.exitCode = 1;

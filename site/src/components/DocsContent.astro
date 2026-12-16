@@ -1,10 +1,14 @@
 ---
 import MarkdownContent from '@astrojs/starlight/components/MarkdownContent.astro';
+import AssemblyGuide from './AssemblyGuide.astro';
+import '../styles/skill-search.css';
 ---
+{Astro.locals.starlightRoute.entry.id === 'build/assembly' && <AssemblyGuide />}
 <MarkdownContent><slot /></MarkdownContent>
 
 <script>
   import '../scripts/clip-player.js';
+  import '../scripts/skill-search.js';
 
   // Keep the table's semantics. Only add a tab stop when it scrolls.
   const observeTable = new ResizeObserver(entries => {

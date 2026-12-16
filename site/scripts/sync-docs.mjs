@@ -142,21 +142,54 @@ async function rewriteMarkdown(md, src) {
 
 // Keep the order, groups and labels from the Markdown gallery. Derive the
 // fragments from filenames so controller metrics can change without breaking links.
-function indexSkills(md) {
+export function indexSkills(md) {
   const sections = md.split(/(?=^## )/m);
   const groups = [];
-  const caption = /^\*\*([^*\n]+)\*\*(?=[^\n]*\n\s*!\[[^\]]*\]\(media\/skills\/([\w-]+)\.webp\))/gm;
+  const options = [];
+  const caption = /^\*\*([^*\n]+)\*\*([^\n]*)(\n\s*!\[[^\]]*\]\(media\/skills\/([\w-]+)\.webp(?:\s+"[^"]*")?\))/gm;
   for (let i = 1; i < sections.length; i++) {
-    const heading = sections[i].split('\n', 1)[0].slice(3);
+    const heading = escape(sections[i].split('\n', 1)[0].slice(3).trim());
     const links = [];
-    sections[i] = sections[i].replace(caption, (_, label, file) => {
+    sections[i] = sections[i].replace(caption, (_, label, details, image, file) => {
       const id = 'skill-' + file.replaceAll('_', '-');
-      links.push(`<a href="#${id}">${escape(label)}</a>`);
-      return `<strong class="skill-name" id="${id}">${escape(label)}</strong>`;
+      const errors = details.match(/hands (\d+(?:\.\d+)?) cm, feet (\d+(?:\.\d+)?) cm/);
+      const gripper = details.match(/gripper (\d+(?:\.\d+)?)° RMS/);
+      if (!errors || (details.includes('gripper') && !gripper)) {
+        throw new Error(`Check the tracking error units in the ${file} caption in docs/skills.md`);
+      }
+      const angle = gripper ? ` data-gripper="${gripper[1]}"` : '';
+      links.push(`<a href="#${id}" data-hands="${errors[1]}" data-feet="${errors[2]}"${angle}>${escape(label)}</a>`);
+      return `<div class="skill-clip">\n\n<strong class="skill-name" id="${id}">${escape(label)}</strong>${details}${image}\n\n</div>`;
     });
-    if (links.length) groups.push(`<div><b>${escape(heading)}</b><div>${links.join(' ')}</div></div>`);
+    if (!links.length) continue;
+    options.push(`<option>${heading}</option>`);
+    groups.push(`<div><b>${heading}</b><div>${links.join(' ')}</div></div>`);
+    sections[i] = `<div class="skill-group">\n\n${sections[i].trim()}\n\n</div>\n\n`;
   }
-  sections[0] += `## Skill index\n\nChoose a motion below. The hand and foot measurements beside each clip are [average tracking errors](#reading-the-results).\n\n<nav aria-label="Jump to a skill" class="skill-index not-content">${groups.join('')}</nav>\n\n`;
+  sections[0] += `## Skill index
+
+Choose a motion to see the replay. Smaller [tracking errors](#reading-the-results) mean the robot followed its target more closely.
+
+<div class="skill-browser not-content">
+  <div class="skill-filters" role="search" aria-label="Filter skills" hidden data-pagefind-ignore>
+    <input type="search" aria-label="Search skills" placeholder="Search skills" autocomplete="off">
+    <select aria-label="Skill category"><option value="">All categories</option>${options.join('')}</select>
+    <div class="skill-summary">
+      <span role="status"></span>
+      <button type="button" hidden>Reset filters</button>
+      <label><input type="checkbox"> Compare errors</label>
+    </div>
+  </div>
+  <nav aria-label="Jump to a skill" class="skill-index">${groups.join('')}</nav>
+  <table hidden data-pagefind-ignore>
+    <caption>Hands and feet show mean error in cm. Gripper shows RMS error in degrees where measured.</caption>
+    <thead><tr>${['Skill', 'Hands', 'Feet', 'Gripper'].map(label =>
+      `<th scope="col"><button type="button" data-key="${label.toLowerCase()}">${label}<span aria-hidden="true">↕</span></button></th>`).join('')}</tr></thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+`;
   return sections.join('');
 }
 
@@ -226,4 +259,4 @@ async function sync() {
   console.log(`synced ${written.length} pages`);
 }
 
-await sync();
+if (import.meta.main) await sync();

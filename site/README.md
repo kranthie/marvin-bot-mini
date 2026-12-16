@@ -1,14 +1,15 @@
 # Marvin Bot Mini documentation site
 
 The project website, published to GitHub Pages at <https://kranthie.github.io/marvin-bot-mini/>.
-It is Marvin Bot's site without its interactive guide, which it links to instead. It has three
-parts:
+The site links to Marvin Bot’s interactive robotics lessons and includes the Mini tools below.
 
 | Part | Where it comes from |
 |---|---|
 | Home page and scripted skill loop | `src/pages/index.astro`, `src/scripts/marvin-viewer.js` and `src/scripts/marvin-showcase.js` |
 | The 3-D model page (layers, assembly, scripted skills, joints) | `src/content/docs/model.mdx`, with its viewer, controls and styles in `src/model/` |
-| Documentation | the repository's own Markdown (`README.md`, `docs/`, `sim/*/README.md`, `bom/README.md`, `CONTRIBUTING.md`, …), copied in at build time by `scripts/sync-docs.mjs`; plus two pages written for the site (`src/content/docs/getting-started.md`, `tutorials.md`) |
+| Parts checklist | `src/components/PartsChecklist.astro` and the local checklist’s public catalog |
+| Illustrated assembly guide | `src/components/AssemblyGuide.astro`, `docs/assembly.md` and `src/model/design.js` |
+| Documentation and skills | Repository Markdown copied by `scripts/sync-docs.mjs` and site pages in `src/content/docs/` |
 
 It is built with [Astro Starlight](https://starlight.astro.build) (MIT) and three.js (MIT).
 Dependencies are pinned in `package.json` and `package-lock.json`. The `css-what`
@@ -31,6 +32,21 @@ run `npm test`, the build and the link check after updating the lockfile.
   `description/harness_routes.yaml`. The shared renderer in `src/scripts/marvin-wiring.js`
   follows each cable's supporting links. Free spans are illustrative. The harness adds
   no simulated mass. The Pages workflow regenerates the model on every deploy.
+  It compares reflected triangles before sharing left and right mesh buffers.
+  The remaining mesh data uses lossless delta and zlib compression. Keep
+  `encode_mesh_data()` and `decodeBin()` in sync.
+- **Parts checklist** at `/marvin-bot-mini/build/checklist/` runs
+  `python tools/bom/checklist.py --catalog` at build time. This uses the workbook and
+  print comparison, without reading progress. The browser saves the same JSON format
+  as the local tool, under a separate storage key. Backups preserve retired IDs.
+  Keep the schema compatible with `bom/checklist.html` and `tools/bom/checklist.py`.
+- **Assembly guide** reads the numbered hardware table and crops the drawings in
+  `docs/media/assembly_steps.png`. Update `src/components/assembly-review.js` when
+  changing the order or the corresponding 3-D stages. Link to a drawing with
+  `/marvin-bot-mini/build/assembly/#assembly-step-8`.
+- **Skill search** uses section headings and errors in the original `docs/skills.md`
+  captions. Sort the comparison table to compare errors. The gallery keeps its source
+  order and existing links. Missing gripper measurements appear as a dash.
 - **Wiring links** open the model at `/marvin-bot-mini/model/#view=wiring`.
   Use `&wire=servo`, `&wire=power`, `&wire=signal` or `&wire=ribbon` to isolate a group.
 - **Motion clips** are encoded from the original WebPs. Run `python site/scripts/build_clips.py`
@@ -54,7 +70,8 @@ run `npm test`, the build and the link check after updating the lockfile.
 
 ## Building and previewing locally
 
-You need Node.js 22.22 or later and the repository's Python environment (for the 3-D model).
+You need Node.js 22.22 or later and the repository's Python environment. The checklist
+build uses the Python interpreter in `.venv` or on your path. Set `PYTHON` to override it.
 
 ```bash
 pip install -e ".[cad]" imageio-ffmpeg==0.6.0
@@ -62,10 +79,10 @@ python -m cad.build && python site/scripts/build_model.py
 python site/scripts/build_clips.py
 cd site
 npm ci
-npm test               # viewer data, contact geometry, limits and assembly order
+npm test               # model, assembly, motions, skill search and checklist
 npm run dev            # http://localhost:4321/marvin-bot-mini/
 npm run build          # the static site in dist/
-npm run check-links    # internal links, assets, metadata, headings and skill index
+npm run check-links    # internal links, assets, metadata, parts, assembly and skill index
 ```
 
 `.github/workflows/pages.yml` does the same on every push to `main` that touches the site, the docs
