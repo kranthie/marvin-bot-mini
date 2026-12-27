@@ -1,0 +1,28 @@
+#stage .compass {
+  position:absolute;
+  top:4px;
+  left:7px;
+  width:100px;
+  height:78px;
+  pointer-events:none;
+}
+#motion .driver-stops {
+  gap:2px;
+  margin-top:4px;
+}
+#motion .driver-stops button {
+  font-size:.71rem;
+  padding:4px 6px;
+  border-radius:5px;
+  min-height:28px;
+}
+#motion .driver-stops button[aria-current="step"] {
+  border-color:#74bbaf;
+  color:#b0f5e6;
+}
+#motion .driver-stops:not([hidden]) + div { display:none; }
+#driver-select select[disabled] { opacity:1; appearance:none; cursor:default; }
+@media (max-width:520px) {
+  #stage .compass { left:4px; top:2px; width:76px; height:60px; }
+  #motion .driver-stops button { font-size:.65rem; padding:4px 3px; }
+}

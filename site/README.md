@@ -8,6 +8,7 @@ The site links to Marvin Bot’s interactive robotics lessons and includes the M
 | Home page and scripted skill loop | `src/pages/index.astro`, `src/scripts/marvin-viewer.js` and `src/scripts/marvin-showcase.js` |
 | The 3-D model page (layers, assembly, scripted skills, joints) | `src/content/docs/model.mdx`, with its viewer, controls and styles in `src/model/` |
 | Parts checklist | `src/components/PartsChecklist.astro` and the local checklist’s public catalog |
+| 3D assembly guide | `src/pages/build/guide.astro`, `src/assembly/` and `scripts/build_guide.py` |
 | Illustrated assembly guide | `src/components/AssemblyGuide.astro`, `docs/assembly.md` and `src/model/design.js` |
 | Documentation and skills | Repository Markdown copied by `scripts/sync-docs.mjs` and site pages in `src/content/docs/` |
 
@@ -40,7 +41,22 @@ run `npm test`, the build and the link check after updating the lockfile.
   print comparison, without reading progress. The browser saves the same JSON format
   as the local tool, under a separate storage key. Backups preserve retired IDs.
   Keep the schema compatible with `bom/checklist.html` and `tools/bom/checklist.py`.
-- **Assembly guide** reads the numbered hardware table and crops the drawings in
+- **3D assembly guide** at `/marvin-bot-mini/build/guide/` starts at the overview.
+  Choose a phase, expand a group of steps and select an action. Only the knee and
+  torso are unpowered fit trials. The full frame is a design review. Step checks
+  and problems stay in the browser. Use **Fit log → Export log** to move to a
+  different browser or to the standalone HTML, then import the JSON there.
+  The guide and its drawings work offline. External references need a connection.
+  Deep links include `#plan-knee`, `#knee-overview`, `#torso-overview`,
+  `#left-inside~2` (second action) and `#frame-1`.
+  Maintain the group order in `src/assembly/plan.js`, step instructions in
+  `trials.js` and `frame.js`, and individual actions in `trial-actions.js` and
+  `frame-actions.js`. Keep step IDs stable so saved observations still match.
+  Updated checks start unchecked. Keep the old check text in `log.js` for migration.
+  Run `python site/scripts/build_guide.py` from the repository root after changing the CAD
+  or either geometry collector (`guide_fit.py` and `guide_frame.py`). The site tests
+  read the generated, git-ignored `public/guide/model/assembly.js` directly.
+- **Illustrated assembly guide** reads the numbered hardware table and crops the drawings in
   `docs/media/assembly_steps.png`. Update `src/components/assembly-review.js` when
   changing the order or the corresponding 3-D stages. Link to a drawing with
   `/marvin-bot-mini/build/assembly/#assembly-step-8`.
@@ -76,12 +92,14 @@ build uses the Python interpreter in `.venv` or on your path. Set `PYTHON` to ov
 ```bash
 pip install -e ".[cad]" imageio-ffmpeg==0.6.0
 python -m cad.build && python site/scripts/build_model.py
+python site/scripts/build_guide.py
 python site/scripts/build_clips.py
 cd site
 npm ci
 npm test               # model, assembly, motions, skill search and checklist
 npm run dev            # http://localhost:4321/marvin-bot-mini/
 npm run build          # the static site in dist/
+npm run guide:offline  # single-file workbench guide in ../outputs/ after building
 npm run check-links    # internal links, assets, metadata, parts, assembly and skill index
 ```
 

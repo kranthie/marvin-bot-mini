@@ -7,6 +7,7 @@ Marvin Bot Mini is in **phase 1**. You can explore the simulated robot in your b
 without installing any tools or buying parts.
 
 - [Inspect the 3-D model](/marvin-bot-mini/model/). Remove the covers, highlight the servos or pose individual joints.
+- [Open the 3D assembly guide](/marvin-bot-mini/build/guide/). Rehearse the unpowered knee and torso trials, then inspect the 18 full-frame drawings in 3D.
 - [Trace the wiring](/marvin-bot-mini/model/#view=wiring). Compare the modeled cable paths with the [assembly guide](/marvin-bot-mini/build/assembly/#wiring).
 - [Choose a skill](/marvin-bot-mini/simulation/skills/#skill-index). Compare a human motion, the robot target and the assisted replay side by side. Try the [squat](/marvin-bot-mini/simulation/skills/#skill-squat) or [pick-up](/marvin-bot-mini/simulation/skills/#skill-pick-up).
 

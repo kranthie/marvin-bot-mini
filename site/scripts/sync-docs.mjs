@@ -232,7 +232,15 @@ async function sync() {
     if (slug === 'simulation/skills') md = indexSkills(md);
     md = await rewriteMarkdown(md, src);
     const wiring = `[Trace the cable routes in the 3-D model](${pageUrl('model', '#view=wiring')}).`;
-    if (slug === 'build/assembly') md = md.replace(/^## Wiring$/m, `$&\n\n${wiring}`);
+    if (slug === 'build/assembly') {
+      const torso = `**[Rehearse the torso trial in 3D](${pageUrl('build/guide', '#torso-overview')})** to inspect the six rear seats and four removable rails.`;
+      md = md.replace(/^### Torso fit trial$/m, `$&\n\n${torso}`)
+        .replace(/^## Wiring$/m, `$&\n\n${wiring}`);
+    }
+    if (slug === 'build/fit-kit') {
+      const knee = `**[Open the knee trial in 3D](${pageUrl('build/guide', '#knee-overview')})** to separate the five prints, inspect the screws and record each fit check.`;
+      md = md.replace(/^(?=<a class="doc-figure")/m, `${knee}\n\n`);
+    }
     if (slug === 'build/power') md = md.replace(/^```text/m, `${wiring}\n\n$&`);
     const firstPara = md.split(/\n\s*\n/).map(plain).find((p) => p.length > 30 && !p.startsWith('|')) || pageTitle;
     const description = firstPara.length > 200 ? `${firstPara.slice(0, 197).replace(/\s+\S*$/, '')}…` : firstPara;

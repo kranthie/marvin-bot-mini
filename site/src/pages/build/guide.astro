@@ -1,0 +1,173 @@
+---
+import { getEntry } from 'astro:content';
+import { assemblyReview } from '../../components/assembly-review.js';
+import { trials } from '../../assembly/trials.js';
+import { frameSteps } from '../../assembly/frame.js';
+import { phases } from '../../assembly/plan.js';
+import '../../assembly/guide.css';
+import '../../assembly/scene.css';
+
+const doc = await getEntry('docs', 'build/assembly');
+const steps = [...trials, ...frameSteps(assemblyReview(doc?.body ?? ''))];
+const base = import.meta.env.BASE_URL;
+const canonical = new URL(base + 'build/guide/', Astro.site);
+const title = '3D assembly guide · Marvin Bot Mini';
+const description = 'Explore the left knee and torso fit trials in 3D. Inspect the mounts, rehearse each step and record fit checks before reviewing the standard frame.';
+const icons = {
+  home: 'M4 9V4h5M15 4h5v5m0 6v5h-5M9 20H4v-5M9 12h6m-3-3v6',
+  expand: 'M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4',
+  left: 'm15 6-6 6 6 6', right:'m9 6 6 6-6 6', close:'M6 6l12 12M6 18 18 6',
+  book:'M5 4h14v16H5zM9 4v16m3-12h4m-4 4h4',
+  box:'m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10',
+  info:'M12 11v6m0-10v.2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
+};
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>{title}</title>
+  <link rel="canonical" href={canonical}/>
+  <link rel="icon" href={base+'favicon.svg'} type="image/svg+xml"/>
+  <meta name="description" content={description}/>
+  <meta property="og:title" content={title}/><meta property="og:description" content={description}/>
+  <meta property="og:url" content={canonical}/><meta property="og:image" content={new URL(base+'og-image.png',Astro.site)}/>
+</head>
+<body>
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    {Object.entries(icons).map(([id, d])=><symbol id={'icon-'+id} viewBox="0 0 24 24"><path d={d}/></symbol>)}
+  </svg>
+  <header>
+    <a class="brand" href={base}><img src={base+'favicon.svg'} width="29" height="29" alt=""/><span>Marvin Bot Mini</span></a>
+    <h1>3D assembly guide</h1>
+    <nav aria-label="Resources">
+      <button id="home">Overview</button>
+      <button id="help-open" aria-label="Guide help" title="Guide help and shortcuts"><svg aria-hidden="true"><use href="#icon-info"/></svg></button>
+      <button id="log-open"><svg aria-hidden="true"><use href="#icon-book"/></svg> <span id="log-label">Fit log</span></button>
+    </nav>
+  </header>
+  <noscript>Enable JavaScript for 3D. Read the <a href="../fit-kit/">unpowered knee trial</a> or the <a href="../assembly/">illustrated assembly guide</a>.</noscript>
+  <main>
+    <div id="phases">
+      <div class="crumb">
+        <button id="map" hidden></button><span id="context"></span>
+      </div>
+      <div id="headline"><h2 id="title">Build overview</h2></div>
+      <div id="jump-area" hidden>
+        <label for="jump" id="step-count">Step</label>
+        <select id="jump" aria-label="Choose a step">
+          {phases.map(({id,title})=><optgroup label={title}>
+            {steps.filter(s=>s.phase===id).map((s,i)=><option value={s.id} id={s.id}>{i+1}. {s.title}</option>)}
+          </optgroup>)}
+        </select>
+      </div>
+      <div id="mode" role="status">Unpowered fit trials</div>
+    </div>
+    <p id="storage-alert" role="status" hidden></p>
+    <div class="layout">
+      <section id="studio" aria-label="Assembly model">
+        <div id="caption">
+          <div class="caption-line"><strong id="action-title" aria-live="polite"></strong>
+            <button id="speak" hidden aria-label="Read action aloud" title="Read action aloud" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z M15 8q5 4 0 8 M18 5q8 7 0 14"/></svg></button>
+          </div>
+          <p id="instruction" aria-live="polite"></p>
+          <small id="action-kit"></small>
+        </div>
+        <div id="tools">
+          <label class="choose-view"><svg aria-hidden="true"><use href="#icon-box"/></svg>
+            <select id="camera" aria-label="Camera view">
+              <option value="guide">Step view</option><option value="front">Front</option><option value="back">Back</option>
+              <option value="left">Left side</option><option value="right">Right side</option><option value="top">Top</option>
+              <option value="whole">All parts</option>
+            </select>
+          </label>
+          <button id="wires" hidden aria-pressed="false">Wiring</button>
+          <button id="xray" aria-pressed="false" title="See through surrounding parts">X-ray</button>
+          <button id="labels" aria-pressed="true" title="Toggle part names">Labels</button>
+          <button id="reset" class="icon" aria-label="Reset camera" title="Reset camera"><svg aria-hidden="true"><use href="#icon-home"/></svg></button>
+          <button id="expand" class="icon" aria-label="Expand 3D view" title="Expand 3D view"><svg aria-hidden="true"><use href="#icon-expand"/></svg></button>
+        </div>
+        <div id="stage">
+          <div id="scene"></div>
+          <div id="callouts" aria-hidden="true"></div>
+          <span id="wire-info" hidden></span>
+          <div id="loading" role="status">Loading assembly geometry…</div>
+          <div id="fallback" hidden>
+            <img alt="Assembly reference drawing" id="drawing"/>
+            <span>3D unavailable. The step instructions and fit log still work.</span>
+          </div>
+        </div>
+        <div id="legend">
+          <span><i></i><b id="key-label">This step</b></span>
+          <span><i></i>Servo</span><span><i></i>Hardware</span>
+          <label id="driver-select" hidden>Driver
+            <select id="driver" aria-label="Compact driver preview">
+              <option value="0">Screw 1</option><option value="1">Screw 2</option><option value="">Off</option>
+            </select>
+          </label>
+          <span class="gesture">Drag to rotate · Scroll to zoom</span>
+        </div>
+        <div id="motion">
+          <button id="play" title="Animate the current step">Play step</button>
+          <div class="track">
+            <input type="range" id="position" aria-label="Assembly position" min="0" max="100" step="1" value="0"/>
+            <div><span id="from">Separated</span><span id="to">Seated</span></div>
+          </div>
+        </div>
+        <div id="inspection">
+          <input id="part-search" type="search" placeholder="Find a part" aria-label="Filter parts by name or location" hidden/>
+          <select id="part" aria-label="Inspect a part"></select>
+          <button id="isolate" aria-pressed="false" disabled>Isolate</button>
+        </div>
+        <div id="wide-nav">
+          <button id="wide-prev">← Back</button><span id="wide-stop"></span><button id="wide-next" class="primary">Next →</button>
+        </div>
+      </section>
+      <section id="instructions" aria-label="Assembly plan">
+        <div id="roadmap">
+          <div id="road-head"><h3 id="road-title"></h3><p id="road-description"></p></div>
+          <div id="cards"></div>
+          <div id="road-bottom"><p id="road-status"></p><button id="start" class="primary">Start Plate 1 →</button></div>
+        </div>
+        <div id="work" hidden>
+          <div id="action-bar">
+            <div class="between">
+              <button id="prev" aria-label="Previous action" title="Previous action">←</button>
+              <button id="action-list" aria-label="Choose an action"></button>
+              <button id="next" class="primary">Next action →</button>
+            </div>
+            <div id="ruler" aria-hidden="true"><div id="progress"></div></div>
+          </div>
+          <div id="stop" role="status"></div>
+          <button id="held" hidden></button>
+          <div class="between"><h3 id="checks-title">Fit checks</h3>
+            <button id="add-note">Add note</button>
+          </div>
+          <div id="checks"></div>
+          <div id="issue" hidden></div>
+          <div id="decision">
+            <div class="between"><button id="block">Report a problem</button><button id="continue"></button></div>
+            <div class="between secondary"><button id="back-step">← Previous step</button><button id="details">Parts &amp; instructions</button><button id="preview-next">Preview next →</button></div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div id="footnote">
+      <span id="status" role="status">Progress stays in this browser.</span>
+      <a href="../checklist/">Parts checklist</a><a href="../assembly/">Assembly notes</a>
+      <a href="../../model/#view=wiring">Explore wiring</a><a href="../readiness/">Build blockers</a>
+    </div>
+  </main>
+  <dialog id="panel" aria-labelledby="dialog-title">
+    <div class="between"><h2 id="dialog-title"></h2><button id="close" class="icon" aria-label="Close"><svg aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+    <div id="body"></div>
+  </dialog>
+  <input type="file" id="file" accept=".json,application/json" hidden/>
+  <script is:inline type="application/json" id="steps" set:html={JSON.stringify(steps).replaceAll('<','\\u003c')}></script>
+  <script is:inline src={base+'guide/model/assembly.js'}></script>
+  <script>
+    import '../../assembly/guide.js';
+  </script>
+</body>
+</html>

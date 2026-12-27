@@ -85,7 +85,7 @@ const phases = [
 <main id="main" tabindex="-1">
   <section>
     <h2>Built in the open, one stage at a time</h2>
-    <p class="lead">The robot has only run in simulation. The <a href={u('build/readiness/')}>assembly audit</a> found that 21 servo cases cannot enter their standard mounts. Hold the full print run and powered assembly. Start with the <a href={u('build/fit-kit/')}>unpowered knee fit trial</a>.</p>
+    <p class="lead">The robot has only run in simulation. The <a href={u('build/readiness/')}>assembly audit</a> found that 21 servo cases cannot enter their standard mounts. Hold the full print run and powered assembly. Rehearse the unpowered knee fit in the <a href={u('build/guide/')}>3D assembly guide</a>.</p>
     <ol class="phases">{phases.map(([n, t, s]) => <li class={s}><b>{n}</b><span>{t}</span>{s === 'now' && <em>in progress</em>}</li>)}</ol>
   </section>
   <section class="cards">

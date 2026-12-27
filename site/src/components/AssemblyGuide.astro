@@ -33,9 +33,13 @@ const base = import.meta.env.BASE_URL;
           <h2>{step.name}</h2>
           <p>{step.note} <a href={step.href}>{step.link}</a></p>
           <p class="hardware"><strong>Hardware</strong> {step.hardware}</p>
-          <div class="views">
-            {step.views.map(view => <a href={`${base}model/${view.hash}`}>{view.title} in 3D ↗</a>)}
-          </div>
+          <a class="open-guide" href={`${base}build/guide/#frame-${step.number}`}>Inspect step {step.number} in the 3D guide →</a>
+          <details>
+            <summary>Related model views</summary>
+            <div class="views">
+              {step.views.map(view => <a href={`${base}model/${view.hash}`}>{view.title} ↗</a>)}
+            </div>
+          </details>
         </article>
       ))}
     </div>
@@ -148,7 +152,8 @@ const base = import.meta.env.BASE_URL;
     justify-content: space-between;
   }
   footer a, .views a { padding-block: 0.45rem; }
-  .views a { font-weight: 600; }
+  .open-guide { display: inline-block; padding-block: 0.65rem; font-weight: 600; }
+  summary { cursor: pointer; }
   @container (max-width: 30rem) {
     .detail { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
     figure { width: min(100%, 12rem); margin-inline: auto; }

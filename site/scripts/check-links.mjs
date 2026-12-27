@@ -9,6 +9,7 @@ import { parseViewerLink } from '../src/model/viewer-state.js';
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const SITE = new URL('https://kranthie.github.io/marvin-bot-mini/');
+const GUIDE = 'build/guide/index.html';
 const GALLERY = 'simulation/skills/index.html';
 const outputs = new Set(fs.readdirSync(DIST, {recursive:true})
   .filter(file => fs.statSync(path.join(DIST, file)).isFile())
@@ -39,6 +40,10 @@ function inspect(file) {
       const key = a['data-part'];
       if (parts.has(key)) fail(file, 'duplicate part ' + key);
       parts.add(key);
+    }
+    if (file === GUIDE && name === 'script' && a.id === 'steps') {
+      const steps = JSON.parse(node.children.map(n => n.value).join(''));
+      for (const step of steps) refs.push(['step ' + step.id,step.ref]);
     }
     if (a.id) {
       const id = decode(a.id);
@@ -130,6 +135,8 @@ for (const file of outputs) {
 for (const [file, {refs, url}] of pages) {
   for (const [attribute, value] of refs) checkLink(file, url, attribute, value);
 }
+if (!pages.get(GUIDE)?.refs.some(([attr,href]) =>
+  attr === 'script[src]' && href.endsWith('/guide/model/assembly.js'))) fail(GUIDE, 'missing assembly meshes');
 for (const file of ['index.html', 'model/index.html']) {
   if (!models.has(file)) fail(file, 'missing 3-D model reference');
 }

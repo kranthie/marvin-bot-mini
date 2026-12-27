@@ -1,8 +1,6 @@
 // Marvin Bot Mini documentation site: Astro Starlight, published to GitHub Pages by
-// .github/workflows/pages.yml (Marvin Bot's site, without its interactive guide, which it links
-// to). The docs pages are copied from the repository's Markdown (scripts/sync-docs.mjs), the home
-// page is src/pages/index.astro, and the 3-D model page is src/content/docs/model.mdx with its
-// viewer in src/model/.
+// .github/workflows/pages.yml. The docs come from the repository's Markdown
+// (scripts/sync-docs.mjs). The homepage and interactive assembly guide live in src/pages/.
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 
@@ -41,7 +39,14 @@ export default defineConfig({
         },
         { label: 'Design', items: ['reframe', 'requirements', 'decisions'] },
         { label: 'Simulation', items: ['simulation/skills', 'simulation/precision', 'simulation/motion-tracking', 'simulation/assist-training', 'simulation/isaac-lab'] },
-        { label: 'Build', items: ['build/readiness', 'build/safety', 'build/bom', 'build/checklist', 'build/fit-kit', 'build/assembly', 'build/power'] },
+        {
+          label: 'Build',
+          items: [
+            'build/readiness', 'build/safety', 'build/bom', 'build/checklist',
+            { label: '3D assembly guide', link: '/build/guide/' },
+            'build/fit-kit', 'build/assembly', 'build/power',
+          ],
+        },
         { label: 'Learn', items: ['tutorials', 'glossary'] },
         {
           label: 'Project',
