@@ -1,6 +1,8 @@
 // Keep backups interchangeable with tools/bom/checklist.py and bom/checklist.html.
 // Preserve unlisted IDs, including parts from previous design revisions.
 export const format = 'marvin-bot-mini.bom-checklist.v1';
+export const storageKey = 'marvin-bot-mini.pages.checklist.v1';
+export const partAnchor = key => 'part-' + key.replaceAll('/', '-');
 export const empty = {ordered:false, inHand:false, note:''};
 
 export function unpack(text) {

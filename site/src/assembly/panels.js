@@ -1,4 +1,5 @@
 // All log data is local. User notes and imported content are always plain text.
+import {createSupplies} from './supplies.js';
 const $ = id=>document.getElementById(id);
 function node(tag,text,css='') {
   const element=document.createElement(tag);
@@ -43,7 +44,8 @@ function sendFile(json) {
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
 
-export function createPanels({log,steps,entry,complete,phaseOf,openStep,overview,renderProgress}) {
+export function createPanels({log,steps,plan,entry,complete,phaseOf,openStep,overview,renderProgress}) {
+  const supplies=createSupplies({plan,show,node,button,close,complete});
   $('close').onclick=close;
   function save(s,patch) {
     log.edit(s.id,patch);
@@ -94,15 +96,9 @@ export function createPanels({log,steps,entry,complete,phaseOf,openStep,overview
     const list=node('ol','');
     for(const action of s.summary)list.append(node('li',action));
     const group=phaseOf(s.phase).groups[s.group];
-    const prints=[];
-    if(s.prints) {
-      const names=node('ul','');
-      for(const part of s.prints)names.append(node('li','fit_only_'+part+'.stl'));
-      prints.push(node('h3','Print files for this plate'),names,
-        node('p','Use one of each from the same fit_only.json set. If using a prepared 3MF layout, print that plate once and skip the separate STLs.'));
-    }
     show(name(s),node('p',s.brief),node('h3',group.title),node('p',group.kit),
-      ...prints,node('h3','For this step'),node('p',s.hardware),list,
+      button('View step BOM'+(s.phase==='frame'?'':' & print plates'),()=>supplies.open(phaseOf(s.phase),s)),
+      node('h3','For this step'),node('p',s.hardware),list,
       ...(s.stop?[node('p',s.stop,'notice')]:[]),reference(s),
       button('Back to action '+(index+1),close,'primary'));
   }
@@ -188,6 +184,8 @@ export function createPanels({log,steps,entry,complete,phaseOf,openStep,overview
   function help() {
     show('Using the guide',
       node('p','Choose a phase to see its parts and steps. Start with Plate 1. The full frame is a design review only.'),
+      node('h3','BOM & plates'),
+      node('p','Download the 3MF for each trial from its preparation step. The files contain geometry only. Keep the CAD fit report with the set. Use Step BOM for the items on the bench and Phase BOM for totals. In hand and Ordered come from your checklist in this browser.'),
       node('h3','At the bench'),
       node('p','Use Next action to follow individual screws and parts. Open the action number to jump. A check records a physical observation. Report a problem to save the action and return to it from the fit log. Preview never passes a step.'),
       node('h3','3D controls'),
@@ -197,5 +195,5 @@ export function createPanels({log,steps,entry,complete,phaseOf,openStep,overview
       node('p','The offline file includes the 3D guide. Reference links need internet access. Your browser controls speech availability and storage.'),
       button('Back to guide',close,'primary'));
   }
-  return {close,details,problem,actions,note,log:fitLog,help};
+  return {close,details,problem,actions,note,log:fitLog,help,supplies};
 }

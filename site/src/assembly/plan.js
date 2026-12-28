@@ -15,7 +15,7 @@ export const phases = [
     id:'torso', title:'Torso', kind:'Fit trial',
     goal:'Check the alternate shoulders and neck with a compact driver. Leave electronics, leads and covers off.',
     groups:[
-      ['Sort the torso kit',1,'11 prints · 2 STS3250 servos · 1 STS3215 · 20 case screws'],
+      ['Plate 3 · Torso kit',1,'11 prints · 2 STS3250 servos · 1 STS3215 · 20 case screws'],
       ['Left shoulder',6,'Rear seats, servo, inner screw paths and rails'],
       ['Right shoulder',6,'Repeat on the opposite side of the torso'],
       ['Neck yaw',4,'Check the STS3215 screw type and the lower driver path'],

@@ -29,9 +29,13 @@ const file = html.replace('<html ', '<html data-offline ')
   .replace(/<link rel="stylesheet"[^>]*>/g,'')
   .replace('</head>',()=>'<style>'+read('src/assembly/guide.css')+read('src/assembly/scene.css')+'</style></head>')
   .replaceAll('/marvin-bot-mini/favicon.svg',dataURI('dist/favicon.svg','image/svg+xml'))
+  .replace(/href="\/marvin-bot-mini\/(guide\/plates\/[a-z0-9_.-]+)"/g, (_,path)=>
+    'href="'+dataURI('dist/'+path,path.endsWith('.3mf')?'model/3mf':'application/json')+'"')
   .replace(/href="(\.\.\/[^"]*|\/marvin-bot-mini\/[^"]*)"/g, (_,href)=>'href="'+new URL(href,canonical)+'"')
   .replace('</body>',()=>'<script>'+code+'</script></body>');
-if (!file.includes('id="steps"') || !file.includes('<style>') || /<script [^>]*src=/.test(file)) {
+if (!file.includes('id="steps"') || !file.includes('<style>') || /<script [^>]*src=/.test(file) ||
+    (file.match(/href="data:model\/3mf;base64,/g) ?? []).length!==3 ||
+    !file.includes('href="data:application/json;base64,')) {
   throw Error('Unexpected assembly page template');
 }
 fs.mkdirSync(new URL('.',out),{recursive:true});

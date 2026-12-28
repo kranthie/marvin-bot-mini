@@ -16,7 +16,7 @@ const missed = s=>prerequisite(steps,s,log.state.entries);
 const progress = list=>list.filter(complete).length + ' of ' + list.length;
 let phase, step, index=0, showModel, reading=false;
 const current = ()=>step.actions[index];
-const panels = createPanels({log,steps,entry,complete,phaseOf,openStep,overview,renderProgress});
+const panels = createPanels({log,steps,plan,entry,complete,phaseOf,openStep,overview,renderProgress});
 function card(label,detail,onclick,state='',number='') {
   const button=document.createElement('button');
   button.className='card '+state;
@@ -71,6 +71,8 @@ function cards() {
     const tray=document.createElement('p');
     tray.textContent=group.kit;
     box.append(heading,tray);
+    const plate=panels.supplies.groupLink(phase.id,group.index);
+    if(plate)box.append(plate);
     for (const s of group.steps) {
       const state=entry(s).blocked?'blocked':complete(s)?'done':'';
       const detail=state==='blocked'?'Blocked · '+entry(s).blocked:
@@ -136,6 +138,7 @@ function model(scene) {
 }
 
 function renderProgress() {
+  panels.supplies.controls(phase,step);
   const blocked=steps.filter(s=>entry(s).blocked);
   $('log-label').textContent=blocked.length?'Fit log · '+blocked.length+' blocked':'Fit log';
   $('log-open').classList.toggle('attention',blocked.length>0);

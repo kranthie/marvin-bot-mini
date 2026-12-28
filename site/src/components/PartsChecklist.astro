@@ -1,17 +1,11 @@
 ---
-import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-
-// Only the public catalog is rendered. Never copy the local progress JSON or workbook.
-const venv = process.platform === 'win32' ? '../.venv/Scripts/python.exe' : '../.venv/bin/python';
-const python = process.env.PYTHON || (existsSync(venv) ? venv : 'python');
+import { catalog } from './parts-catalog.js';
+import { partAnchor } from '../scripts/checklist-state.js';
 interface Item {
   key: string; name: string; group: string; detail: string;
   qty: number; spares: number; lineUsd?: number;
 }
-const items: Item[] = JSON.parse(execFileSync(python, ['../tools/bom/checklist.py', '--catalog'], {
-  encoding:'utf8', stdio:['ignore', 'pipe', 'inherit'],
-}));
+const items: Item[] = catalog;
 const types = [['buy', 'Purchases'], ['make', 'Printed parts']];
 const title = (name: string) => name.length <= 45 ? name : name.split(/[,;]|: /)[0];
 ---
@@ -54,7 +48,7 @@ const title = (name: string) => name.length <= 45 ? name : name.split(/[,;]|: /)
   </div>
   <ul class="rows" role="list">
     {items.map(item => (
-      <li data-part={item.key} data-usd={item.lineUsd}>
+      <li id={partAnchor(item.key)} data-part={item.key} data-usd={item.lineUsd}>
         <details>
           <summary><span class="name">{title(item.name)}</span><span class="meta"><span class="group">{item.group}</span> · Qty {item.qty}{item.spares ? ' + '+item.spares+' spare'+(item.spares === 1 ? '' : 's') : ''}</span></summary>
           {title(item.name) !== item.name && <p>{item.name}</p>}
@@ -84,6 +78,7 @@ const title = (name: string) => name.length <= 45 ? name : name.split(/[,;]|: /)
 <style>
   #parts { --line: var(--sl-color-hairline-light); --muted: var(--sl-color-gray-2); font-size:var(--sl-text-sm); line-height:1.45; color:var(--sl-color-white); margin-top:1.25rem; }
   #parts [hidden] { display:none; }
+  #parts li:target { scroll-margin-top:6rem;outline:2px solid var(--sl-color-text-accent); }
   .tools, dialog { padding:1rem; background:var(--sl-color-gray-6); border:1px solid var(--line); border-radius:.7rem; }
   .topline,.actions,.switch,.totals,.results,.edit,label { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; }
   .topline,.results { justify-content:space-between; }

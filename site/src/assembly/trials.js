@@ -387,7 +387,7 @@ const neck = torsoJoint('neck', right.complete);
 const torsoPrints = ['torso', 'left_rails', 'right_rails', 'left_seats', 'right_seats', 'neck_seats'];
 const torsoSteps = [
   {
-    id: 'torso-overview', title: 'Lay out the torso trial',
+    id: 'torso-overview', title: 'Plate 3 · Lay out the torso trial',
     brief: 'After the knee fit check, rehearse the two shoulder pitch mounts and the neck yaw mount in the alternate torso.',
     hardware: '11 black PAHT-CF prints · 2 STS3250-C002 · 1 STS3215-C018 · 20 case screws (M2 × 5 in CAD)',
     actions: [

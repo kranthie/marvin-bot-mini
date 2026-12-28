@@ -46,7 +46,11 @@ run `npm test`, the build and the link check after updating the lockfile.
   torso are unpowered fit trials. The full frame is a design review. Step checks
   and problems stay in the browser. Use **Fit log → Export log** to move to a
   different browser or to the standalone HTML, then import the JSON there.
-  The guide and its drawings work offline. External references need a connection.
+  **BOM & plates** lists all three fit-only 3MFs and the matching CAD fit report.
+  **Step BOM** includes already-fitted parts. **Phase BOM** counts reused items
+  once. On the same site, opening a BOM line links to the matching checklist item.
+  The standalone guide embeds the plates and report. External references and
+  the separate parts checklist need a connection.
   Deep links include `#plan-knee`, `#knee-overview`, `#torso-overview`,
   `#left-inside~2` (second action) and `#frame-1`.
   Maintain the group order in `src/assembly/plan.js`, step instructions in
@@ -56,6 +60,12 @@ run `npm test`, the build and the link check after updating the lockfile.
   Run `python site/scripts/build_guide.py` from the repository root after changing the CAD
   or either geometry collector (`guide_fit.py` and `guide_frame.py`). The site tests
   read the generated, git-ignored `public/guide/model/assembly.js` directly.
+  Regenerate `public/guide/plates/` with `python site/scripts/guide_plates.py`.
+  Layouts use separate objects, millimetres, and a 220 mm square bed. Each 3MF
+  contains geometry only. Use your slicer to check the profile, brims, supports
+  and actual stock. The plates use extra PAHT-CF beyond the standard design.
+  Update the allocations in `trial-bom.js` and `frame-bom.js` when steps change.
+  `inventory.js` validates them against the public catalog and plate manifest.
 - **Illustrated assembly guide** reads the numbered hardware table and crops the drawings in
   `docs/media/assembly_steps.png`. Update `src/components/assembly-review.js` when
   changing the order or the corresponding 3-D stages. Link to a drawing with
@@ -93,6 +103,8 @@ build uses the Python interpreter in `.venv` or on your path. Set `PYTHON` to ov
 pip install -e ".[cad]" imageio-ffmpeg==0.6.0
 python -m cad.build && python site/scripts/build_model.py
 python site/scripts/build_guide.py
+python site/scripts/guide_plates.py
+python site/scripts/test_guide_plates.py
 python site/scripts/build_clips.py
 cd site
 npm ci

@@ -1,4 +1,4 @@
-import { empty, merge, packed, phase, totals, unpack } from './checklist-state.js';
+import { empty, merge, packed, phase, totals, unpack, storageKey } from './checklist-state.js';
 
 const root = document.getElementById('parts');
 const $ = id => document.getElementById('parts-' + id);
@@ -11,7 +11,6 @@ const rows = Array.from(root.querySelectorAll('[data-part]'), row => ({
 const sections = root.querySelectorAll('[data-type]');
 const search = $('search'), group = $('group'), status = $('status');
 const dollars = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD', maximumFractionDigits:0});
-const storageKey = 'marvin-bot-mini.pages.checklist.v1';
 let section = 'buy', items = {}, temporary = false;
 
 function notice(message, warning = false) {
@@ -141,3 +140,14 @@ file.onchange = async () => {
 restoreSaved();
 choose(section);
 for (const block of root.querySelectorAll('[data-js]')) block.hidden = false;
+
+// Open the exact purchase or printed part linked from the assembly guide.
+function revealPart() {
+  const match = rows.find(({row}) => row.id === location.hash.slice(1));
+  if (!match) return;
+  choose(match.key.split('/')[0]);
+  match.row.querySelector('details').open = true;
+  match.row.scrollIntoView({block:'center'});
+}
+window.addEventListener('hashchange', revealPart);
+revealPart();
