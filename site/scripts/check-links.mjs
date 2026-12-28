@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { ELEMENT_NODE, parse, walkSync } from 'ultrahtml';
 import { assembly } from '../src/model/design.js';
 import { parseViewerLink } from '../src/model/viewer-state.js';
+import { partAnchor } from '../src/scripts/checklist-state.js';
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const SITE = new URL('https://kranthie.github.io/marvin-bot-mini/');
@@ -44,6 +45,11 @@ function inspect(file) {
     if (file === GUIDE && name === 'script' && a.id === 'steps') {
       const steps = JSON.parse(node.children.map(n => n.value).join(''));
       for (const step of steps) refs.push(['step ' + step.id,step.ref]);
+    }
+    if (file === GUIDE && name === 'script' && a.id === 'inventory') {
+      const {items,plates} = JSON.parse(node.children.map(n => n.value).join(''));
+      for (const key of Object.keys(items)) refs.push(['BOM '+key,'../checklist/#'+partAnchor(key)]);
+      for (const plate of plates) refs.push(['3MF '+plate.id,'../../guide/plates/'+plate.file]);
     }
     if (a.id) {
       const id = decode(a.id);
@@ -137,6 +143,9 @@ for (const [file, {refs, url}] of pages) {
 }
 if (!pages.get(GUIDE)?.refs.some(([attr,href]) =>
   attr === 'script[src]' && href.endsWith('/guide/model/assembly.js'))) fail(GUIDE, 'missing assembly meshes');
+const guideRefs = pages.get(GUIDE)?.refs ?? [];
+if (guideRefs.filter(([attr])=>attr.startsWith('BOM ')).length!==parts.size) fail(GUIDE, 'incomplete guide BOM');
+if (guideRefs.filter(([attr,href])=>attr==='a[href]' && href.endsWith('.3mf')).length!==3) fail(GUIDE, 'expected three trial plates');
 for (const file of ['index.html', 'model/index.html']) {
   if (!models.has(file)) fail(file, 'missing 3-D model reference');
 }

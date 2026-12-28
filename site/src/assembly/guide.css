@@ -270,3 +270,68 @@ dialog h3 { font-size:1rem;color:var(--mint); }
   #context {max-width:95px;}
   body[data-view=step] #mode {max-width:65%;}
 }
+
+/* Shared fit plates and in-context BOM */
+#supplies-open { color:var(--mint); }
+#phase-bom,#step-supplies button { color:#bdece4;border-color:#41615e;background:#183032; }
+#phase-bom { min-height:34px;padding:5px 10px;font-size:.82rem; }
+#step-supplies,.group-plate,.plate-line,.supply-tabs,.print-tags { display:flex;align-items:center;gap:8px;flex-wrap:wrap; }
+#step-supplies button,#step-supplies a,.download { font-size:.85rem;padding:6px 10px;min-height:38px; }
+#step-supplies button,#step-supplies a { flex:1; }
+.download { display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;font-weight:650;border:1px solid #92683a;background:#37291a;color:#ffd392;border-radius:8px;white-space:nowrap; }
+.download:hover { background:#4b331b;border-color:var(--accent); }
+.download svg { width:16px;height:16px; }
+.group-plate { margin:0 6px 11px; }
+.spool-warning { color:#ffd19a;flex-basis:100%; }
+#panel:has(.supply-tabs) { width:min(660px,96vw); }
+#body .supply-tabs button { flex:1;min-height:36px;padding:6px 9px;font-size:.83rem;white-space:nowrap; }
+#body .supply-tabs button[aria-pressed=true] { border-color:#419d8c;background:#193e38;color:#b7f4e5; }
+.plates,.bom-sheet { display:grid;grid-template-columns:minmax(0,1fr);gap:10px; }
+.plate { background:#1a2533;border:1px solid #344458;border-radius:11px;padding:12px; }
+.plate-line { justify-content:space-between; }
+.plate-line small { color:#c0cde0; }
+#body .plate p { margin:7px 0 3px;font-size:.84rem; }
+.plate details { background:transparent;border:none;padding:0; }
+.plate summary { padding:5px 0 0;font-size:.8rem;color:var(--mint); }
+.print-name { display:flex;gap:5px 12px;justify-content:space-between;font-size:.82rem;flex-wrap:wrap;margin-top:8px;align-items:center; }
+.print-name code { color:#b5c6dc;word-break:break-word; }
+.bom-intro,.slicer-note,.plates>a { font-size:.84rem; }
+#body .notice { color:#ffdaac; }
+.print-tags { gap:5px;margin-bottom:4px; }
+.print-tags span { display:inline-flex;align-items:center;gap:6px;background:#1d2937;padding:4px 8px;border-radius:6px;font-size:.81rem; }
+.print-tags b { color:var(--accent);font-size:.72rem; }
+.inventory-group h3 { margin:5px 0 8px; }
+.inventory-group .bom-row { background:#1b2634;padding:0;border-color:#35475c; }
+.bom-row summary { display:grid;grid-template-columns:1fr auto;gap:4px 10px;line-height:1.39;padding:11px 13px; }
+.bom-row summary::-webkit-details-marker { display:none; }
+.bom-row .part-title { overflow-wrap:anywhere; }
+.part-title::before { content:'›';display:inline-block;color:var(--mint);margin-right:8px; }
+.bom-row[open] .part-title::before { transform:rotate(90deg); }
+.stock-status { display:inline-block;color:#8be1cf;margin-left:8px;font-size:.76rem; }
+.unit-count { color:#ffd495;white-space:nowrap; }
+.bom-row .use { grid-column:1/-1;color:#cbd8ea;font-size:.86rem;font-weight:400;overflow-wrap:anywhere; }
+.bom-note { padding:10px 13px 12px;border-top:1px solid #3a4a5c;font-size:.85rem;display:grid;gap:7px; }
+#body .bom-note p { margin:0; }
+#body .inventory-group+.inventory-group { margin-top:0; }
+@media(max-width:880px) {
+  header h1 { font-size:.87rem; }
+  #supplies-open svg { display:none; }
+  #body { padding:12px; }
+  #body .supply-tabs { gap:5px; }
+  #body .supply-tabs button { font-size:.8rem;padding:6px 8px; }
+}
+@media(max-width:575px) {
+  header h1 { position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden; }
+  header .brand { display:flex; }
+  header nav { width:100%;justify-content:flex-end; }
+  #step-supplies button,#step-supplies a,.download { padding:5px 7px;font-size:.81rem;min-height:40px; }
+  .plate-line .download { width:100%; }
+  .group-plate { margin-inline:0; }
+  #road-title { font-size:1rem; }
+}
+@media(max-width:400px) {
+  header .brand { display:none; }
+  header nav { justify-content:space-between; }
+  header nav button { padding:5px; }
+  #step-supplies { gap:5px; }
+}

@@ -58,6 +58,8 @@ jobs:
           python tools/build_urdf.py --check
           python site/scripts/build_model.py
           python site/scripts/build_guide.py
+          python site/scripts/guide_plates.py
+          python site/scripts/test_guide_plates.py
       - name: Encode seekable gallery clips
         run: python site/scripts/build_clips.py
       - uses: actions/setup-node@v7
@@ -74,6 +76,7 @@ jobs:
           npm test
           npm run build
           npm run check-links
+          npm run guide:offline
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site/dist
